@@ -92,6 +92,11 @@ if ($stapNeedsBuild) {
     & $stapNode (Join-Path $stapRoot 'node_modules\next\dist\bin\next') build --webpack
     if ($LASTEXITCODE -ne 0) { throw 'The application build failed.' }
 }
+# Keep the logs of earlier runs (a crash leaves its trace): move them to logsrchive, keeping the newest 20.
+$stapLogs = Join-Path $stapData 'logs'; $stapArchive = Join-Path $stapLogs 'archive'
+New-Item -ItemType Directory -Force -Path $stapArchive | Out-Null
+foreach ($stapLog in 'server.log','server-error.log') { $stapLogFile = Join-Path $stapLogs $stapLog; if ((Test-Path -LiteralPath $stapLogFile) -and (Get-Item -LiteralPath $stapLogFile).Length -gt 0) { Move-Item -LiteralPath $stapLogFile -Destination (Join-Path $stapArchive ((Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + $stapLog)) -Force } }
+Get-ChildItem -LiteralPath $stapArchive -File | Sort-Object LastWriteTime -Descending | Select-Object -Skip 20 | Remove-Item -Force
 $stapStartScript = Join-Path $PSScriptRoot 'start.mjs'
 Start-Process -FilePath $stapNode -ArgumentList @('"' + (Join-Path $PSScriptRoot 'local\with-env.mjs') + '"','"' + $stapStartScript + '"') -WorkingDirectory $stapRoot -WindowStyle Hidden -RedirectStandardOutput (Join-Path $stapData 'logs\server.log') -RedirectStandardError (Join-Path $stapData 'logs\server-error.log') | Out-Null
 for ($stapAttempt=0; $stapAttempt -lt 40; $stapAttempt++) {

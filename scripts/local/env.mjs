@@ -3,9 +3,10 @@
 // this file — it sets the variables itself (see .env.example and DEPLOY.md).
 import fs from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
 import crypto from 'node:crypto';
-export const dataDir=process.env.STAP_DATA_DIR||path.join(os.homedir(),'.stap');
+// No fallback: a missing STAP_DATA_DIR once created a second runtime.json with new passwords in ~/.stap.
+if(!process.env.STAP_DATA_DIR)throw Error('STAP_DATA_DIR is not set. Put STAP_DATA_DIR=%LOCALAPPDATA%\BMH\STAP (expanded) in .env, and run node with --env-file=.env (npm scripts do).');
+export const dataDir=process.env.STAP_DATA_DIR;
 export const DB_PORT=55464;
 // Creates runtime.json with random secrets on first use; never overwrites it.
 export function readRuntime(){

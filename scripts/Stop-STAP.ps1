@@ -5,7 +5,8 @@ if (-not (Test-Path -LiteralPath $stapProcessFile)) { Write-Host 'STAP has no re
 $stapRecord = Get-Content -LiteralPath $stapProcessFile -Raw | ConvertFrom-Json
 $stapExpectedRoot = Split-Path -Parent $PSScriptRoot
 if ($stapRecord.root -ne $stapExpectedRoot) { throw 'The process file belongs to another installation. No processes were stopped.' }
-foreach ($stapProcessId in @($stapRecord.server,$stapRecord.worker,$stapRecord.supervisor)) {
+# The supervisor first: it restarts a server that exits on its own.
+foreach ($stapProcessId in @($stapRecord.supervisor,$stapRecord.server,$stapRecord.worker)) {
     if (-not $stapProcessId) { continue }
     $stapProcess = Get-CimInstance Win32_Process -Filter "ProcessId=$stapProcessId" -ErrorAction SilentlyContinue
     if ($stapProcess -and $stapProcess.CommandLine -like ('*' + $stapExpectedRoot + '*')) { Stop-Process -Id $stapProcessId -ErrorAction SilentlyContinue }
