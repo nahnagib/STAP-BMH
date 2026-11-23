@@ -20,6 +20,12 @@ The local data folder is `%LOCALAPPDATA%\BMH\STAP` (`runtime.json` with the loca
 backups, logs). It is outside the repository. `.env` in this folder (git-ignored) only says where it is:
 `STAP_DATA_DIR=C:\Users\<you>\AppData\Local\BMH\STAP`.
 
+**Keep it running:** `npm run stap` (or Start STAP.cmd) starts it; `npm run stap:stop` stops it. A supervisor restarts
+the server if it ever exits, and a new build is made next to the running one and switched in only when it built
+(`npm run build`). To start STAP at every Windows sign-in, run `npm run stap:autostart` once yourself
+(`powershell -File scripts\Install-STAP-Autostart.ps1 -Remove` undoes it). Logs: `%LOCALAPPDATA%\BMH\STAP\logs`
+(earlier runs in `logsrchive`). `npm run smoke -- <url> <logins.json>` checks every page over HTTP.
+
 Useful commands: `npm test` · `npm run local:backup` · `npm run local:import-v4 -- preview <file.xlsx>` ·
 `npm run dev` (Next dev server on 4310 with the local environment).
 
@@ -98,7 +104,7 @@ team-month is **base × seasonality × trend × rank mix** and each factor is sh
 
 ## Tests
 
-`npm test` runs 77 tests against the test database only (it is emptied): the cascade sums and gaps, every turnover
+`npm test` runs 79 tests against the test database only (it is emptied): the cascade sums and gaps, every turnover
 event, both importers, the accounts (including the C-level accounts) and one-time passwords, scope per role, the full 2027 cycle (Admin targets →
 CEO approval with rejections and a branch reopen) and the sales history reports and forecast.
 

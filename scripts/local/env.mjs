@@ -1,5 +1,5 @@
 // Local development only: the environment variables for STAP on this machine, built from runtime.json in the
-// local data folder (STAP_DATA_DIR, set by the launcher; default ~/.stap). A server deployment does not use
+// local data folder (STAP_DATA_DIR, from .env or the launcher; required). A server deployment does not use
 // this file — it sets the variables itself (see .env.example and DEPLOY.md).
 import fs from 'node:fs';
 import path from 'node:path';

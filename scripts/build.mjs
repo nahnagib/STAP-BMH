@@ -18,6 +18,8 @@ const buildTime=slot=>fs.statSync(path.join(root,slot,'BUILD_ID')).mtimeMs;
 // The newest source file the build depends on.
 function sourceTime(){let t=0;const walk=d=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){const p=path.join(d,e.name);if(e.isDirectory())walk(p);else t=Math.max(t,fs.statSync(p).mtimeMs);}};
  walk(file('app'));walk(file('lib'));for(const f of ['instrumentation.js','next.config.mjs','package.json'])if(fs.existsSync(file(f)))t=Math.max(t,fs.statSync(file(f)).mtimeMs);return t;}
+// The newest finished build: the ready one if there is one, else the current one (the smoke test runs it).
+export const newestSlot=()=>readySlot()||currentSlot();
 export function status(){const r=readySlot(),c=currentSlot(),src=sourceTime();if(r&&buildTime(r)>=src)return 'switch';if(!c||buildTime(c)<src)return 'build';return 'current';}
 export function switchSlot(){const r=readySlot();if(!r)return false;fs.writeFileSync(file('.next-slot'),r);fs.rmSync(file('.next-ready'),{force:true});return true;}
 async function running(){

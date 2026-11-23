@@ -1,0 +1,50 @@
+// Smoke test over HTTP: the built app is started on 127.0.0.1:4312 against the test database, then every role signs
+// in, opens every page and calls every endpoint it uses (scripts/smoke.mjs). Any failure, server error or answer
+// slower than 1 second fails the suite. The world includes the awkward cases: a seat with no actuals, a vacant
+// seat, a team with no seats, a segment with no 2025 data and missing Planning rules rows.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import {spawn} from 'node:child_process';
+import {query,pool} from '../lib/db.mjs';
+import {passwordHash} from '../lib/auth.mjs';
+import {call,ok,planWorld,planTools} from './plan-world.mjs';
+import {smoke,failures,table} from '../scripts/smoke.mjs';
+import {newestSlot,status} from '../scripts/build.mjs';
+
+const root=path.resolve(import.meta.dirname,'..'),PORT=4312,BASE=`http://127.0.0.1:${PORT}`;
+let server,logins=[];
+test.before(async()=>{
+ const slot=newestSlot();
+ assert.ok(slot,'Build first (npm run build): the smoke test runs the built app.');
+ assert.notEqual(status(),'build','The code changed since the last build. Run npm run build first: the smoke test runs the built app.');
+ const S=await planWorld(),T=planTools(S);
+ // B2C has actuals for one team only; B2B has none at all (no 2025 data for the segment)
+ for(const [e,v] of [[63,30000],[47,20000]])for(const [y,n] of [[2025,12],[2026,10]])for(let m=1;m<=n;m++)
+  await query("INSERT INTO actual_salesperson_month(year,month,employee_key,team_key,revenue) VALUES($1,$2,$3,'MJ-BEN-BC-01',$4)",[y,m,e,v]);
+ await query("DELETE FROM planning_rule WHERE key IN ('projection_rules','monthly_patterns','require_group_split')");   // missing rule rows: defaults
+ await ok(call('plan/start',{method:'POST',s:S.Admin}),'start');await T.refresh();
+ await ok(call('plan/group-target',{method:'POST',data:{months:T.m(1000000),version:T.node('Group 2027').version},s:S.Admin}),'group');
+ await T.split('Group 2027',S.Admin,{B2B:700000,B2C:300000});await T.refresh();
+ await T.split('B2C',S.Mohamed,{'فريق المعرض الرئيسي':150000,'مبيعات 11 يونيو':100000,'مبيعات الإدارة':50000});await T.refresh();
+ await ok(T.act('فريق المعرض الرئيسي','seats',S.Samar),'vacant seat');
+ // passwords for every login (the C-level accounts of the world have none yet)
+ for(const u of (await query(`SELECT u.id,u.display_name,min(r.role) role FROM app_user u JOIN role_assignment r ON r.user_id=u.id AND r.active GROUP BY u.id`)).rows){
+  const email=u.role==='Admin'?'admin@test.local':u.display_name.toLowerCase().replace(/[^a-z]+/g,'.')+'@test.local',password=u.role==='Admin'?'admin-password-123':'smoke-password-'+u.id.slice(0,8);
+  if(u.role!=='Admin'){await query('UPDATE app_user SET email=$2,must_change_password=false WHERE id=$1',[u.id,email]);await query('INSERT INTO local_credential(user_id,password_hash) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET password_hash=excluded.password_hash',[u.id,await passwordHash(password)]);}
+  logins.push({label:`${u.role}: ${u.display_name}`,email,password});
+ }
+ await query('DELETE FROM login_throttle');
+ server=spawn(process.execPath,[path.join(root,'node_modules','next','dist','bin','next'),'start','--hostname','127.0.0.1','--port',String(PORT)],{cwd:root,env:{...process.env,STAP_DIST_DIR:slot,PORT:String(PORT)},stdio:['ignore','ignore','inherit'],windowsHide:true});
+ for(let i=0;i<60;i++){try{if((await fetch(BASE+'/api/health')).ok)return;}catch{}await new Promise(r=>setTimeout(r,500));}
+ throw Error('The built app did not start on '+BASE);
+});
+test.after(async()=>{server?.kill();await pool.end();});
+
+test('every role opens every page: no failure, no server error, every answer under 1 second',async()=>{
+ await smoke(BASE,logins.slice(0,1));   // first requests compile and warm the routes; they are not timed
+ const rows=await smoke(BASE,logins),bad=failures(rows);
+ assert.ok(rows.length>100,`${rows.length} calls`);
+ assert.deepEqual(new Set(rows.map(r=>r.role)),new Set(['Admin','CCO','CFO','CEO','Director','Sales Manager','Team Leader']),'every role signed in');
+ assert.equal(bad.length,0,'\n'+table(bad));
+});

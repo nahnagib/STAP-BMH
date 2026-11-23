@@ -5,6 +5,10 @@
   "type": "module",
   "scripts": {
     "build": "node --env-file-if-exists=.env scripts/build.mjs",
+    "stap": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Start-STAP.ps1 -NoBrowser",
+    "stap:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Stop-STAP.ps1",
+    "stap:autostart": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Install-STAP-Autostart.ps1",
+    "smoke": "node scripts/smoke.mjs",
     "migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
     "start": "node --env-file-if-exists=.env scripts/start.mjs",
     "create-admin": "node --env-file-if-exists=.env scripts/seed.mjs",
