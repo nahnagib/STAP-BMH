@@ -61,6 +61,13 @@ company and group figure is their sum; amounts handed down are accountability nu
 7. CEO approval writes the seat lines as the 2027 targets. The 2027 seats start from those occupied or vacant in
    December 2026, plus Mohamed Eljhawi's own quota seat.
 
+Split tables: **LYD | %** input (months as % of the row's Year, adding up to 100%), a Monthly pattern row (target
+received, even, 2026 target pattern, 2025–26 actual seasonality, saved patterns), whole LYD with the remainder on the
+largest month. Reference columns **Forecast** and **Prognosis** at every level (sums of the seats; click a value for
+its working), target vs Forecast/Prognosis in %, and the Seniority mix index. Suggest split: default, last year,
+Forecast, Prognosis, Blended (60/40), rank weights, even. The Admin sends **B2B, B2C or both** to the CCO; a sent
+segment is locked until the C-level decides. Every coefficient is under Admin setup → Planning rules.
+
 2025–2026 are locked history: only turnover events change them (`lib/turnover.mjs`, a port of the workbook's
 `targets_model.py` rules: Resign, Replace, Transfer, NewSeat, RankChange, RemovePlaceholder, Handover; no deficit
 roll-over).
@@ -91,7 +98,7 @@ team-month is **base × seasonality × trend × rank mix** and each factor is sh
 
 ## Tests
 
-`npm test` runs 42 tests against the test database only (it is emptied): the cascade sums and gaps, every turnover
+`npm test` runs 77 tests against the test database only (it is emptied): the cascade sums and gaps, every turnover
 event, both importers, the accounts (including the C-level accounts) and one-time passwords, scope per role, the full 2027 cycle (Admin targets →
 CEO approval with rejections and a branch reopen) and the sales history reports and forecast.
 

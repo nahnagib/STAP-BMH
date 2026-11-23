@@ -18,8 +18,9 @@ const abs=n=>n<0n?-n:n;
 // Forecast / Prognosis cells: the annual value (click: the working in the Reference row), and a flag for edge cases.
 function RefCell({r,onOpen,open}){
  if(!r)return <td className="num muted">—</td>;
- return <td className="num ref"><button className="link" aria-expanded={open} title={[...r.working,...r.flags.map(f=>'⚑ '+f.text)].join('\n')} onClick={onOpen}>{lydTable(r.annual)}</button>
-  {r.flags.length?<span className="flag" role="img" aria-label={r.flags.map(f=>f.text).join(' ')} title={r.flags.map(f=>f.text).join('\n')}>⚑</span>:null}</td>;
+ const working=r.working||[],flags=r.flags||[];
+ return <td className="num ref"><button className="link" aria-expanded={open} title={[...working,...flags.map(f=>'⚑ '+f.text)].join('\n')} onClick={onOpen}>{lydTable(r.annual)}</button>
+  {flags.length?<span className="flag" role="img" aria-label={flags.map(f=>f.text).join(' ')} title={flags.map(f=>f.text).join('\n')}>⚑</span>:null}</td>;
 }
 // Target vs Forecast / Prognosis: + is a stretch target, − a sandbagged one.
 function VsCell({year,r,what}){

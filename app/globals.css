@@ -474,7 +474,7 @@ tr.selected td{background:var(--ps-color-accent-bg)}
 .split-grid td.vs.stretch{color:var(--ps-color-watch-text)}
 .split-grid td.vs.below{color:var(--ps-color-alert)}
 .split-grid tr.ref-row td{background:var(--ps-color-muted-bg);white-space:normal;font-size:12.5px}
-.ref-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:var(--ps-space-3)}
+.ref-grid{display:grid;grid-template-columns:1fr;gap:var(--ps-space-2);max-width:min(900px,calc(100vw - 160px));position:sticky;left:var(--ps-space-2)}
 .ref-grid ul{margin:4px 0;padding-left:18px}
 .ref-months{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--ps-color-muted-text);font-variant-numeric:tabular-nums}
 .seat-plan{display:flex;gap:4px;margin-top:4px}
