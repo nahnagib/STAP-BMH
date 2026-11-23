@@ -69,3 +69,10 @@ test('Planning rules: every Forecast and Prognosis coefficient is editable and c
  assert.ok(toMilli((await T.detail('فريق المعرض الرئيسي',S.Samar)).reference.forecast.annual)<toMilli(before),'no growth allowed: a lower Forecast');
  await ok(call('rules',{method:'POST',data:r,s:S.Admin}),'restore');
 });
+
+test('the cached Forecast is rebuilt when actuals change',async()=>{
+ const before=(await T.detail('فريق المعرض الرئيسي',S.Samar)).reference.forecast.annual;
+ assert.equal((await T.detail('فريق المعرض الرئيسي',S.Samar)).reference.forecast.annual,before,'same answer from the cache');
+ await query("UPDATE actual_salesperson_month SET revenue=revenue*2,updated_at=now() WHERE employee_key=63 AND year=2026");
+ assert.ok(toMilli((await T.detail('فريق المعرض الرئيسي',S.Samar)).reference.forecast.annual)>toMilli(before),'new actuals, new Forecast');
+});
