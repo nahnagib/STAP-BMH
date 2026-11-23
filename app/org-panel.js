@@ -1,6 +1,7 @@
 'use client';
 // Admin setup: organisation (teams, team leaders with dates, scope rules) and planning rules.
 import {useCallback,useEffect,useState} from 'react';
+import {SUGGEST_TYPES} from '../lib/cascade.mjs';
 const today=()=>new Date().toISOString().slice(0,10);
 export function OrgPanel({api}){
  const [d,setD]=useState(null),[error,setError]=useState(''),[msg,setMsg]=useState(''),[add,setAdd]=useState(null),[lead,setLead]=useState(null),[edit,setEdit]=useState(null);
@@ -49,7 +50,7 @@ export function RulesPanel({api}){
   {error?<div className="notice error" role="alert">{error}</div>:null}{msg?<div className="notice success" role="status">{msg}</div>:null}
   <div className="filter-grid">
    <div className="field"><label htmlFor="r-tol">Value tolerance · LYD</label><input id="r-tol" value={r.tolerance} onChange={e=>setR({...r,tolerance:e.target.value})}/></div>
-   <div className="field"><label htmlFor="r-sug">Suggest split default</label><select id="r-sug" value={r.suggestDefault} onChange={e=>setR({...r,suggestDefault:e.target.value})}><option value="last_year_seat_plan">Last year's seat plan</option><option value="rank">Rank weights</option></select></div>
+   <div className="field"><label htmlFor="r-sug">Suggest split default</label><select id="r-sug" value={r.suggestDefault} onChange={e=>setR({...r,suggestDefault:e.target.value})}>{Object.entries(SUGGEST_TYPES).map(([k,l])=><option key={k} value={k}>{l[0].toUpperCase()+l.slice(1)}</option>)}</select></div>
    {RANKS.map(k=><div className="field" key={k}><label htmlFor={'w-'+k}>Rank weight · {k}</label><input id={'w-'+k} value={r.rankWeights[k]??1} onChange={e=>setR({...r,rankWeights:{...r.rankWeights,[k]:e.target.value}})}/></div>)}
   </div>
   <div className="actions"><button className="primary" onClick={async()=>{setError('');setMsg('');try{await api('rules',{method:'POST',data:r});setMsg('Planning rules saved.');}catch(e){setError(e.message);}}}>Save rules</button></div>

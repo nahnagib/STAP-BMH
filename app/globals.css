@@ -444,3 +444,9 @@ td.cell-warn{background:var(--ps-color-alert-bg);color:var(--ps-color-alert)}
 button.link{border:0;background:none;padding:0;color:var(--ps-color-accent);text-decoration:underline;cursor:pointer;font:inherit}
 tr.selected td{background:var(--ps-color-accent-bg)}
 .otp-box{padding:16px;border:1px dashed var(--ps-color-border);border-radius:8px;text-align:center;margin:8px 0}
+/* Toast: feedback that stays in view wherever the editor is scrolled (Suggest split). */
+.toast{position:fixed;right:var(--ps-space-3);bottom:var(--ps-space-3);z-index:50;max-width:min(440px,calc(100vw - 2 * var(--ps-space-3)));display:flex;gap:var(--ps-space-2);align-items:flex-start;padding:var(--ps-space-2) var(--ps-space-3);border-radius:var(--ps-card-radius-sm);background:var(--ps-color-surface);color:var(--ps-color-text);border:1px solid var(--ps-color-success-border);box-shadow:var(--ps-card-shadow-hover);font-size:13.5px;line-height:1.5}
+.toast.warning{border-color:var(--ps-color-watch-border);background:linear-gradient(var(--ps-color-watch-bg),var(--ps-color-watch-bg)),var(--ps-color-surface)}
+.toast.error{border-color:var(--ps-color-alert);color:var(--ps-color-alert)}
+.toast ul{margin:4px 0 0;padding-left:18px;font-weight:400}
+.toast button{border:0;background:transparent;font-size:18px;line-height:1;padding:0 4px;cursor:pointer;color:inherit}

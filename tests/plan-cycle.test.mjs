@@ -3,21 +3,9 @@
 // with a Director rejection (one item), a CFO rejection, refused gaps, scope blocks and a branch reopen.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {handle} from '../lib/api.mjs';
 import {query,pool} from '../lib/db.mjs';
-import {previewV4,commitV4} from '../lib/import-v4.mjs';
-import {resetTestDb} from './helpers.mjs';
-import {buildWorkbook} from './fixture-v4.mjs';
+import {call,ok,planWorld} from './plan-world.mjs';
 
-const PORT=process.env.PORT||'4310',BASE=`http://127.0.0.1:${PORT}`;
-async function call(route,{method='GET',data,s}={}){
- const headers={host:`127.0.0.1:${PORT}`};if(method!=='GET')headers.origin=BASE;
- if(s){headers.cookie=s.cookie;headers['x-stap-role']=s.role;if(method!=='GET')headers['x-csrf-token']=s.csrf;}
- if(method!=='GET'){headers['content-type']='application/json';data??={};}
- const res=await handle(new Request(`${BASE}/api/${route}`,{method,headers,body:data!==undefined?JSON.stringify(data):undefined}),route.split('?')[0].split('/'));
- return {status:res.status,body:await res.json().catch(()=>null),cookie:res.headers.get('set-cookie')?.split(';')[0]};
-}
-const ok=async(p,label)=>{const r=await p;assert.equal(r.status,200,`${label}: ${r.status} ${JSON.stringify(r.body)}`);return r.body;};
 const m=v=>Array(12).fill(String(v));
 const LOG=[];const note=(who,what)=>LOG.push(`${who.padEnd(18)} ${what}`);
 const S={};   // name → session
@@ -35,22 +23,7 @@ async function split(name,s,amounts,{level,release=true}={}){
 const act=(name,what,s,data,level)=>call(`plan/nodes/${node(name,level).id}/${what}`,{method:'POST',data,s});
 const B2B_TEAMS=['مبيعات الشركات','مبيعات الشركات - غرب','التوزيع','مبيعات المنطقة الشرقية B2B','مبيعات طرابلس B2B','مبيعات مصراتة B2B'];
 
-test.before(async()=>{
- await resetTestDb();
- const a=await call('setup',{method:'POST',data:{name:'Test Admin',email:'admin@test.local',password:'admin-password-123'}});
- const me=await call('session',{s:{cookie:a.cookie,role:'Admin'}});S.Admin={cookie:a.cookie,csrf:me.body.csrf,role:'Admin'};
- const p=await previewV4({id:me.body.user.id,display_name:'Test Admin',role:'Admin'},await buildWorkbook({months:[1,2,3,4,5,6,7,8,9,10,11,12]}),'fixture.xlsx');
- assert.equal(p.canCommit,true,JSON.stringify(p.issues.filter(i=>i.severity==='error')));await commitV4({id:me.body.user.id,display_name:'Test Admin',role:'Admin'},p.id);
- for(const r of ['CCO','CFO','CEO']){const u=(await query("INSERT INTO app_user(external_code,display_name) VALUES($1,$2) RETURNING id",['T-'+r,'Test '+r])).rows[0];await query('INSERT INTO role_assignment(user_id,role) VALUES($1,$2)',[u.id,r]);}
- for(const u of (await call('accounts',{s:S.Admin})).body.filter(x=>!x.roles.some(r=>r.role==='Admin'))){
-  const email=u.display_name.toLowerCase().replace(/[^a-z]+/g,'.')+'@test.local';
-  const otp=(await call(`accounts/${u.id}/issue-password`,{method:'POST',data:{email},s:S.Admin})).body.password;
-  const l=await call('login',{method:'POST',data:{email,password:otp}}),se=await call('session',{s:{cookie:l.cookie,role:u.roles[0].role}});
-  const s={cookie:l.cookie,csrf:se.body.csrf,role:u.roles[0].role};
-  await ok(call('password',{method:'POST',data:{current:otp,password:'own-password-'+u.display_name.length+'xyz'},s}),'password');
-  S[u.display_name.startsWith('Test ')?u.roles[0].role:u.display_name.split(' ')[0]]=s;   // C-level by role, others by first name
- }
-});
+test.before(async()=>{Object.assign(S,await planWorld());});
 
 test('2027 cycle: Admin targets → Directors → Managers → seats → approvals → CCO → CFO → CEO',async()=>{
  const since=(await query('SELECT clock_timestamp() t')).rows[0].t;   // the activity log is append-only and keeps earlier runs
@@ -93,7 +66,7 @@ test('2027 cycle: Admin targets → Directors → Managers → seats → approva
  // ---- Seats. Samar uses Suggest split (last year's seat plan: 20,000 vs 30,000 a month → 60,000 / 90,000)
  await refresh(Admin);
  const sam=await detail('فريق المعرض الرئيسي',Samar);
- const sug=await ok(call(`plan/nodes/${sam.node.id}/suggest`,{s:Samar}),'suggest');
+ const sug=await ok(call(`plan/nodes/${sam.node.id}/suggest`,{method:'POST',data:{method:'last_year'},s:Samar}),'suggest');
  assert.deepEqual(sug.children.map(c=>[c.key,c.months[0]]),[['MJ-BEN-BC-01-S47','60000.000'],['MJ-BEN-BC-01-S63','90000.000']]);
  await ok(call(`plan/nodes/${sam.node.id}/split`,{method:'POST',data:{children:sug.children.map((c,i)=>({key:c.key,months:i===0?c.months.map((v,j)=>j===3?'85000':v):c.months})),version:sam.node.version},s:Samar}),'samar split');
  const gapRefused=await act('فريق المعرض الرئيسي','submit',Samar);

@@ -4,7 +4,8 @@
 // (target − split) must be within the tolerance every month and for the year before release or submit.
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {lydTable,toMilli} from '../lib/format.mjs';
-import {spreadAnnual,total} from '../lib/cascade.mjs';
+import {spreadAnnual,total,SUGGEST_TYPES} from '../lib/cascade.mjs';
+import {suggestBlocked,mergeSuggestion,suggestMessage} from '../lib/split-ui.mjs';
 const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const STAGE={building:'Being built',admin:'With the Admin',CCO:'With the CCO',CFO:'With the CFO',CEO:'With the CEO',approved:'Approved'};
 const STATUS={not_started:['Not started','neutral'],draft:['Open','warm'],submitted:['Submitted','warm'],approved:['Approved',''],rejected:['Sent back','red']};
@@ -54,7 +55,8 @@ export default function PlanningPage({api,session,focus,onFocus}){
 
 function SplitEditor({api,id,onChanged,onClose,onOpen}){
  const [d,setD]=useState(null),[rows,setRows]=useState([]),[group,setGroup]=useState(null),[dirty,setDirty]=useState(false),[groupDirty,setGroupDirty]=useState(false);
- const [error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[reject,setReject]=useState(null),[comment,setComment]=useState(''),[method,setMethod]=useState('');
+ const [error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[reject,setReject]=useState(null),[comment,setComment]=useState(''),[method,setMethod]=useState(''),[toast,setToast]=useState(null);
+ useEffect(()=>{if(toast?.tone!=='success')return;const t=setTimeout(()=>setToast(null),5000);return ()=>clearTimeout(t);},[toast]);
  const load=useCallback(async()=>{const x=await api('plan/nodes/'+id);setD(x);setRows(x.children.map(c=>({...c,months:[...c.months]})));setGroup(x.node.level==='group'?(x.node.assigned||Array(12).fill('0.000')):null);setDirty(false);setGroupDirty(false);return x;},[api,id]);
  useEffect(()=>{load().catch(e=>setError(e.message));},[load]);
  useEffect(()=>{const h=e=>{if(dirty||groupDirty)e.preventDefault();};window.addEventListener('stap-before-leave',h);return ()=>window.removeEventListener('stap-before-leave',h);},[dirty,groupDirty]);
@@ -65,9 +67,11 @@ function SplitEditor({api,id,onChanged,onClose,onOpen}){
  const bad=i=>abs(gap[i])>tol,badYear=abs(gapYear)>tol,ok=!gap.some((_,i)=>bad(i))&&!badYear;
  const setCell=(i,m,v)=>{setRows(rs=>rs.map((c,j)=>j!==i?c:{...c,months:c.months.map((x,k)=>k===m?v:x)}));setDirty(true);};
  const pattern=assigned.some(x=>x>0n)?assigned.map(lyd):Array(12).fill('1');
+ const blocked=suggestBlocked({busy,level:n.level,hasTarget:assigned.some(x=>x>0n),rows:rows.length});
  const setAnnual=(i,v)=>{const a=toMilli(v||'0');if(a===null||a<0n){setError('Enter an amount of 0 or more.');return;}setRows(rs=>rs.map((c,j)=>j!==i?c:{...c,months:spreadAnnual(lyd(a),pattern).map(lyd)}));setDirty(true);};
  const closeGap=i=>{const next=rows[i].months.map((v,m)=>mm(v)+gap[m]);if(next.some(x=>x<0n)){setError('That line would go below zero in some month. Reduce another line first.');return;}setRows(rs=>rs.map((c,j)=>j!==i?c:{...c,months:next.map(lyd)}));setDirty(true);};
- async function run(fn,done){setBusy(true);setError('');setMessage('');try{await fn();if(done)setMessage(done);await load();await onChanged();}catch(e){setError(e.message+(e.details?.problems?' ':''));}finally{setBusy(false);}}
+ // reload:false keeps the draft on screen (Suggest split fills the draft; reloading would replace it with the saved numbers).
+ async function run(fn,done,{reload=true}={}){setBusy(true);setError('');setMessage('');try{await fn();if(done)setMessage(done);if(reload){await load();await onChanged();}}catch(e){setError(e.message);if(!reload)setToast({tone:'error',text:e.message,notes:[]});}finally{setBusy(false);}}
  async function save(){
   let version=n.version;
   if(groupDirty){await api('plan/group-target',{method:'POST',data:{months:group,version}});version=(await api('plan/nodes/'+id)).node.version;}
@@ -97,8 +101,10 @@ function SplitEditor({api,id,onChanged,onClose,onOpen}){
    <tr className="total-row"><td><strong>Gap</strong><small className="cell-note">target − split, within ±{lydTable(d.tolerance)}</small></td><td/><td className={'num'+(badYear?' cell-warn':'')}><strong>{lydTable(lyd(gapYear))}</strong></td>{gap.map((v,i)=><td key={i} className={'num'+(bad(i)?' cell-warn':'')}>{lydTable(lyd(v))}</td>)}{edit?<td/>:null}</tr>
   </tbody></table></div>
   <div className="panel-body"><div className="actions">
-   {edit&&rows.length?<><select aria-label="Suggest split method" value={method} onChange={e=>setMethod(e.target.value)}><option value="">Suggest: default (Planning rules)</option><option value="last_year_seat_plan">Suggest: last year's plan</option><option value="rank">Suggest: rank weights</option></select>
-    <button disabled={busy||!n.assigned} onClick={()=>run(async()=>{const s=await api(`plan/nodes/${id}/suggest${method?'?method='+method:''}`);setRows(rs=>rs.map(c=>({...c,months:s.children.find(x=>x.key===c.key)?.months||c.months})));setDirty(true);})}>Suggest split</button></>:null}
+   {edit?<><select aria-label="Suggest type" value={method} onChange={e=>setMethod(e.target.value)}><option value="">Suggest: default (Planning rules)</option>{Object.entries(SUGGEST_TYPES).map(([k,l])=><option key={k} value={k}>Suggest: {l}</option>)}</select>
+    <span title={blocked||undefined}><button aria-describedby={blocked?'suggest-why':undefined} disabled={!!blocked} onClick={()=>run(async()=>{
+     const s=await api(`plan/nodes/${id}/suggest`,{method:'POST',data:{method:method||'default',...(group&&groupDirty?{assigned:group}:{})}});
+     setRows(rs=>mergeSuggestion(rs,s.children));setDirty(true);setToast(suggestMessage(s));},null,{reload:false})}>Suggest split</button></span></>:null}
    {edit?<button disabled={busy||!(dirty||groupDirty)} onClick={()=>run(save,'Draft saved.')}>Save draft</button>:null}
    {r.addSeat?<button disabled={busy} onClick={()=>action('seats',{},'Vacant seat added.')}>Add a vacant seat</button>:null}
    {r.release?<button className="primary" disabled={busy||!ok} title={ok?'':'Close the gap first'} onClick={()=>action('release',{},'Released to the level below.')}>Release to the level below</button>:null}
@@ -107,12 +113,14 @@ function SplitEditor({api,id,onChanged,onClose,onOpen}){
    {r.reject?<button className="danger" disabled={busy} onClick={()=>setReject({comment:'',items:{}})}>Reject…</button>:null}
    {r.reopen?<button disabled={busy} onClick={()=>action('reopen',{comment},'Reopened. Only this branch needs approval again.')}>Reopen to change</button>:null}
   </div>
+  {edit&&blocked&&!busy?<p className="sub" id="suggest-why">Suggest split: {blocked}</p>:null}
   {edit&&!ok?<p className="sub">Release and submit need the gap within ±{lydTable(d.tolerance)} LYD in every month and for the year.</p>:null}
   {reject?<div className="notice warning"><div className="field"><label htmlFor="rej">Why is it sent back? (required)</label><textarea id="rej" value={reject.comment} onChange={e=>setReject(x=>({...x,comment:e.target.value}))}/></div>
    {rows.length?<><p className="sub">Optional: mark the lines to fix{n.level!=='team'?' (marked parts go back to their own splitter too)':''}.</p>{rows.map(c=><div key={c.key} className="checkrow"><label><input type="checkbox" checked={c.key in reject.items} onChange={e=>setReject(x=>{const items={...x.items};if(e.target.checked)items[c.key]='';else delete items[c.key];return {...x,items};})}/> {c.name}</label>{c.key in reject.items?<input aria-label={`Reason for ${c.name}`} placeholder="What to change" value={reject.items[c.key]} onChange={e=>setReject(x=>({...x,items:{...x.items,[c.key]:e.target.value}}))}/>:null}</div>)}</>:null}
    <div className="actions"><button onClick={()=>setReject(null)}>Cancel</button><button className="danger" disabled={busy||!reject.comment.trim()} onClick={()=>action('reject',{comment:reject.comment,items:Object.entries(reject.items).map(([key,reason])=>({key,reason}))},'Sent back one level.').then(()=>setReject(null))}>Send back</button></div></div>:null}
   {r.approve||r.reopen?<div className="field"><label htmlFor="cmt">Comment (optional)</label><input id="cmt" value={comment} onChange={e=>setComment(e.target.value)}/></div>:null}
   </div>
+  {toast?<div className={'toast '+toast.tone} role={toast.tone==='error'?'alert':'status'}><div><strong>{toast.text}</strong>{toast.notes.length?<ul>{toast.notes.map((t,i)=><li key={i}>{t}</li>)}</ul>:null}</div><button aria-label="Dismiss" onClick={()=>setToast(null)}>×</button></div>:null}
   <div className="panel-head"><h2>Timeline</h2></div>
   <ol className="timeline">{d.timeline.length?[...d.timeline].reverse().map(t=><li key={t.id}><strong>{DECISION[t.decision]||t.decision}{t.node_id!==n.id&&t.node_name?` · ${t.node_name}`:''}{t.stage?` → ${t.stage}`:''}</strong><span>{t.actor_name} · {t.actor_role} · {when(t.created_at)}</span>{t.comment?<p className="comment">“{t.comment}”</p>:null}
    {t.items?.length?<ul className="changes">{t.items.map((it,k)=><li key={k}><strong>{it.name||it.key}</strong>{it.reason?': '+it.reason:''}</li>)}</ul>:null}</li>):<li className="empty">No steps yet.</li>}</ol>

@@ -82,6 +82,7 @@ test('issuing is Admin-only and checks the email',async()=>{
 });
 
 test('C-level accounts: Admin-only, one per role, a deactivated holder hands the role over',async()=>{
+ const since=(await query('SELECT clock_timestamp() t')).rows[0].t;   // the activity log keeps earlier runs
  assert.equal((await call('accounts',{method:'POST',data:{name:'Test CFO',role:'Director'},s:admin})).status,422,'only CCO, CFO or CEO');
  assert.equal((await call('accounts',{method:'POST',data:{name:'Second CEO',role:'CEO'},s:admin})).status,409,'one CEO at a time');
  const m=await login(USERS['Marwan Alabbar'].email,'marwan-own-password');
@@ -94,7 +95,7 @@ test('C-level accounts: Admin-only, one per role, a deactivated holder hands the
  assert.deepEqual(rows.find(a=>a.display_name==='Old CFO').roles,[]);
  const otp=await call(`accounts/${next.body.id}/issue-password`,{method:'POST',data:{email:'cfo@test.local'},s:admin});assert.equal(otp.status,200);
  assert.equal((await login('cfo@test.local',otp.body.password)).me.role,'CFO');
- const log=(await query("SELECT count(*)::int n FROM activity_log WHERE action='account_added'")).rows[0].n;assert.equal(log,3);
+ const log=(await query("SELECT count(*)::int n FROM activity_log WHERE action='account_added' AND created_at>=$1",[since])).rows[0].n;assert.equal(log,2,'Old CFO and New CFO');
 });
 
 // Sign everyone in with their own password, then check what each role sees and is refused.
