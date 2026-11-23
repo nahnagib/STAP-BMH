@@ -44,7 +44,7 @@ export function OrgPanel({api}){
  </>;
 }
 // Forecast and Prognosis coefficients (lib/projection.mjs). Each field: [key, label, hint].
-const PROJ=[['seatGrowthWeight','Weight of the seat's own growth','0.5 = half seat, half segment'],['growthMin','Lowest growth used','−0.15 = −15%'],['growthMax','Highest growth used','0.25 = +25%'],
+const PROJ=[['seatGrowthWeight',"Weight of the seat's own growth",'0.5 = half seat, half segment'],['growthMin','Lowest growth used','−0.15 = −15%'],['growthMax','Highest growth used','0.25 = +25%'],
  ['minMonths2025','Months of 2025 history needed','fewer: 2026 × (1 + segment growth)'],['outlierMultiple','Outlier month (× median month)','left out before annualising'],
  ['ramp1Months','Ramp-up step 1 · months',''],['ramp1','Ramp-up step 1 · factor','0.4 = 40%'],['ramp2Months','Ramp-up step 2 · months',''],['ramp2','Ramp-up step 2 · factor','0.7 = 70%'],
  ['blendForecast','Blended · Forecast weight','with Prognosis = 1'],['blendPrognosis','Blended · Prognosis weight',''],['indexMinPeople','People per rank for a data index','']];
