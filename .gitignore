@@ -1,0 +1,48 @@
+# Dependencies and builds
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+runtime.json
+docker.env
+email.json
+processes.json
+*.pem
+*.key
+*.pfx
+*.p12
+*.crt
+*.cer
+tls/
+
+# Data, exports, backups and logs
+backups/
+logs/
+*.log
+data/
+test-data/
+demo-data/
+imports/
+exports/
+outputs/
+*.dump
+*.sql.gz
+
+# Business data files (workbooks are uploaded through the app, never committed)
+*.xlsx
+*.xlsm
+*.xls
+*.csv
+!public/templates/*.xlsx
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

@@ -1,0 +1,282 @@
+/* Ported verbatim from 07PREPORT 07ps-sales-dashboard-app/frontend/src/styles/tokens.css (CR-06). Keep in sync; STAP additions are at the end. */
+/**
+ * Standards Section 3.9 (Color System) + Section 3.19 (Dark Mode Strategy) implemented as
+ * light/dark CSS-variable pairs, per tech-stack-decision.md Section 7 (tokens derived from the
+ * BMH/Majaal/Tika logo assets rather than invented placeholder hex values).
+ *
+ * Business-unit accent swaps (Section 3.12/4.5) are applied via the [data-business-unit] attribute
+ * set by BusinessUnitProvider - see src/components/BusinessUnitProvider.tsx.
+ */
+
+:root {
+  /* Neutral scale - from BMH group lockup + Majaal's grayscale brand guide */
+  --ps-neutral-white: #ffffff;
+  --ps-neutral-ash: #b0b0b0;
+  --ps-neutral-granite: #666666;
+  --ps-neutral-iron: #333333;
+  --ps-neutral-charcoal: #1a1a1a;
+  --ps-neutral-black: #000000;
+
+  /* Semantic (brand-independent) */
+  --ps-color-success: #2e7d32;
+  --ps-color-watch: #b8860b;
+  --ps-color-alert: #cc0033;
+  --ps-color-last-year: #8c8c8c;
+
+  /* NPS categorical palette: restrained cool hues, with muted semantic accents. */
+  --ps-nps-blue: #5278a5;
+  --ps-nps-teal: #477f77;
+  --ps-nps-cyan: #548a9d;
+  --ps-nps-slate: #718198;
+  --ps-nps-amber: #a1844e;
+  --ps-nps-rose: #ab6c76;
+  --ps-nps-lilac: #817b97;
+
+  /* Revenue Trend chart palette: Y-1/Target need to read as clearly distinct series (not two
+     grayscale line styles told apart only by dash pattern), without borrowing the success/watch/
+     alert hues -- those are reserved for KPI status elsewhere and would misleadingly imply
+     good/bad here. One warm, one cool, same "vivid mid-tone" family as the existing Majaal/Tika
+     purple-orange pairing (see critical-number/page.tsx's COMPANY_DOT_COLOR) so it reads as
+     consistent with the rest of the app rather than a one-off palette. */
+  --ps-color-trend-y1: #f2994a;
+  --ps-color-trend-target: #8b5cf6;
+
+  /* Target series on trend charts (Revenue Trend round: purple -> green). Its own token rather
+     than a new value for --ps-color-trend-target above, because that purple is also used as a
+     plain categorical color (funnel stages, donut slices, invoice classes) with no "target"
+     meaning. Consumed from JS via @07ps/ui's chartColors.target. Green-700 here (5.0:1 on the
+     white card), green-400 in dark (9.7:1 on the dark card). */
+  --ps-chart-target: #15803d;
+
+  /* Light theme surface/text */
+  --ps-color-page-bg: #f5f6f8;
+  --ps-color-gold: #b8860b;
+  --ps-color-translucent-bg: rgba(255, 255, 255, 0.86);
+  --ps-color-surface: var(--ps-neutral-white);
+  --ps-color-muted-bg: #f2f2f2;
+  --ps-color-border: #e2e2e2;
+  --ps-color-text: var(--ps-neutral-charcoal);
+  --ps-color-muted-text: var(--ps-neutral-granite);
+  --ps-color-neutral-text: var(--ps-neutral-granite);
+  --ps-color-on-accent: #ffffff;
+
+  /* Default (Business Unit = All) accent */
+  --ps-color-accent: var(--ps-neutral-charcoal);
+
+  /* Modernization pass: Standards Section 3.9's "Brand Navy" (#1B2A49), previously documented but
+     unused in code -- now backing the new IconNavRail (left icon-only nav, replacing the bottom
+     tab bar per an explicit, user-approved deviation from Section 3.3 - see status-report.md). */
+  --ps-color-nav-rail-bg: #1b2a49;
+  --ps-color-nav-rail-icon: #b7c2d9;
+  --ps-color-nav-rail-icon-active: #ffffff;
+  --ps-color-nav-rail-active-bg: rgba(255, 255, 255, 0.14);
+
+  /* UI-improvements pass ("premium analytics platform" design language): radius widened from 8px
+     to 14px (within the requested 12-16px range) and shadow softened/deepened slightly for a more
+     modern, less boxy feel. Every Card consumer picks this up automatically via the CSS variable. */
+  --ps-card-radius: 14px;
+  --ps-card-radius-sm: 10px;
+  --ps-card-padding: 16px;
+  --ps-card-bg: var(--ps-color-surface);
+  --ps-card-shadow: 0 2px 8px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.05);
+  --ps-card-shadow-hover: 0 8px 20px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.06);
+
+  /* Complete UI Redesign pass: strict 8px spacing scale (Standards "8px grid" ask). Every new
+     component (KpiCard, RadialGauge, BulletChart, InsightCard, AppSidebar, AppHeader, TrendChart)
+     should pull margins/paddings/gaps from this scale rather than hand-picked px values, so the
+     whole dashboard reads as consistently spaced at a glance. */
+  --ps-space-1: 4px;   /* half-step, for tight inline gaps (icon-to-label) only */
+  --ps-space-2: 8px;
+  --ps-space-3: 16px;
+  --ps-space-4: 24px;
+  --ps-space-5: 32px;
+  --ps-space-6: 40px;
+  --ps-space-8: 48px;
+
+  /* Soft tinted status backgrounds, derived from --ps-color-success/-watch/-alert at low alpha.
+     Used behind status badges/chips/insight-card accents so color communicates status without the
+     heavy saturated fills the redesign brief explicitly asked to avoid. Text/icons on top still use
+     the full-strength --ps-color-success/-watch/-alert for contrast. */
+  --ps-color-success-bg: rgba(46, 125, 50, 0.1);
+  --ps-color-success-border: rgba(46, 125, 50, 0.28);
+  --ps-color-watch-bg: rgba(184, 134, 11, 0.12);
+  --ps-color-watch-border: rgba(184, 134, 11, 0.3);
+  --ps-color-alert-bg: rgba(204, 0, 51, 0.09);
+  --ps-color-alert-border: rgba(204, 0, 51, 0.26);
+
+  /* Accent-tinted background for the default/neutral accent, used by chips and rail highlights
+     that need a soft fill rather than a hard line. */
+  --ps-color-accent-bg: rgba(27, 42, 73, 0.08);
+
+  /* Credit Policy Escalation zones (backend config/creditPolicy.ts "tone"): dot / band colour, soft background, dot edge */
+  --ps-credit-green: #008a38;
+  --ps-credit-green-soft: #70db88;
+  --ps-credit-amber: #facc15;
+  --ps-credit-amber-soft: #ffe55b;
+  --ps-credit-red: #c8102e;
+  --ps-credit-red-soft: #f36b72;
+  --ps-credit-block: #08090b;
+  --ps-credit-block-soft: #111214;
+  --ps-credit-green-band: #dcf5e4;
+  --ps-credit-amber-band: #fff2ac;
+  --ps-credit-red-band: #ffdddd;
+  --ps-credit-block-band: #111214;
+  --ps-credit-green-header: #07883d;
+  --ps-credit-amber-header: #facc15;
+  --ps-credit-red-header: #cf2436;
+  --ps-credit-block-header: #08090b;
+  --ps-credit-zone-ink: #17221b;
+  --ps-credit-main-line: #ffffffcc;
+  --ps-credit-notdue: #9aa1ad;
+  --ps-credit-notdue-soft: #eef0f3;
+  --ps-credit-edge: #ffffff;
+  --ps-credit-ink: #ffffff;
+
+  /* Receivables currency identity (price/receivables-collections): the currency badge of each per-currency row and
+     its segment in the "All currencies" mix bar share one colour, so the total reads as the sum of the rows. Never
+     red/green (those mean overdue / not yet due). Other currencies use --ps-color-muted-text. */
+  --ps-ccy-lyd: #2e5aac;
+  --ps-ccy-usd: #b8860b;
+  --ps-ccy-eur: #7e57c2;
+}
+
+[data-theme='dark'] {
+  /* Tachometer rebuild (dark-theme pass): explicit deep navy page canvas per the new mockup
+     ("#0B111E or #111827"), kept distinct from --ps-card-bg (below) which stays a step lighter --
+     "slightly lighter cards for depth" -- rather than the previous pass where page and card shared
+     one --ps-color-surface value. */
+  --ps-color-page-bg: #0b111e;
+  --ps-color-surface: #161d2e;
+  --ps-color-muted-bg: #1d2537;
+  --ps-color-border: #2a3245;
+  --ps-color-text: #f2f2f2; /* Brand Navy bg -> off-white text, per Section 3.19 */
+  --ps-color-muted-text: var(--ps-neutral-ash);
+  --ps-color-neutral-text: var(--ps-neutral-ash);
+  --ps-card-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --ps-card-shadow-hover: 0 10px 24px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.35);
+  /* Gold accent for the active-tab underline (TopTabBar / BottomNavBar), a new, deliberately
+     distinct hue from the semantic success/watch/alert scale -- pure navigation affordance, never
+     used to signal KPI status. */
+  --ps-color-gold: #d4a94a;
+  --ps-color-translucent-bg: rgba(11, 17, 30, 0.82);
+  /* Semantic hues keep the same hue, luminance adjusted for WCAG AA on dark surface (Section 3.19) */
+  --ps-color-success: #4caf50;
+  --ps-color-watch: #e0a815;
+  --ps-color-alert: #ff5c7a;
+  --ps-nps-blue: #7294bd;
+  --ps-nps-teal: #72a79b;
+  --ps-nps-cyan: #67a1b3;
+  --ps-nps-slate: #596d86;
+  --ps-nps-amber: #b8a06f;
+  --ps-nps-rose: #bd818c;
+  --ps-nps-lilac: #928aa8;
+  /*
+   * Design-quality pass finding: the default/Majaal accent (--ps-neutral-charcoal, #1a1a1a) is
+   * near-black - fine against the light theme's white surface, but nearly invisible against the
+   * dark theme's #14161a surface (NavTabBar's active-tab background, EmptyState's reset button,
+   * and this session's new Select/DateInput focus rings all rely on this token). This is a
+   * pre-existing gap surfaced by actually checking dark mode end-to-end this session, not
+   * something introduced by this pass. Fixed with a lighter tint of Standards Section 3.9's
+   * "Brand Blue" (#2E5AAC) so it stays legible on dark surfaces while remaining visually distinct
+   * from Tika's own dark-mode accent (#4d88c4) below (which still wins for Tika via the more
+   * specific [data-business-unit='tika'] selector).
+   */
+  --ps-color-accent: #6f9ceb;
+  --ps-chart-target: #4ade80;
+
+  /* Soft status backgrounds re-tinted for the dark surface using the dark-mode success/watch/alert
+     hues above, at slightly higher alpha (dark backgrounds need more alpha to read as "tinted"
+     rather than invisible). */
+  --ps-color-success-bg: rgba(76, 175, 80, 0.16);
+  --ps-color-success-border: rgba(76, 175, 80, 0.34);
+  --ps-color-watch-bg: rgba(224, 168, 21, 0.18);
+  --ps-color-watch-border: rgba(224, 168, 21, 0.36);
+  --ps-color-alert-bg: rgba(255, 92, 122, 0.16);
+  --ps-color-alert-border: rgba(255, 92, 122, 0.34);
+  --ps-color-accent-bg: rgba(111, 156, 235, 0.14);
+
+  --ps-credit-green: #27ce75;
+  --ps-credit-green-soft: #70db88;
+  --ps-credit-amber: #facc15;
+  --ps-credit-amber-soft: #ffe55b;
+  --ps-credit-red: #ff5265;
+  --ps-credit-red-soft: #f36b72;
+  --ps-credit-block: #08090b;
+  --ps-credit-block-soft: #111214;
+  --ps-credit-green-band: #0c3522;
+  --ps-credit-amber-band: #302c0e;
+  --ps-credit-red-band: #431a22;
+  --ps-credit-block-band: #101113;
+  --ps-credit-zone-ink: #f3f4f6;
+  --ps-credit-main-line: #e5e7eb99;
+  --ps-credit-notdue: #6b7280;
+  --ps-credit-notdue-soft: #1d2026;
+  --ps-credit-edge: #0f1115;
+  --ps-credit-ink: #ffffff;
+
+  --ps-ccy-lyd: #6f9ceb;
+  --ps-ccy-usd: #d4a94a;
+  --ps-ccy-eur: #b39ddb;
+}
+
+/* Business Unit accent swap - Section 3.12 / 4.5 */
+[data-business-unit='majaal'] {
+  --ps-color-accent: var(--ps-neutral-charcoal);
+}
+[data-business-unit='tika'] {
+  --ps-color-accent: #003366;
+}
+[data-theme='dark'][data-business-unit='tika'] {
+  --ps-color-accent: #4d88c4;
+}
+/* Majaal's light-mode accent (--ps-neutral-charcoal, near-black) is invisible against the dark
+   theme's surfaces -- without this override, [data-business-unit='majaal'] above wins by source
+   order over [data-theme='dark']'s own accent and silences the checkmark/highlight on every
+   selected filter dropdown item (Select.tsx) whenever Majaal is the active company. Re-applies the
+   same legible dark-mode accent [data-theme='dark'] already sets by default. */
+[data-theme='dark'][data-business-unit='majaal'] {
+  --ps-color-accent: #6f9ceb;
+}
+
+.ps-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--ps-color-muted-bg) 25%,
+    var(--ps-color-border) 37%,
+    var(--ps-color-muted-bg) 63%
+  );
+  background-size: 400% 100%;
+  animation: ps-skeleton-loading 1.4s ease infinite;
+}
+@keyframes ps-skeleton-loading {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+
+/* ===== STAP additions (CR-06). Not in 07PREPORT; needed for WCAG AA or STAP-only layout. ===== */
+:root {
+  /* Watch gold (#b8860b) is 3.3:1 on white: fine for fills and bars, too light for small text.
+     Text and icons in the "to go" state use this darker step of the same hue (5.1:1 on white). */
+  --ps-color-watch-text: #8a6508;
+  --ps-color-focus: var(--ps-color-accent);
+  --ps-rail-width: 64px;
+  --ps-rail-width-wide: 232px;
+  --ps-header-height: 64px;
+  --ps-font-body: 'Inter', 'Cairo', system-ui, sans-serif;
+  --ps-text-body: 14.5px;
+  --ps-text-h1: 30px;
+  --ps-text-h2: 23px;
+  --ps-text-h3: 19px;
+  --ps-text-caption: 12px;
+  --ps-text-table: 12.5px;
+  --ps-scrim: rgba(0, 0, 0, 0.45);
+}
+[data-theme='dark'] {
+  --ps-color-watch-text: var(--ps-color-watch);
+  /* White on the dark-mode accent (#6f9ceb) is 2.8:1; dark ink on it is 7:1. */
+  --ps-color-on-accent: #0b111e;
+}
+/* 07PREPORT sets data-business-unit on <html>. STAP scopes the accent to one company's section
+   (group header, Manager page), so the dark-mode overrides must also match a descendant element. */
+[data-theme='dark'] [data-business-unit='tika'] { --ps-color-accent: #4d88c4; }
+[data-theme='dark'] [data-business-unit='majaal'] { --ps-color-accent: #6f9ceb; }

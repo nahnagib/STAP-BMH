@@ -1,0 +1,19 @@
+name: bmh-stap-local
+services:
+  db:
+    image: postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: stap_owner
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run the local setup script first}
+    ports: ["127.0.0.1:55464:5432"]
+    volumes: ["database:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stap_owner -d postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    mem_limit: 768m
+volumes:
+  database:

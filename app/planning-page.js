@@ -1,0 +1,120 @@
+'use client';
+// 2027 planning: the plan tree of the signed-in role's scope and the split editor for one part of it.
+// A child gets an annual amount spread by the parent's monthly pattern, editable per month. The gap
+// (target − split) must be within the tolerance every month and for the year before release or submit.
+import {useCallback,useEffect,useMemo,useState} from 'react';
+import {lydTable,toMilli} from '../lib/format.mjs';
+import {spreadAnnual,total} from '../lib/cascade.mjs';
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const STAGE={building:'Being built',admin:'With the Admin',CCO:'With the CCO',CFO:'With the CFO',CEO:'With the CEO',approved:'Approved'};
+const STATUS={not_started:['Not started','neutral'],draft:['Open','warm'],submitted:['Submitted','warm'],approved:['Approved',''],rejected:['Sent back','red']};
+const LEVEL={group:'Group',segment:'Segment',manager:'Sales manager',team:'Team'};
+const mm=v=>toMilli(v===''||v===null||v===undefined?'0':v)??0n;
+const lyd=m=>{const n=BigInt(m),a=n<0n?-n:n;return (n<0n?'-':'')+(a/1000n)+'.'+String(a%1000n).padStart(3,'0');};
+const abs=n=>n<0n?-n:n;
+export function Status({s}){const [l,t]=STATUS[s]||[s,'neutral'];return <span className={'badge '+t}>{l}</span>;}
+const when=v=>new Date(v).toLocaleString('en-GB',{timeZone:'Africa/Tripoli',dateStyle:'medium',timeStyle:'short'});
+const DECISION={release:'Handed down',submit:'Submitted',approve:'Approved',auto_approve:'Approved (same person splits and approves)',reject:'Sent back',reopen:'Reopened',admin_check:'Consistency check passed'};
+
+export default function PlanningPage({api,session,focus,onFocus}){
+ const [o,setO]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[checks,setChecks]=useState(null),[stageComment,setStageComment]=useState('');
+ const load=useCallback(async()=>{try{setO(await api('plan'));}catch(e){setError(e.message);}},[api]);
+ useEffect(()=>{load();},[load]);
+ async function run(fn){setBusy(true);setError('');try{await fn();}catch(e){setError(e.message);if(e.details?.checks)setChecks(e.details.checks);}finally{setBusy(false);}}
+ const tree=useMemo(()=>{if(!o?.nodes)return [];const by=new Map(),out=[],seen=new Set();for(const n of o.nodes)by.set(n.id,n);
+  const kids=id=>o.nodes.filter(n=>n.parent===id).sort((a,b)=>a.name.localeCompare(b.name));
+  const walk=(n,depth)=>{seen.add(n.id);out.push({...n,depth});kids(n.id).forEach(c=>walk(c,depth+1));};
+  o.nodes.filter(n=>!by.has(n.parent)).sort((a,b)=>['group','segment','manager','team'].indexOf(a.level)-['group','segment','manager','team'].indexOf(b.level)||a.name.localeCompare(b.name)).forEach(n=>{if(!seen.has(n.id))walk(n,0);});
+  return out;},[o]);
+ if(!o)return <div className="skeleton-stack"><div className="ps-skeleton" style={{height:120}}/></div>;
+ if(!o.plan)return <><div className="pagehead"><div><h1>2027 planning</h1><div className="sub">The 2027 plan has not been started.</div></div></div>
+  {error?<div className="notice error" role="alert">{error}</div>:null}
+  {o.canStart?<section className="panel"><div className="panel-body"><p>Starting the plan builds the cascade from the organisation: Group → B2B and B2C → the Sales Managers (B2B) → the active teams, with the seats of December 2026 plus Mohamed Eljhawi's own quota in مبيعات الإدارة. Inactive teams get no targets.</p><button className="primary" disabled={busy} onClick={()=>run(async()=>{await api('plan/start',{method:'POST',data:{}});await load();})}>Start the 2027 plan</button></div></section>:<div className="notice">The Admin starts the plan.</div>}</>;
+ const p=o.plan,isC=['CCO','CFO','CEO'].includes(session.role);
+ return <>
+  <div className="pagehead"><div><h1>{p.name}</h1><div className="sub">{STAGE[p.stage]} · tolerance {lydTable(o.tolerance)} LYD · seat lines total {lydTable(o.seatTotalAnnual)} LYD</div></div></div>
+  {error?<div className="notice error" role="alert">{error}</div>:null}
+  {o.stageActions.check?<section className="panel"><div className="panel-head"><h2>Admin consistency check</h2><div className="actions"><button className="primary" disabled={busy} onClick={()=>run(async()=>{const r=await api('plan/check',{method:'POST',data:{}});setChecks(r.checks);await load();})}>Run check and send to the CCO</button></div></div>
+   <div className="panel-body"><p className="sub">Approve both segments first. The check confirms every part is approved, every split is within the tolerance, and the seat lines add up to the Group target.</p>
+   {checks?<ul className="changes">{checks.map((c,i)=><li key={i}>{c.ok?'✓':'✕'} {c.label}{c.detail?<small className="cell-note">{c.detail}</small>:null}</li>)}</ul>:null}</div></section>:null}
+  {isC?<section className="panel"><div className="panel-head"><h2>{o.stageActions.approve?`Your decision as ${session.role}`:`The plan is ${STAGE[p.stage].toLowerCase()}`}</h2></div>
+   {o.stageActions.approve?<div className="panel-body"><div className="field"><label htmlFor="stage-comment">Comment (required to reject)</label><textarea id="stage-comment" value={stageComment} onChange={e=>setStageComment(e.target.value)}/></div>
+    <div className="actions"><button className="primary" disabled={busy} onClick={()=>run(async()=>{await api('plan/approve',{method:'POST',data:{comment:stageComment}});setStageComment('');await load();})}>Approve</button>
+    <button className="danger" disabled={busy} onClick={()=>run(async()=>{await api('plan/reject',{method:'POST',data:{comment:stageComment}});setStageComment('');await load();})}>Reject (back one level)</button></div></div>:null}</section>:null}
+  <section className="panel"><div className="panel-head"><h2>Plan · your scope</h2></div><div className="table-wrap"><table><thead><tr><th>Part</th><th>Splits</th><th>Status</th><th className="num">Target · LYD</th><th className="num">Split · LYD</th><th className="num">Gap · LYD</th><th/></tr></thead><tbody>
+   {tree.map(n=><tr key={n.id} className={focus===n.id?'selected':''}><td style={{paddingLeft:12+n.depth*20}}><strong>{n.name}</strong><small className="cell-note">{LEVEL[n.level]}{n.level==='team'?` · ${n.seats} seat${n.seats===1?'':'s'}`:''}</small></td>
+    <td>{n.splitter.name}<small className="cell-note">{n.splitter.role}{n.approver?` → approves: ${n.approver.name}`:''}</small></td><td><Status s={n.status}/></td>
+    <td className="num">{n.assignedAnnual?lydTable(n.assignedAnnual):<span className="muted">—</span>}</td><td className="num">{lydTable(n.split)}</td>
+    <td className="num">{n.assignedAnnual?(n.problems.length?<span className="badge red">{lydTable(n.gapAnnual)}</span>:lydTable(n.gapAnnual)):''}</td>
+    <td><button className={n.rights.edit||n.rights.approve?'primary':''} onClick={()=>onFocus(n.id)}>{n.rights.edit?'Split':n.rights.approve?'Review':'Open'}</button></td></tr>)}
+  </tbody></table></div><div className="footnote">Targets handed down are accountability numbers. Only the seat lines add up; every total is their sum.</div></section>
+  {focus&&o.nodes.some(n=>n.id===focus)?<SplitEditor key={focus} api={api} id={focus} onChanged={load} onClose={()=>onFocus(null)} onOpen={onFocus}/>:null}
+ </>;
+}
+
+function SplitEditor({api,id,onChanged,onClose,onOpen}){
+ const [d,setD]=useState(null),[rows,setRows]=useState([]),[group,setGroup]=useState(null),[dirty,setDirty]=useState(false),[groupDirty,setGroupDirty]=useState(false);
+ const [error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[reject,setReject]=useState(null),[comment,setComment]=useState(''),[method,setMethod]=useState('');
+ const load=useCallback(async()=>{const x=await api('plan/nodes/'+id);setD(x);setRows(x.children.map(c=>({...c,months:[...c.months]})));setGroup(x.node.level==='group'?(x.node.assigned||Array(12).fill('0.000')):null);setDirty(false);setGroupDirty(false);return x;},[api,id]);
+ useEffect(()=>{load().catch(e=>setError(e.message));},[load]);
+ useEffect(()=>{const h=e=>{if(dirty||groupDirty)e.preventDefault();};window.addEventListener('stap-before-leave',h);return ()=>window.removeEventListener('stap-before-leave',h);},[dirty,groupDirty]);
+ if(!d)return <section className="panel"><div className="panel-body">Loading…</div></section>;
+ const n=d.node,r=n.rights,tol=mm(d.tolerance),edit=r.edit;
+ const assigned=(group||n.assigned||Array(12).fill('0')).map(mm);
+ const split=Array.from({length:12},(_,i)=>rows.reduce((a,c)=>a+mm(c.months[i]),0n)),gap=assigned.map((v,i)=>v-split[i]),gapYear=total(gap);
+ const bad=i=>abs(gap[i])>tol,badYear=abs(gapYear)>tol,ok=!gap.some((_,i)=>bad(i))&&!badYear;
+ const setCell=(i,m,v)=>{setRows(rs=>rs.map((c,j)=>j!==i?c:{...c,months:c.months.map((x,k)=>k===m?v:x)}));setDirty(true);};
+ const pattern=assigned.some(x=>x>0n)?assigned.map(lyd):Array(12).fill('1');
+ const setAnnual=(i,v)=>{const a=toMilli(v||'0');if(a===null||a<0n){setError('Enter an amount of 0 or more.');return;}setRows(rs=>rs.map((c,j)=>j!==i?c:{...c,months:spreadAnnual(lyd(a),pattern).map(lyd)}));setDirty(true);};
+ const closeGap=i=>{const next=rows[i].months.map((v,m)=>mm(v)+gap[m]);if(next.some(x=>x<0n)){setError('That line would go below zero in some month. Reduce another line first.');return;}setRows(rs=>rs.map((c,j)=>j!==i?c:{...c,months:next.map(lyd)}));setDirty(true);};
+ async function run(fn,done){setBusy(true);setError('');setMessage('');try{await fn();if(done)setMessage(done);await load();await onChanged();}catch(e){setError(e.message+(e.details?.problems?' ':''));}finally{setBusy(false);}}
+ async function save(){
+  let version=n.version;
+  if(groupDirty){await api('plan/group-target',{method:'POST',data:{months:group,version}});version=(await api('plan/nodes/'+id)).node.version;}
+  if(dirty)await api(`plan/nodes/${id}/split`,{method:'POST',data:{children:rows.map(c=>({key:c.key,months:c.months})),version}});
+ }
+ const action=(what,data={},done)=>run(async()=>{if(edit&&(dirty||groupDirty))await save();await api(`plan/nodes/${id}/${what}`,{method:'POST',data});},done);
+ return <section className="panel split-editor">
+  <div className="panel-head"><h2>{n.name} <Status s={n.status}/></h2><div className="actions">{d.parent?<button onClick={()=>onOpen(d.parent.id)}>Up to {d.parent.name}</button>:null}<button onClick={onClose}>Close</button></div></div>
+  <div className="panel-body">
+   <p className="sub">{LEVEL[n.level]} · split by <strong>{n.splitter.name}</strong> ({n.splitter.role}){n.approver?<> · approved by <strong>{n.approver.name}</strong></>:''}</p>
+   {d.note?<div className="notice warning" role="note">{d.note}</div>:null}
+   {n.status==='rejected'?<div className="notice error" role="status">Sent back: {[...d.timeline].reverse().find(t=>t.decision==='reject'&&t.node_id===n.id)?.comment||''}</div>:null}
+   {!n.assigned&&n.level!=='group'?<div className="notice">This part has not received its target yet.</div>:null}
+   {error?<div className="notice error" role="alert">{error}</div>:null}{message?<div className="notice success" role="status">{message}</div>:null}
+  </div>
+  <div className="table-wrap"><table className="grid split-grid"><thead><tr><th>{n.level==='team'?'Seat · person':'Part'}</th><th className="num">Last year</th><th className="num">Year</th>{MONTHS.map(m=><th key={m} className="num">{m}</th>)}{edit?<th/>:null}</tr></thead><tbody>
+   <tr className="total-row"><td><strong>{n.level==='group'?'Group target':'Target received'}</strong></td><td/><td className="num"><strong>{lydTable(lyd(total(assigned)))}</strong>
+    {group&&edit?<input aria-label="Group target for the year" className="annual" placeholder="Year" onKeyDown={e=>{if(e.key==='Enter'){const a=toMilli(e.target.value||'0');if(a!==null){setGroup(spreadAnnual(lyd(a),Array(12).fill('1')).map(lyd));setGroupDirty(true);}}}}/>:null}</td>
+    {assigned.map((v,i)=><td key={i} className="num">{group&&edit?<input aria-label={`Group target ${MONTHS[i]}`} value={group[i]} onChange={e=>{setGroup(g=>g.map((x,k)=>k===i?e.target.value:x));setGroupDirty(true);}}/>:lydTable(lyd(v))}</td>)}{edit?<td/>:null}</tr>
+   {rows.map((c,i)=><tr key={c.key}><td>{c.kind==='seat'?<>{c.name}<small className="cell-note">{c.key}{c.rank?` · ${c.rank}${c.rankAssumed?' (assumed)':''}`:''}</small></>:<><button className="link" onClick={()=>onOpen(c.key)}>{c.name}</button> <Status s={c.status}/></>}</td>
+    <td className="num">{lydTable(c.lastYear)}</td>
+    <td className="num"><strong>{lydTable(lyd(c.months.reduce((a,v)=>a+mm(v),0n)))}</strong>{edit?<input aria-label={`${c.name}: amount for the year`} className="annual" placeholder="Year" onKeyDown={e=>{if(e.key==='Enter')setAnnual(i,e.target.value);}} onBlur={e=>{if(e.target.value){setAnnual(i,e.target.value);e.target.value='';}}}/>:null}</td>
+    {c.months.map((v,m)=><td key={m} className="num">{edit?<input aria-label={`${c.name} ${MONTHS[m]}`} inputMode="decimal" value={v} onChange={e=>setCell(i,m,e.target.value)}/>:lydTable(v)}</td>)}
+    {edit?<td><button title="Put the remaining gap of every month on this line" onClick={()=>closeGap(i)}>To close gap</button></td>:null}</tr>)}
+   {!rows.length?<tr><td colSpan={16} className="empty">{n.level==='team'?'No seats in this team. Add a seat to give it a target.':'Nothing below this part.'}</td></tr>:null}
+   <tr className="total-row"><td><strong>Split</strong></td><td/><td className="num"><strong>{lydTable(lyd(total(split)))}</strong></td>{split.map((v,i)=><td key={i} className="num">{lydTable(lyd(v))}</td>)}{edit?<td/>:null}</tr>
+   <tr className="total-row"><td><strong>Gap</strong><small className="cell-note">target − split, within ±{lydTable(d.tolerance)}</small></td><td/><td className={'num'+(badYear?' cell-warn':'')}><strong>{lydTable(lyd(gapYear))}</strong></td>{gap.map((v,i)=><td key={i} className={'num'+(bad(i)?' cell-warn':'')}>{lydTable(lyd(v))}</td>)}{edit?<td/>:null}</tr>
+  </tbody></table></div>
+  <div className="panel-body"><div className="actions">
+   {edit&&rows.length?<><select aria-label="Suggest split method" value={method} onChange={e=>setMethod(e.target.value)}><option value="">Suggest: default (Planning rules)</option><option value="last_year_seat_plan">Suggest: last year's plan</option><option value="rank">Suggest: rank weights</option></select>
+    <button disabled={busy||!n.assigned} onClick={()=>run(async()=>{const s=await api(`plan/nodes/${id}/suggest${method?'?method='+method:''}`);setRows(rs=>rs.map(c=>({...c,months:s.children.find(x=>x.key===c.key)?.months||c.months})));setDirty(true);})}>Suggest split</button></>:null}
+   {edit?<button disabled={busy||!(dirty||groupDirty)} onClick={()=>run(save,'Draft saved.')}>Save draft</button>:null}
+   {r.addSeat?<button disabled={busy} onClick={()=>action('seats',{},'Vacant seat added.')}>Add a vacant seat</button>:null}
+   {r.release?<button className="primary" disabled={busy||!ok} title={ok?'':'Close the gap first'} onClick={()=>action('release',{},'Released to the level below.')}>Release to the level below</button>:null}
+   {r.submit?<button className="primary" disabled={busy||!ok||dirty} title={dirty?'Save first':ok?'':'Close the gap first'} onClick={()=>action('submit',{},'Submitted.')}>Submit for approval</button>:null}
+   {r.approve?<button className="primary" disabled={busy} onClick={()=>action('approve',{comment},'Approved.')}>Approve</button>:null}
+   {r.reject?<button className="danger" disabled={busy} onClick={()=>setReject({comment:'',items:{}})}>Reject…</button>:null}
+   {r.reopen?<button disabled={busy} onClick={()=>action('reopen',{comment},'Reopened. Only this branch needs approval again.')}>Reopen to change</button>:null}
+  </div>
+  {edit&&!ok?<p className="sub">Release and submit need the gap within ±{lydTable(d.tolerance)} LYD in every month and for the year.</p>:null}
+  {reject?<div className="notice warning"><div className="field"><label htmlFor="rej">Why is it sent back? (required)</label><textarea id="rej" value={reject.comment} onChange={e=>setReject(x=>({...x,comment:e.target.value}))}/></div>
+   {rows.length?<><p className="sub">Optional: mark the lines to fix{n.level!=='team'?' (marked parts go back to their own splitter too)':''}.</p>{rows.map(c=><div key={c.key} className="checkrow"><label><input type="checkbox" checked={c.key in reject.items} onChange={e=>setReject(x=>{const items={...x.items};if(e.target.checked)items[c.key]='';else delete items[c.key];return {...x,items};})}/> {c.name}</label>{c.key in reject.items?<input aria-label={`Reason for ${c.name}`} placeholder="What to change" value={reject.items[c.key]} onChange={e=>setReject(x=>({...x,items:{...x.items,[c.key]:e.target.value}}))}/>:null}</div>)}</>:null}
+   <div className="actions"><button onClick={()=>setReject(null)}>Cancel</button><button className="danger" disabled={busy||!reject.comment.trim()} onClick={()=>action('reject',{comment:reject.comment,items:Object.entries(reject.items).map(([key,reason])=>({key,reason}))},'Sent back one level.').then(()=>setReject(null))}>Send back</button></div></div>:null}
+  {r.approve||r.reopen?<div className="field"><label htmlFor="cmt">Comment (optional)</label><input id="cmt" value={comment} onChange={e=>setComment(e.target.value)}/></div>:null}
+  </div>
+  <div className="panel-head"><h2>Timeline</h2></div>
+  <ol className="timeline">{d.timeline.length?[...d.timeline].reverse().map(t=><li key={t.id}><strong>{DECISION[t.decision]||t.decision}{t.node_id!==n.id&&t.node_name?` · ${t.node_name}`:''}{t.stage?` → ${t.stage}`:''}</strong><span>{t.actor_name} · {t.actor_role} · {when(t.created_at)}</span>{t.comment?<p className="comment">“{t.comment}”</p>:null}
+   {t.items?.length?<ul className="changes">{t.items.map((it,k)=><li key={k}><strong>{it.name||it.key}</strong>{it.reason?': '+it.reason:''}</li>)}</ul>:null}</li>):<li className="empty">No steps yet.</li>}</ol>
+ </section>;
+}

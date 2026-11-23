@@ -1,0 +1,106 @@
+param([switch]$NoBrowser)
+$ErrorActionPreference = 'Stop'
+$stapPort = 4310
+$stapUrl = 'http://127.0.0.1:' + $stapPort
+$env:STAP_TEST = '0'
+$env:PORT = [string]$stapPort
+function Get-STAPHealth {
+    $stapRequest = [System.Net.WebRequest]::Create($stapUrl + '/api/health')
+    $stapRequest.Proxy = $null
+    $stapRequest.Timeout = 2000
+    $stapRequest.ReadWriteTimeout = 2000
+    $stapResponse = $stapRequest.GetResponse()
+    try {
+        $stapReader = New-Object System.IO.StreamReader($stapResponse.GetResponseStream())
+        try { return ($stapReader.ReadToEnd() | ConvertFrom-Json) }
+        finally { $stapReader.Dispose() }
+    } finally { $stapResponse.Dispose() }
+}
+$stapRoot = Split-Path -Parent $PSScriptRoot
+$stapData = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'BMH\STAP'
+# The node scripts take their data folder and docker.exe from these variables (no Windows paths in the app code).
+$env:STAP_DATA_DIR = $stapData
+$env:DOCKER = Join-Path $env:ProgramFiles 'Docker\Docker\resources\bin\docker.exe'
+$stapSchema = (Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.sql' | Where-Object { $_.Name -match '^\d{3}-' } | Sort-Object Name | Select-Object -Last 1).Name.Substring(0,3)
+# A server only counts as this STAP when it is this installation, runs from this folder and its
+# database has this folder's newest migration. Anything else on the port is refused.
+function Test-STAPHealth($h) {
+    $id = (Get-Content -LiteralPath (Join-Path $stapData 'runtime.json') -Raw | ConvertFrom-Json).installationId
+    $problems = @()
+    if ($h.application -ne 'People STAP Local') { $problems += 'it is not People STAP' }
+    if ($h.installationId -ne $id) { $problems += 'it belongs to another installation' }
+    if ([string]$h.codeFolder -and ([IO.Path]::GetFullPath([string]$h.codeFolder).TrimEnd('\') -ne [IO.Path]::GetFullPath($stapRoot).TrimEnd('\'))) { $problems += ('it runs from ' + $h.codeFolder) }
+    elseif (-not [string]$h.codeFolder) { $problems += 'it does not report its code folder (an older copy)' }
+    if ($h.schema -ne $stapSchema -or $h.expectedSchema -ne $stapSchema) { $problems += ('its schema is ' + $h.schema + ', expected ' + $stapSchema) }
+    return $problems
+}
+$stapNode = (Get-Command node.exe -ErrorAction Stop).Source
+$env:PATH = (Split-Path -Parent $stapNode) + ';' + $env:PATH
+$env:NEXT_TELEMETRY_DISABLED = '1'
+Set-Location -LiteralPath $stapRoot
+try {
+    $stapHealth = Get-STAPHealth
+} catch { $stapHealth = $null }
+if ($stapHealth) {
+    $stapProblems = @(Test-STAPHealth $stapHealth)
+    # Code changed since the running build: restart so the new code is built and served.
+    $stapBuilt = Join-Path $stapRoot '.next\BUILD_ID'
+    if (-not $stapProblems -and (Test-Path -LiteralPath $stapBuilt) -and (Get-ChildItem -LiteralPath (Join-Path $stapRoot 'app'),(Join-Path $stapRoot 'lib') -File -Recurse | Where-Object { $_.LastWriteTimeUtc -gt (Get-Item -LiteralPath $stapBuilt).LastWriteTimeUtc })) { $stapProblems = @('the code changed since it was built') }
+    if (-not $stapProblems) { if (-not $NoBrowser) { Start-Process $stapUrl }; exit 0 }
+    $stapOwn = $stapHealth.installationId -eq (Get-Content -LiteralPath (Join-Path $stapData 'runtime.json') -Raw | ConvertFrom-Json).installationId -and [string]$stapHealth.codeFolder -and [IO.Path]::GetFullPath([string]$stapHealth.codeFolder).TrimEnd('\') -eq [IO.Path]::GetFullPath($stapRoot).TrimEnd('\')
+    if ($stapOwn) {
+        # This STAP, started before a code update: stop it, then apply the new migrations and start again.
+        Write-Host ('Restarting STAP after an update (' + ($stapProblems -join '; ') + ')...')
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Stop-STAP.ps1')
+        for ($stapAttempt=0; $stapAttempt -lt 20; $stapAttempt++) { Start-Sleep -Milliseconds 500; try { Get-STAPHealth | Out-Null } catch { break } }
+    }
+    else { throw ('Port ' + $stapPort + ' is used by a server that is not this STAP: ' + ($stapProblems -join '; ') + '. Stop it, then start STAP again. The browser was not opened.') }
+}
+Write-Host 'Starting People STAP on this PC...'
+$stapDocker = Join-Path $env:ProgramFiles 'Docker\Docker\resources\bin\docker.exe'
+$ErrorActionPreference = 'Continue'
+& $stapDocker info --format '{{.ServerVersion}}' 2>$null | Out-Null
+$stapDockerReady = $LASTEXITCODE -eq 0
+$ErrorActionPreference = 'Stop'
+if (-not $stapDockerReady) {
+    $stapDockerDesktop = Join-Path $env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'
+    Start-Process -FilePath $stapDockerDesktop -WindowStyle Hidden
+    for ($stapAttempt=0; $stapAttempt -lt 45; $stapAttempt++) {
+        Start-Sleep -Seconds 2
+        $ErrorActionPreference = 'Continue'
+        & $stapDocker info --format '{{.ServerVersion}}' 2>$null | Out-Null
+        $stapDockerReady = $LASTEXITCODE -eq 0
+        $ErrorActionPreference = 'Stop'
+        if ($stapDockerReady) { break }
+    }
+}
+if (-not (Test-Path -LiteralPath (Join-Path $stapRoot 'node_modules\next'))) {
+    $stapNpm = Join-Path $env:ProgramFiles 'nodejs\node_modules\npm\bin\npm-cli.js'
+    & $stapNode $stapNpm ci --no-audit --no-fund
+    if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed.' }
+}
+& $stapNode (Join-Path $PSScriptRoot 'local\setup.mjs')
+if ($LASTEXITCODE -ne 0) { throw 'Local database setup failed. Check that Docker Desktop is running.' }
+$stapBuild = Join-Path $stapRoot '.next\BUILD_ID'
+$stapNeedsBuild = -not (Test-Path -LiteralPath $stapBuild)
+if (-not $stapNeedsBuild) {
+    $stapBuildTime = (Get-Item -LiteralPath $stapBuild).LastWriteTimeUtc
+    $stapSource = Get-ChildItem -LiteralPath (Join-Path $stapRoot 'app'),(Join-Path $stapRoot 'lib') -File -Recurse | Where-Object { $_.LastWriteTimeUtc -gt $stapBuildTime }
+    $stapNeedsBuild = [bool]$stapSource
+}
+if ($stapNeedsBuild) {
+    & $stapNode (Join-Path $stapRoot 'node_modules\next\dist\bin\next') build --webpack
+    if ($LASTEXITCODE -ne 0) { throw 'The application build failed.' }
+}
+$stapStartScript = Join-Path $PSScriptRoot 'start.mjs'
+Start-Process -FilePath $stapNode -ArgumentList @('"' + (Join-Path $PSScriptRoot 'local\with-env.mjs') + '"','"' + $stapStartScript + '"') -WorkingDirectory $stapRoot -WindowStyle Hidden -RedirectStandardOutput (Join-Path $stapData 'logs\server.log') -RedirectStandardError (Join-Path $stapData 'logs\server-error.log') | Out-Null
+for ($stapAttempt=0; $stapAttempt -lt 40; $stapAttempt++) {
+    Start-Sleep -Milliseconds 750
+    try {
+        $stapHealth = Get-STAPHealth
+    } catch { continue }
+    $stapProblems = Test-STAPHealth $stapHealth
+    if (-not $stapProblems) { if (-not $NoBrowser) { Start-Process $stapUrl }; Write-Host ('STAP is running at ' + $stapUrl); exit 0 }
+    throw ('STAP started but failed its health check: ' + ($stapProblems -join '; ') + '. The browser was not opened.')
+}
+throw "STAP did not start. See $stapData\logs\server-error.log"

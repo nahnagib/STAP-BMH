@@ -1,0 +1,67 @@
+'use client';
+// CR-06 app shell, ported from 07PREPORT: IconNavRail (navy rail), AppHeader (BMH lockup, title, selectors,
+// theme toggle, user chip), AuthLayout (sign-in), ThemeProvider (light/dark) and the per-company logo swap.
+import {useEffect,useState} from 'react';
+import Brand from './brand.js';
+import {useConfirm} from './ux.js';
+import {Settings,Target,Inbox,History,TrendingUp,Building2,Archive,Sun,Moon,LogOut,Menu,X} from 'lucide-react';
+// "mark-dark" = dark ink for light backgrounds; "mark-light" = light ink for dark backgrounds.
+const LOGOS={bmh:{alt:'Ben Moussa Holding',light:'/brand/bmh/BenMussa%20White%20-%20small.png',dark:'/brand/bmh/BenMussa%20%20Black%20-%20small.png'},
+ majaal:{alt:'Majaal',light:'/brand/majaal/majaal-mark-dark.png',dark:'/brand/majaal/majaal-mark-light.png'},
+ tika:{alt:'Tika',light:'/brand/tika/tika-mark-dark.png',dark:'/brand/tika/tika-mark-light.png'}};
+// Both files are rendered; CSS shows the one for the current theme, so the right ink is used even before
+// React runs, and the hidden copy (display:none) is not read by screen readers.
+export function Logo({brand='bmh',className='',on=null}){const l=LOGOS[brand];if(on==='dark')return <img className={className} src={l.dark} alt={l.alt}/>;return <><img className={'logo-light-theme '+className} src={l.light} alt={l.alt}/><img className={'logo-dark-theme '+className} src={l.dark} alt={l.alt}/></>;}
+export const companyKey=(name='',code='')=>{const s=(code+' '+name).toLowerCase();return /majaal|\bmj\b/.test(s)?'majaal':/tika|\btk\b/.test(s)?'tika':null;};
+// A company's mark next to its name; a neutral initials badge when the company has no logo file.
+export function CompanyMark({name,code,size='sm'}){
+ const key=companyKey(name,code);
+ if(key)return <span className={'co-mark size-'+size}><Logo brand={key}/></span>;
+ const initials=String(name||code||'?').replace(/\(.*\)/,'').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+ return <span className="co-initials" role="img" aria-label={name||code}>{initials}</span>;
+}
+export const businessUnit=(name,code)=>companyKey(name,code)||undefined;
+// Light/dark theme, remembered per user in this browser (with a device-wide fallback for the sign-in page).
+export function useTheme(userId){
+ const [theme,setTheme]=useState('light');
+ useEffect(()=>{let t='light';try{t=(userId&&localStorage.getItem('stap.theme.'+userId))||localStorage.getItem('stap.theme')||'light';}catch{}setTheme(t);},[userId]);
+ useEffect(()=>{document.documentElement.setAttribute('data-theme',theme);},[theme]);
+ const toggle=()=>setTheme(t=>{const n=t==='light'?'dark':'light';try{localStorage.setItem('stap.theme',n);if(userId)localStorage.setItem('stap.theme.'+userId,n);}catch{}return n;});
+ return [theme,toggle];
+}
+const ICONS={teams:Building2,reports:TrendingUp,setup:Settings,planning:Target,inbox:Inbox,activity:History,performance:TrendingUp,holding:Building2,legacy:Archive};
+function NavItems({items,view,onNav}){return items.map(([id,label])=>{const Icon=ICONS[id]||Target;return <button key={id} type="button" className={'rail-item'+(view===id?' active':'')} aria-current={view===id?'page':undefined} title={label} aria-label={label} onClick={()=>onNav(id)}><Icon size={20} aria-hidden="true"/><span className="rail-label">{label}</span></button>;});}
+export function AppShell({session,items,view,onNav,title,tools,theme,onTheme,onLogout,busy,children}){
+ const [drawer,setDrawer]=useState(false);
+ const [confirmUi,confirm]=useConfirm();
+ const leave=async action=>{if(!window.dispatchEvent(new Event('stap-before-leave',{cancelable:true}))&&!(await confirm({title:'Leave with unsaved changes?',message:'Save your plan before leaving to keep your changes.',confirmLabel:'Leave without saving',danger:true})))return;action();};
+ const navigate=id=>leave(()=>{if(id!==view)window.history.replaceState(null,'',window.location.pathname);onNav(id);});
+ useEffect(()=>{document.title=title?`${title} | STAP · Sales Target Planning`:'STAP · Sales Target Planning';},[title]);
+ const initials=String(session.user.name||'U').replace(/\(.*\)/,'').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+ return <>
+  <a className="skip" href="#main">Skip to content</a>
+  <div className="app">
+   <aside className="sidebar"><Brand inverse/><div className="nav-section-label">WORKSPACE</div><nav className="nav" aria-label="Application views"><NavItems items={items} view={view} onNav={navigate}/></nav><div className="sidebar-foot"><span className="connection-dot"/> Local workspace<p>BenMussa Holding<br/>Sales planning &amp; approvals</p></div></aside>
+   <div className="app-main">
+    <header className="app-header">
+     <button type="button" className="icon-button menu-button" aria-label="Open navigation" onClick={()=>setDrawer(true)}><Menu size={18} aria-hidden="true"/></button>
+     <div className="header-mobile-logo"><Logo brand="bmh"/></div><div className="header-crumb">STAP <span>/</span></div>
+     <div className="header-title">{title}</div>
+     <div className="header-tools">
+      {tools}
+      <button type="button" className="icon-button" onClick={onTheme} aria-label={theme==='light'?'Switch to dark mode':'Switch to light mode'} title={theme==='light'?'Switch to dark mode':'Switch to light mode'}>{theme==='light'?<Moon size={16} aria-hidden="true"/>:<Sun size={16} aria-hidden="true"/>}</button>
+      <div className="user-chip" title={`Signed in as ${session.user.name} · ${session.role}`}><span className="avatar" aria-hidden="true">{initials}</span><span className="who">{session.user.name}<small>{session.role}</small></span>
+       <button type="button" className="icon-button" onClick={()=>leave(()=>{window.history.replaceState(null,'',window.location.pathname);onLogout();})} disabled={busy} aria-label="Sign out" title="Sign out"><LogOut size={17} aria-hidden="true"/></button></div>
+     </div>
+    </header>
+    <main className="content" id="main">{children}</main>
+   </div>
+  </div>
+  {confirmUi}
+  {drawer?<><div className="drawer-scrim" onClick={()=>setDrawer(false)}/><nav className="drawer" aria-label="Application views"><button type="button" className="rail-item" onClick={()=>setDrawer(false)} aria-label="Close navigation"><X size={20} aria-hidden="true"/><span className="rail-label">Close</span></button><NavItems items={items} view={view} onNav={id=>{setDrawer(false);navigate(id);}}/></nav></>:null}
+ </>;
+}
+// Sign-in scaffold (AuthLayout): BMH logo over one card.
+export function AuthLayout({title,subtitle,children,foot}){
+ return <main className="login-shell"><section className="login-intro"><div className="eyebrow">BENMUSSA HOLDING</div><h2>One plan.<br/>Every branch.<br/>A shared direction.</h2><p>Bring your targets, teams, and approvals together in one focused workspace.</p><div className="intro-stages"><span>Plan your targets</span><span>Align your teams</span><span>Approve with clarity</span></div></section><div className="login-card"><div className="auth-logo"><Logo brand="bmh"/></div><h1>{title}</h1>{subtitle?<p className="sub">{subtitle}</p>:null}{children}{foot?<p className="login-security">{foot}</p>:null}</div></main>;
+}
