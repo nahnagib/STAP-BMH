@@ -2,7 +2,7 @@
 // 2027 planning: the plan tree of the signed-in role's scope and the split editor for one part of it.
 // A child gets an annual amount spread by the parent's monthly pattern, editable per month. The gap
 // (target − split) must be within the tolerance every month and for the year before release or submit.
-import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import {Fragment,useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {lydTable,toMilli} from '../lib/format.mjs';
 import {total,SUGGEST_TYPES} from '../lib/cascade.mjs';
 import {EVEN,spreadWhole,patternOf,formatPct} from '../lib/monthly.mjs';
@@ -15,6 +15,32 @@ const LEVEL={group:'Group',segment:'Segment',manager:'Sales manager',team:'Team'
 const mm=v=>toMilli(v===''||v===null||v===undefined?'0':v)??0n;
 const lyd=m=>{const n=BigInt(m),a=n<0n?-n:n;return (n<0n?'-':'')+(a/1000n)+'.'+String(a%1000n).padStart(3,'0');};
 const abs=n=>n<0n?-n:n;
+// Forecast / Prognosis cells: the annual value (click: the working in the Reference row), and a flag for edge cases.
+function RefCell({r,onOpen,open}){
+ if(!r)return <td className="num muted">—</td>;
+ return <td className="num ref"><button className="link" aria-expanded={open} title={[...r.working,...r.flags.map(f=>'⚑ '+f.text)].join('\n')} onClick={onOpen}>{lydTable(r.annual)}</button>
+  {r.flags.length?<span className="flag" role="img" aria-label={r.flags.map(f=>f.text).join(' ')} title={r.flags.map(f=>f.text).join('\n')}>⚑</span>:null}</td>;
+}
+// Target vs Forecast / Prognosis: + is a stretch target, − a sandbagged one.
+function VsCell({year,r,what}){
+ const ref=r?Number(toMilli(r.annual)??0n):0;if(!ref)return <td className="num muted">—</td>;
+ const p=(Number(year)-ref)/ref*100,t=Math.abs(p)<0.05?'0.0%':(p>0?'+':'−')+Math.abs(p).toFixed(1)+'%';
+ return <td className={'num vs '+(p>0.05?'stretch':p<-0.05?'below':'')} title={`The Year target is ${t} ${p>=0?'above':'below'} the ${what}${p>0.05?' (stretch)':p<-0.05?' (possibly sandbagged)':''}.`}>{t}</td>;
+}
+// A vacant seat's planned hire month and rank (unset: January; rank: the last occupant's, else Junior).
+function SeatPlan({c,edit,save}){
+ const [busy,setBusy]=useState(false),[err,setErr]=useState('');
+ const set=async v=>{setBusy(true);setErr('');try{await save({hireMonth:c.hireMonth,rank:c.plannedRank,...v});}catch(e){setErr(e.message);}finally{setBusy(false);}};
+ if(!edit)return <small className="cell-note">Planned hire {MONTHS[(c.hireMonth||1)-1]}{c.hireMonth?'':' (not set)'} · {c.plannedRank}</small>;
+ return <div className="seat-plan"><select aria-label={`${c.name}: planned hire month`} disabled={busy} value={c.hireMonth||''} onChange={e=>set({hireMonth:e.target.value||null})}><option value="">Hire: Jan (not set)</option>{MONTHS.map((m,i)=><option key={m} value={i+1}>Hire: {m}</option>)}</select>
+  <select aria-label={`${c.name}: planned rank`} disabled={busy} value={c.plannedRank||''} onChange={e=>set({rank:e.target.value})}>{['Junior','Mid','Senior','Lead'].map(r=><option key={r}>{r}</option>)}</select>{err?<small className="cell-note cell-warn" role="alert">{err}</small>:null}</div>;
+}
+// The Reference row: how the Forecast and Prognosis were worked out, and their monthly values.
+function RefRow({c,cols}){
+ const part=(title,r)=>r?<div><strong>{title} {lydTable(r.annual)} LYD</strong><ul>{r.working.map((t,i)=><li key={i}><bdi dir="auto">{t}</bdi></li>)}{r.flags.map((f,i)=><li key={'f'+i}>⚑ {f.text}</li>)}</ul>
+  <div className="ref-months">{r.months.map((v,i)=><span key={i}>{MONTHS[i]} {lydTable(v)}</span>)}</div></div>:null;
+ return <tr className="ref-row"><td colSpan={cols}><div className="ref-grid">{part('Forecast',c.forecast)}{part('Prognosis',c.prognosis)}</div></td></tr>;
+}
 export function Status({s,stage}){const [l,t]=STATUS[s]||[s,'neutral'];return <span className={'badge '+t}>{s==='sent'&&stage?segmentState({status:s,stage}):l}</span>;}
 const when=v=>new Date(v).toLocaleString('en-GB',{timeZone:'Africa/Tripoli',dateStyle:'medium',timeStyle:'short'});
 const DECISION={release:'Handed down',submit:'Submitted',approve:'Approved',auto_approve:'Approved (same person splits and approves)',reject:'Sent back',reopen:'Reopened',admin_check:'Consistency check passed'};
@@ -52,7 +78,7 @@ export default function PlanningPage({api,session,focus,onFocus}){
 
 function SplitEditor({api,id,onChanged,onClose,onOpen}){
  const [d,setD]=useState(null),[rows,setRows]=useState([]),[group,setGroup]=useState(null),[dirty,setDirty]=useState(false),[groupDirty,setGroupDirty]=useState(false);
- const [error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[reject,setReject]=useState(null),[comment,setComment]=useState(''),[method,setMethod]=useState(''),[toast,setToast]=useState(null),[mode,setMode]=useState('lyd'),[pat,setPat]=useState('received');
+ const [error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[reject,setReject]=useState(null),[comment,setComment]=useState(''),[method,setMethod]=useState(''),[toast,setToast]=useState(null),[mode,setMode]=useState('lyd'),[pat,setPat]=useState('received'),[refOpen,setRefOpen]=useState(null);
  const modeRef=useRef('lyd');modeRef.current=mode;
  useEffect(()=>{if(toast?.tone!=='success')return;const t=setTimeout(()=>setToast(null),5000);return ()=>clearTimeout(t);},[toast]);
  // Rows are whole LYD; a draft saved with decimals is rounded (keeping each row's total) and marked unsaved.
@@ -71,6 +97,9 @@ function SplitEditor({api,id,onChanged,onClose,onOpen}){
  const blocked=suggestBlocked({busy,level:n.level,hasTarget:assigned.some(x=>x>0n),rows:rows.length});
  const setAnnual=(i,v)=>{const next=typeYear(rows[i],(v||'0').replace(/,/g,''),mode,received);if(!next){setError('Enter whole LYD, 0 or more.');return;}setRow(i,()=>next);};
  const closeGap=i=>{const next=rows[i].months.map((v,m)=>(mm(v)+gap[m]+500n)/1000n);if(next.some(x=>x<0n)){setError('That line would go below zero in some month. Reduce another line first.');return;}setRow(i,c=>{const r={...c,months:next.map(String)};return mode==='pct'?enterPct(leavePct(r)):r;});};
+ // After a vacant seat's plan changes: new Forecast/Prognosis, the draft numbers stay as they are.
+ async function refreshReference(){const x=await api('plan/nodes/'+id);setD(x);const keep=['forecast','prognosis','hireMonth','plannedRank','index','active','mix'];
+  setRows(rs=>rs.map(r=>{const k=x.children.find(c=>c.key===r.key);return k?{...r,...Object.fromEntries(keep.map(f=>[f,k[f]]))}:r;}));}
  const switchMode=m=>{if(m===mode)return;setRows(rs=>rs.map(m==='pct'?enterPct:leavePct));setMode(m);};
  const nodePattern=patternWeights(pat,{node:d.patterns});
  function applyRows(which){
@@ -99,24 +128,28 @@ function SplitEditor({api,id,onChanged,onClose,onOpen}){
    {rows.length?<div className="mode-toggle" role="group" aria-label="Enter the months in"><span className="sub">Enter months in</span>{[['lyd','LYD'],['pct','%']].map(([k,l])=><button key={k} aria-pressed={mode===k} className={mode===k?'primary':''} onClick={()=>switchMode(k)}>{l}</button>)}
     {mode==='pct'?<span className="sub">Each month is a % of the row's Year; LYD = Year × %. Whole LYD, the rounding remainder on the largest month. Release and submit still check the LYD.</span>:null}</div>:null}
   </div>
-  <div className="table-wrap"><table className="grid split-grid"><thead><tr><th>{n.level==='team'?'Seat · person':'Part'}</th><th className="num">Last year</th><th className="num">Year</th>{MONTHS.map(m=><th key={m} className="num">{m}{mode==='pct'?' %':''}</th>)}{mode==='pct'?<th className="num">Σ %</th>:null}{edit?<th/>:null}</tr></thead><tbody>
-   <tr className="total-row"><td><strong>{n.level==='group'?'Group target':'Target received'}</strong></td><td/><td className="num"><strong>{lydTable(lyd(total(assigned)))}</strong>
+  <div className="table-wrap"><table className="grid split-grid"><thead><tr><th>{n.level==='team'?'Seat · person':'Part'}</th><th className="num">2026 target</th><th className="num">Forecast</th><th className="num">Prognosis</th><th className="num">Year</th>{MONTHS.map(m=><th key={m} className="num">{m}{mode==='pct'?' %':''}</th>)}{mode==='pct'?<th className="num">Σ %</th>:null}<th className="num" title="Year target vs Forecast">vs F</th><th className="num" title="Year target vs Prognosis">vs P</th>{edit?<th/>:null}</tr></thead><tbody>
+   <tr className="total-row"><td><strong>{n.level==='group'?'Group target':'Target received'}</strong>{d.reference?.mix!=null?<small className="cell-note">Seniority mix {d.reference.mix.toFixed(2)}</small>:null}</td><td/><RefCell r={d.reference?.forecast}/><RefCell r={d.reference?.prognosis}/><td className="num"><strong>{lydTable(lyd(total(assigned)))}</strong>
     {group&&edit?<input aria-label="Group target for the year" className="annual" placeholder="Year" onKeyDown={e=>{if(e.key==='Enter'){const a=toMilli((e.target.value||'0').replace(/,/g,''));if(a!==null&&a>=0n){setGroup(spreadWhole((a+500n)/1000n,EVEN).map(String));setGroupDirty(true);}}}}/>:null}</td>
-    {assigned.map((v,i)=><td key={i} className="num">{group&&edit?<input aria-label={`Group target ${MONTHS[i]}`} inputMode="numeric" value={group[i]} onChange={e=>{setGroup(g=>g.map((x,k)=>k===i?e.target.value:x));setGroupDirty(true);}}/>:lydTable(lyd(v))}</td>)}{mode==='pct'?<td/>:null}{edit?<td/>:null}</tr>
+    {assigned.map((v,i)=><td key={i} className="num">{group&&edit?<input aria-label={`Group target ${MONTHS[i]}`} inputMode="numeric" value={group[i]} onChange={e=>{setGroup(g=>g.map((x,k)=>k===i?e.target.value:x));setGroupDirty(true);}}/>:lydTable(lyd(v))}</td>)}{mode==='pct'?<td/>:null}<VsCell year={total(assigned)} r={d.reference?.forecast} what="Forecast"/><VsCell year={total(assigned)} r={d.reference?.prognosis} what="Prognosis"/>{edit?<td/>:null}</tr>
    {edit&&rows.length?<tr className="pattern-row"><td><label htmlFor="pattern"><strong>Monthly pattern</strong></label>
      <select id="pattern" value={pat} onChange={e=>setPat(e.target.value)}>{Object.entries(PATTERN_LABELS).map(([k,l])=><option key={k} value={k}>{l}</option>)}{(d.patterns.custom||[]).map(p=><option key={p.name} value={'custom:'+p.name}>Saved: {p.name}</option>)}</select></td>
-    <td/><td><button title="Spread every row's Year by this pattern" onClick={()=>applyRows(null)}>Apply to all rows</button></td>
-    {MONTHS.map((m,i)=><td key={m} className="num muted">{nodePattern?formatPct((patternOf(nodePattern)||[])[i]??0n)+'%':'—'}</td>)}{mode==='pct'?<td className="num muted">100.00%</td>:null}<td/></tr>:null}
-   {rows.map((c,i)=><tr key={c.key}><td>{c.kind==='seat'?<>{c.name}<small className="cell-note">{c.key}{c.rank?` · ${c.rank}${c.rankAssumed?' (assumed)':''}`:''}</small></>:<><button className="link" onClick={()=>onOpen(c.key)}>{c.name}</button> <Status s={c.status}/></>}</td>
-    <td className="num">{lydTable(c.lastYear)}</td>
+    <td/><td/><td/><td><button title="Spread every row's Year by this pattern" onClick={()=>applyRows(null)}>Apply to all rows</button></td>
+    {MONTHS.map((m,i)=><td key={m} className="num muted">{nodePattern?formatPct((patternOf(nodePattern)||[])[i]??0n)+'%':'—'}</td>)}{mode==='pct'?<td className="num muted">100.00%</td>:null}<td/><td/><td/></tr>:null}
+   {rows.map((c,i)=><Fragment key={c.key}><tr><td>{c.kind==='seat'?<>{c.name}<small className="cell-note">{c.key}{c.rank?` · ${c.rank}${c.rankAssumed?' (assumed)':''}`:''}</small>
+     {c.vacant?<SeatPlan c={c} edit={edit} save={async v=>{await api(`plan/nodes/${id}/seat-plan`,{method:'POST',data:{seat:c.key,...v}});await refreshReference();}}/>:null}</>
+     :<><button className="link" onClick={()=>onOpen(c.key)}>{c.name}</button> <Status s={c.status} stage={c.stage}/>{c.mix!=null?<small className="cell-note">Seniority mix {c.mix.toFixed(2)}</small>:null}</>}</td>
+    <td className="num">{lydTable(c.lastYear)}</td><RefCell r={c.forecast} open={refOpen===c.key} onOpen={()=>setRefOpen(k=>k===c.key?null:c.key)}/><RefCell r={c.prognosis} open={refOpen===c.key} onOpen={()=>setRefOpen(k=>k===c.key?null:c.key)}/>
     <td className="num">{mode==='pct'&&edit?<input aria-label={`${c.name}: Year · LYD`} inputMode="numeric" value={c.year} onChange={e=>setAnnual(i,e.target.value)}/>
      :<><strong>{lydTable(lyd(rowYear(c,mode)*1000n))}</strong>{edit?<input aria-label={`${c.name}: amount for the year`} className="annual" placeholder="Year" onKeyDown={e=>{if(e.key==='Enter')setAnnual(i,e.target.value);}} onBlur={e=>{if(e.target.value){setAnnual(i,e.target.value);e.target.value='';}}}/>:null}</>}</td>
-    {c.months.map((v,m)=>{const rp=mode==='pct'?rowPct(c):null;return <td key={m} className="num" title={mode==='pct'?lydTable(v)+' LYD':undefined}>{edit?<input aria-label={`${c.name} ${MONTHS[m]}${mode==='pct'?' %':''}`} inputMode="decimal" className={mode==='pct'?'pct':undefined} value={mode==='pct'?(c.pctText?.[m]??''):v} onChange={e=>setCell(i,m,e.target.value)}/>:mode==='pct'?(rp.bp[m]===null?'—':formatPct(rp.bp[m])):lydTable(v)}</td>;})}
+    {c.months.map((v,m)=>{const rp=mode==='pct'?rowPct(c):null;return <td key={m} className="num" title={(mode==='pct'?lydTable(v)+' LYD · ':'')+(c.forecast?`Forecast ${lydTable(c.forecast.months[m])} · Prognosis ${lydTable(c.prognosis.months[m])}`:'')}>{edit?<input aria-label={`${c.name} ${MONTHS[m]}${mode==='pct'?' %':''}`} inputMode="decimal" className={mode==='pct'?'pct':undefined} value={mode==='pct'?(c.pctText?.[m]??''):v} onChange={e=>setCell(i,m,e.target.value)}/>:mode==='pct'?(rp.bp[m]===null?'—':formatPct(rp.bp[m])):lydTable(v)}</td>;})}
     {mode==='pct'?(()=>{const rp=rowPct(c);return <td className={'num'+(rp.ok?'':' cell-warn')} title={rp.ok?'The months add up to 100%':'The months must add up to 100% (± 0.01%)'}><strong>{rp.total===null?'—':formatPct(rp.total)+'%'}</strong></td>;})():null}
-    {edit?<td><div className="actions"><button title="Put the remaining gap of every month on this line" onClick={()=>closeGap(i)}>To close gap</button><button title="Spread this row's Year by the monthly pattern" onClick={()=>applyRows(i)}>Apply pattern</button></div></td>:null}</tr>)}
-   {!rows.length?<tr><td colSpan={16} className="empty">{n.level==='team'?'No seats in this team. Add a seat to give it a target.':'Nothing below this part.'}</td></tr>:null}
-   <tr className="total-row"><td><strong>Split</strong></td><td/><td className="num"><strong>{lydTable(lyd(total(split)))}</strong></td>{split.map((v,i)=><td key={i} className="num">{lydTable(lyd(v))}</td>)}{mode==='pct'?<td/>:null}{edit?<td/>:null}</tr>
-   <tr className="total-row"><td><strong>Gap</strong><small className="cell-note">target − split, within ±{lydTable(d.tolerance)}</small></td><td/><td className={'num'+(badYear?' cell-warn':'')}><strong>{lydTable(lyd(gapYear))}</strong></td>{gap.map((v,i)=><td key={i} className={'num'+(bad(i)?' cell-warn':'')}>{lydTable(lyd(v))}</td>)}{mode==='pct'?<td/>:null}{edit?<td/>:null}</tr>
+    <VsCell year={rowYear(c,mode)*1000n} r={c.forecast} what="Forecast"/><VsCell year={rowYear(c,mode)*1000n} r={c.prognosis} what="Prognosis"/>
+    {edit?<td><div className="actions"><button title="Put the remaining gap of every month on this line" onClick={()=>closeGap(i)}>To close gap</button><button title="Spread this row's Year by the monthly pattern" onClick={()=>applyRows(i)}>Apply pattern</button></div></td>:null}</tr>
+    {refOpen===c.key?<RefRow c={c} cols={19+(mode==='pct'?1:0)+(edit?1:0)}/>:null}</Fragment>)}
+   {!rows.length?<tr><td colSpan={21} className="empty">{n.level==='team'?'No seats in this team. Add a seat to give it a target.':'Nothing below this part.'}</td></tr>:null}
+   <tr className="total-row"><td><strong>Split</strong></td><td/><td/><td/><td className="num"><strong>{lydTable(lyd(total(split)))}</strong></td>{split.map((v,i)=><td key={i} className="num">{lydTable(lyd(v))}</td>)}{mode==='pct'?<td/>:null}<td/><td/>{edit?<td/>:null}</tr>
+   <tr className="total-row"><td><strong>Gap</strong><small className="cell-note">target − split, within ±{lydTable(d.tolerance)}</small></td><td/><td/><td/><td className={'num'+(badYear?' cell-warn':'')}><strong>{lydTable(lyd(gapYear))}</strong></td>{gap.map((v,i)=><td key={i} className={'num'+(bad(i)?' cell-warn':'')}>{lydTable(lyd(v))}</td>)}{mode==='pct'?<td/>:null}<td/><td/>{edit?<td/>:null}</tr>
   </tbody></table></div>
   <div className="panel-body"><div className="actions">
    {edit?<><select aria-label="Suggest type" value={method} onChange={e=>setMethod(e.target.value)}><option value="">Suggest: default (Planning rules)</option>{Object.entries(SUGGEST_TYPES).map(([k,l])=><option key={k} value={k}>Suggest: {l}</option>)}</select>
