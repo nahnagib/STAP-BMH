@@ -43,6 +43,21 @@ export function OrgPanel({api}){
   </tbody></table></div><div className="footnote">Rule-based: a new team with the same company, segment and region falls under the manager automatically. B2C has no Sales Managers.</div></section>
  </>;
 }
+// Forecast and Prognosis coefficients (lib/projection.mjs). Each field: [key, label, hint].
+const PROJ=[['seatGrowthWeight','Weight of the seat's own growth','0.5 = half seat, half segment'],['growthMin','Lowest growth used','−0.15 = −15%'],['growthMax','Highest growth used','0.25 = +25%'],
+ ['minMonths2025','Months of 2025 history needed','fewer: 2026 × (1 + segment growth)'],['outlierMultiple','Outlier month (× median month)','left out before annualising'],
+ ['ramp1Months','Ramp-up step 1 · months',''],['ramp1','Ramp-up step 1 · factor','0.4 = 40%'],['ramp2Months','Ramp-up step 2 · months',''],['ramp2','Ramp-up step 2 · factor','0.7 = 70%'],
+ ['blendForecast','Blended · Forecast weight','with Prognosis = 1'],['blendPrognosis','Blended · Prognosis weight',''],['indexMinPeople','People per rank for a data index','']];
+function ProjectionRules({p,set}){
+ const f=(k,v)=>set({...p,[k]:v});
+ return <><h3>Forecast and Prognosis</h3><div className="filter-grid">
+  {PROJ.map(([k,l,h])=><div className="field" key={k}><label htmlFor={'p-'+k}>{l}</label><input id={'p-'+k} inputMode="decimal" value={p[k]} onChange={e=>f(k,e.target.value)}/>{h?<small className="cell-note">{h}</small>:null}</div>)}
+  {['Junior','Mid','Senior','Lead'].map(k=><div className="field" key={k}><label htmlFor={'i-'+k}>Seniority index · {k}</label><input id={'i-'+k} inputMode="decimal" value={p.seniorityIndex[k]} onChange={e=>set({...p,seniorityIndex:{...p.seniorityIndex,[k]:e.target.value}})}/></div>)}
+  {['B2B','B2C'].map(k=><div className="field" key={k}><label htmlFor={'b-'+k}>Productivity basis · {k}</label><select id={'b-'+k} value={p.productivityBasis[k]} onChange={e=>set({...p,productivityBasis:{...p.productivityBasis,[k]:e.target.value}})}><option value="team">Branch / team</option><option value="manager">Sales manager</option><option value="segment">Segment</option></select></div>)}
+ </div>
+ <label className="checkrow"><input type="checkbox" checked={p.outliersOn} onChange={e=>f('outliersOn',e.target.checked)}/> Leave out outlier months (one-off deals) before annualising</label>
+ <label className="checkrow"><input type="checkbox" checked={p.indexFromData} onChange={e=>f('indexFromData',e.target.checked)}/> Work the seniority index out from the 2025–2026 actuals, per segment, where a rank has enough people</label></>;
+}
 export function RulesPanel({api}){
  const [r,setR]=useState(null),[error,setError]=useState(''),[msg,setMsg]=useState('');
  useEffect(()=>{api('rules').then(setR).catch(e=>setError(e.message));},[api]);
@@ -56,6 +71,7 @@ export function RulesPanel({api}){
    {RANKS.map(k=><div className="field" key={k}><label htmlFor={'w-'+k}>Rank weight · {k}</label><input id={'w-'+k} value={r.rankWeights[k]??1} onChange={e=>setR({...r,rankWeights:{...r.rankWeights,[k]:e.target.value}})}/></div>)}
   </div>
   <label className="checkrow"><input type="checkbox" checked={r.requireGroupSplit} onChange={e=>setR({...r,requireGroupSplit:e.target.checked})}/> Every send to the CCO also checks the Group split (B2B + B2C = Group target), so a sent segment's number cannot change later</label>
+  <ProjectionRules p={r.projection} set={projection=>setR({...r,projection})}/>
   <h3>Saved monthly patterns</h3>
   <p className="sub">Offered in every split table under Monthly pattern. The 12 months must add up to 100% (± 0.01%).</p>
   <div className="table-wrap"><table className="grid split-grid"><thead><tr><th>Name</th>{MONTHS.map(m=><th key={m} className="num">{m} %</th>)}<th className="num">Total</th><th/></tr></thead><tbody>

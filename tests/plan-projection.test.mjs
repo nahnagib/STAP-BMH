@@ -58,3 +58,14 @@ test('Suggest by Forecast, Prognosis and Blended 60/40 shares the target in prop
  assert.ok(Math.abs(share(f,'MJ-BEN-BC-01-S63')-F('MJ-BEN-BC-01-S63')/tot)<1e-6,'by Forecast: proportional to the seat Forecast');
  for(const r of [f,b,p]){for(let i=0;i<12;i++)assert.equal(sum(r.children.map(c=>c.months[i])),150000000n,r.method+' gap 0');assert.ok(r.children.every(c=>c.months.every(v=>v.endsWith('.000'))));}
 });
+
+test('Planning rules: every Forecast and Prognosis coefficient is editable and checked',async()=>{
+ const r=await ok(call('rules',{s:S.Admin}),'rules');assert.equal(r.projection.seniorityIndex.Senior,1.25);assert.equal(r.projection.productivityBasis.B2C,'team');
+ const bad=await call('rules',{method:'POST',data:{...r,projection:{...r.projection,blendForecast:0.7}},s:S.Admin});
+ assert.equal(bad.status,422);assert.match(bad.body.error,/Forecast and Prognosis: Blended/);
+ const before=(await T.detail('فريق المعرض الرئيسي',S.Samar)).reference.forecast.annual;
+ await ok(call('rules',{method:'POST',data:{...r,projection:{...r.projection,growthMax:0,growthMin:-0.5}},s:S.Admin}),'save');
+ assert.equal((await ok(call('rules',{s:S.Admin}),'rules')).projection.growthMax,0);
+ assert.ok(toMilli((await T.detail('فريق المعرض الرئيسي',S.Samar)).reference.forecast.annual)<toMilli(before),'no growth allowed: a lower Forecast');
+ await ok(call('rules',{method:'POST',data:r,s:S.Admin}),'restore');
+});
