@@ -134,7 +134,7 @@ test('2027 cycle: Admin targets → Directors → Managers → seats → approva
  await ok(act('مبيعات مصراتة B2B','reopen',Ibrahim,{comment:'A new hire in Misrata'}),'reopen');
  await refresh(Admin);
  assert.deepEqual(['مبيعات مصراتة B2B','Ibrahim Garguom · B2B','B2B','Group 2027'].map(n=>node(n).status),['draft','draft','draft','draft']);
- assert.deepEqual(['Marwan Alabbar · B2B','Muhaned Eljahawi · B2B','B2C','مبيعات طرابلس B2B'].map(n=>node(n).status),['approved','approved','approved','approved']);
+ assert.deepEqual(['Marwan Alabbar · B2B','Muhaned Eljahawi · B2B','B2C','مبيعات طرابلس B2B'].map(n=>node(n).status),['approved','approved','final','approved'],'B2C keeps its CEO approval');
  assert.equal((await ok(call('plan',{s:Admin}),'o')).plan.stage,'building');
  assert.equal((await query("SELECT sum(revenue)::text t FROM target_line WHERE year=2027")).rows[0].t,'12000000.000','the approved 2027 targets stand until the change is approved');
  note('Ibrahim Garguom','reopened مبيعات مصراتة B2B after approval: only that branch (team → Ibrahim → B2B → Group) reopened');

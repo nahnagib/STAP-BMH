@@ -55,6 +55,7 @@ export function RulesPanel({api}){
    <div className="field"><label htmlFor="r-sug">Suggest split default</label><select id="r-sug" value={r.suggestDefault} onChange={e=>setR({...r,suggestDefault:e.target.value})}>{Object.entries(SUGGEST_TYPES).map(([k,l])=><option key={k} value={k}>{l[0].toUpperCase()+l.slice(1)}</option>)}</select></div>
    {RANKS.map(k=><div className="field" key={k}><label htmlFor={'w-'+k}>Rank weight · {k}</label><input id={'w-'+k} value={r.rankWeights[k]??1} onChange={e=>setR({...r,rankWeights:{...r.rankWeights,[k]:e.target.value}})}/></div>)}
   </div>
+  <label className="checkrow"><input type="checkbox" checked={r.requireGroupSplit} onChange={e=>setR({...r,requireGroupSplit:e.target.checked})}/> Every send to the CCO also checks the Group split (B2B + B2C = Group target), so a sent segment's number cannot change later</label>
   <h3>Saved monthly patterns</h3>
   <p className="sub">Offered in every split table under Monthly pattern. The 12 months must add up to 100% (± 0.01%).</p>
   <div className="table-wrap"><table className="grid split-grid"><thead><tr><th>Name</th>{MONTHS.map(m=><th key={m} className="num">{m} %</th>)}<th className="num">Total</th><th/></tr></thead><tbody>

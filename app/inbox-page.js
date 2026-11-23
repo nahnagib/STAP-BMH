@@ -15,7 +15,7 @@ export default function InboxPage({api,session,onOpen,onPlan}){
  if(!d)return <div className="skeleton-stack"><div className="ps-skeleton" style={{height:120}}/></div>;
  if(!d.plan)return <><div className="pagehead"><div><h1>Approval inbox</h1></div></div><div className="notice">The 2027 plan has not been started.</div></>;
  return <><div className="pagehead"><div><h1>Approval inbox</h1><div className="sub">{d.plan.name} · {session.role}</div></div></div>
-  {d.stage?<div className="notice warning" role="status">{d.stage==='admin'?'Both segments are approved: run the consistency check to send the plan to the CCO.':`The plan is waiting for your decision as ${d.stage}.`} <button className="primary" onClick={onPlan}>Open the plan</button></div>:null}
+  {d.stage?<div className="notice warning" role="status">{d.stage==='admin'?'A segment is approved and ready: run the consistency check to send it to the CCO.':`Waiting for your decision as ${d.stage}: ${(d.packages||[]).map(p=>p.label).join('; ')}.`} <button className="primary" onClick={onPlan}>Open the plan</button></div>:null}
   <List title="Waiting for your approval" rows={d.approve} empty="Nothing is waiting for your approval." onOpen={onOpen} label="Review"/>
   <List title="Sent back to you" rows={d.rejected} empty="Nothing was sent back." onOpen={onOpen} label="Fix"/>
   <List title="Your open splits" rows={d.todo.filter(n=>n.status!=='rejected')} empty="You have no open splits." onOpen={onOpen} label="Split"/>
