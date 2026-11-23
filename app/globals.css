@@ -479,3 +479,5 @@ tr.selected td{background:var(--ps-color-accent-bg)}
 .ref-months{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--ps-color-muted-text);font-variant-numeric:tabular-nums}
 .seat-plan{display:flex;gap:4px;margin-top:4px}
 .seat-plan select{font-size:12px;padding:2px 4px}
+/* Server not reachable: one banner, fixed at the top, with Retry (app/net.js). */
+.offline-banner{position:fixed;top:var(--ps-space-2);left:50%;transform:translateX(-50%);z-index:60;display:flex;gap:var(--ps-space-3);align-items:center;max-width:calc(100vw - 2 * var(--ps-space-3));padding:var(--ps-space-2) var(--ps-space-3);border-radius:var(--ps-card-radius-sm);border:1px solid var(--ps-color-alert);background:var(--ps-color-surface);color:var(--ps-color-alert);box-shadow:var(--ps-card-shadow-hover);font-size:13.5px}
