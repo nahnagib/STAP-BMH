@@ -47,3 +47,14 @@ test('a vacant seat: planned hire month and rank, set by the splitter, drive its
  assert.equal(p.hireMonth,4);assert.equal(p.plannedRank,'Senior');assert.deepEqual(p.forecast.months.slice(0,3),['0.000','0.000','0.000']);
  assert.deepEqual(p.prognosis.flags.map(f=>f.code),['ramp']);assert.equal(p.active,9);
 });
+
+test('Suggest by Forecast, Prognosis and Blended 60/40 shares the target in proportion; whole LYD, gap 0',async()=>{
+ const d=await T.detail('فريق المعرض الرئيسي',S.Samar),id=d.node.id;
+ const run=method=>ok(call(`plan/nodes/${id}/suggest`,{method:'POST',data:{method},s:S.Samar}),method);
+ const f=await run('forecast'),b=await run('blended'),p=await run('prognosis');
+ assert.equal(b.label,'Blended 60% Forecast / 40% Prognosis');
+ const share=(r,key)=>Number(sum(r.children.find(c=>c.key===key).months))/1.8e9;
+ const F=k=>Number(toMilli(d.children.find(c=>c.key===k).forecast.annual)),tot=d.children.reduce((a,c)=>a+Number(toMilli(c.forecast.annual)),0);
+ assert.ok(Math.abs(share(f,'MJ-BEN-BC-01-S63')-F('MJ-BEN-BC-01-S63')/tot)<1e-6,'by Forecast: proportional to the seat Forecast');
+ for(const r of [f,b,p]){for(let i=0;i<12;i++)assert.equal(sum(r.children.map(c=>c.months[i])),150000000n,r.method+' gap 0');assert.ok(r.children.every(c=>c.months.every(v=>v.endsWith('.000'))));}
+});
