@@ -1,6 +1,10 @@
 # Dependencies and builds
 node_modules/
 .next/
+.next-a/
+.next-b/
+.next-slot
+.next-ready
 out/
 *.tsbuildinfo
 

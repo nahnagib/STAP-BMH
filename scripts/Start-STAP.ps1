@@ -32,9 +32,14 @@ function Test-STAPHealth($h) {
     if ([string]$h.codeFolder -and ([IO.Path]::GetFullPath([string]$h.codeFolder).TrimEnd('\') -ne [IO.Path]::GetFullPath($stapRoot).TrimEnd('\'))) { $problems += ('it runs from ' + $h.codeFolder) }
     elseif (-not [string]$h.codeFolder) { $problems += 'it does not report its code folder (an older copy)' }
     if ($h.schema -ne $stapSchema -or $h.expectedSchema -ne $stapSchema) { $problems += ('its schema is ' + $h.schema + ', expected ' + $stapSchema) }
+    # The build it serves must be the current build slot (scripts/build.mjs); otherwise it is an older version.
+    $slotFile = Join-Path $stapRoot '.next-slot'; $slot = if (Test-Path -LiteralPath $slotFile) { (Get-Content -LiteralPath $slotFile -Raw).Trim() } else { '.next' }
+    $idFile = Join-Path (Join-Path $stapRoot $slot) 'BUILD_ID'
+    if ((Test-Path -LiteralPath $idFile) -and [string]$h.build -ne (Get-Content -LiteralPath $idFile -Raw).Trim()) { $problems += 'it serves an older build' }
     return $problems
 }
 $stapNode = (Get-Command node.exe -ErrorAction Stop).Source
+$stapBuilder = Join-Path $PSScriptRoot 'build.mjs'
 $env:PATH = (Split-Path -Parent $stapNode) + ';' + $env:PATH
 $env:NEXT_TELEMETRY_DISABLED = '1'
 Set-Location -LiteralPath $stapRoot
@@ -43,9 +48,14 @@ try {
 } catch { $stapHealth = $null }
 if ($stapHealth) {
     $stapProblems = @(Test-STAPHealth $stapHealth)
-    # Code changed since the running build: restart so the new code is built and served.
-    $stapBuilt = Join-Path $stapRoot '.next\BUILD_ID'
-    if (-not $stapProblems -and (Test-Path -LiteralPath $stapBuilt) -and (Get-ChildItem -LiteralPath (Join-Path $stapRoot 'app'),(Join-Path $stapRoot 'lib') -File -Recurse | Where-Object { $_.LastWriteTimeUtc -gt (Get-Item -LiteralPath $stapBuilt).LastWriteTimeUtc })) { $stapProblems = @('the code changed since it was built') }
+    # Code changed since the running build: build the new code first, while this STAP keeps serving. Only a successful
+    # build stops it; a failed build leaves it running the previous version.
+    if (-not $stapProblems -and (& $stapNode $stapBuilder --status) -ne 'current') { $stapProblems = @('the code changed since it was built') }
+    if ($stapProblems -and (& $stapNode $stapBuilder --status) -eq 'build') {
+        Write-Host 'Building the new version while STAP keeps running...'
+        & $stapNode $stapBuilder
+        if ($LASTEXITCODE -ne 0) { throw 'The application build failed. STAP keeps running the previous version; the browser was not opened.' }
+    }
     if (-not $stapProblems) { if (-not $NoBrowser) { Start-Process $stapUrl }; exit 0 }
     $stapOwn = $stapHealth.installationId -eq (Get-Content -LiteralPath (Join-Path $stapData 'runtime.json') -Raw | ConvertFrom-Json).installationId -and [string]$stapHealth.codeFolder -and [IO.Path]::GetFullPath([string]$stapHealth.codeFolder).TrimEnd('\') -eq [IO.Path]::GetFullPath($stapRoot).TrimEnd('\')
     if ($stapOwn) {
@@ -81,21 +91,26 @@ if (-not (Test-Path -LiteralPath (Join-Path $stapRoot 'node_modules\next'))) {
 }
 & $stapNode (Join-Path $PSScriptRoot 'local\setup.mjs')
 if ($LASTEXITCODE -ne 0) { throw 'Local database setup failed. Check that Docker Desktop is running.' }
-$stapBuild = Join-Path $stapRoot '.next\BUILD_ID'
-$stapNeedsBuild = -not (Test-Path -LiteralPath $stapBuild)
-if (-not $stapNeedsBuild) {
-    $stapBuildTime = (Get-Item -LiteralPath $stapBuild).LastWriteTimeUtc
-    $stapSource = Get-ChildItem -LiteralPath (Join-Path $stapRoot 'app'),(Join-Path $stapRoot 'lib') -File -Recurse | Where-Object { $_.LastWriteTimeUtc -gt $stapBuildTime }
-    $stapNeedsBuild = [bool]$stapSource
+# STAP is stopped here: switch to a ready build, or build now (scripts/build.mjs makes it current).
+$stapState = & $stapNode $stapBuilder --status
+if ($stapState -eq 'switch') { & $stapNode $stapBuilder --switch | Out-Null }
+elseif ($stapState -eq 'build') {
+    & $stapNode $stapBuilder
+    if ($LASTEXITCODE -ne 0) { throw 'The application build failed. Fix the error above; the previous build is kept.' }
 }
-if ($stapNeedsBuild) {
-    & $stapNode (Join-Path $stapRoot 'node_modules\next\dist\bin\next') build --webpack
-    if ($LASTEXITCODE -ne 0) { throw 'The application build failed.' }
-}
-# Keep the logs of earlier runs (a crash leaves its trace): move them to logsrchive, keeping the newest 20.
+# Keep the logs of earlier runs (a crash leaves its trace): move them to logs\archive, keeping the newest 20.
 $stapLogs = Join-Path $stapData 'logs'; $stapArchive = Join-Path $stapLogs 'archive'
 New-Item -ItemType Directory -Force -Path $stapArchive | Out-Null
-foreach ($stapLog in 'server.log','server-error.log') { $stapLogFile = Join-Path $stapLogs $stapLog; if ((Test-Path -LiteralPath $stapLogFile) -and (Get-Item -LiteralPath $stapLogFile).Length -gt 0) { Move-Item -LiteralPath $stapLogFile -Destination (Join-Path $stapArchive ((Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + $stapLog)) -Force } }
+# The stopped server can hold its log for a moment: retry, and never let the archive stop STAP from starting.
+foreach ($stapLog in 'server.log','server-error.log') {
+    $stapLogFile = Join-Path $stapLogs $stapLog
+    if (-not ((Test-Path -LiteralPath $stapLogFile) -and (Get-Item -LiteralPath $stapLogFile).Length -gt 0)) { continue }
+    $stapTarget = Join-Path $stapArchive ((Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + $stapLog)
+    for ($stapAttempt=0; $stapAttempt -lt 10; $stapAttempt++) {
+        try { Move-Item -LiteralPath $stapLogFile -Destination $stapTarget -Force -ErrorAction Stop; break }
+        catch { if ($stapAttempt -eq 9) { Write-Warning ('Could not archive ' + $stapLog + ' (in use); it will be overwritten.') } else { Start-Sleep -Milliseconds 500 } }
+    }
+}
 Get-ChildItem -LiteralPath $stapArchive -File | Sort-Object LastWriteTime -Descending | Select-Object -Skip 20 | Remove-Item -Force
 $stapStartScript = Join-Path $PSScriptRoot 'start.mjs'
 Start-Process -FilePath $stapNode -ArgumentList @('"' + (Join-Path $PSScriptRoot 'local\with-env.mjs') + '"','"' + $stapStartScript + '"') -WorkingDirectory $stapRoot -WindowStyle Hidden -RedirectStandardOutput (Join-Path $stapData 'logs\server.log') -RedirectStandardError (Join-Path $stapData 'logs\server-error.log') | Out-Null

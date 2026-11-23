@@ -24,7 +24,7 @@ export function localEnv({test=false}={}){
   SESSION_SECRET:r.sessionSecret,INSTALLATION_ID:r.installationId,
   PORT:test?'4311':(process.env.PORT||'4310'),HOST:'127.0.0.1',
   BACKUP_DIR:path.join(dataDir,'backups'),BACKUP_DOCKER_CONTAINER:'bmh-stap-local-db-1',
-  STAP_PID_FILE:path.join(dataDir,'processes.json'),STAP_TEST:test?'1':'0',NEXT_TELEMETRY_DISABLED:'1',
+  STAP_PID_FILE:path.join(dataDir,test?'processes-test.json':'processes.json'),STAP_TEST:test?'1':'0',NEXT_TELEMETRY_DISABLED:'1',
  };
 }
 export const ownerUrl=db=>url('stap_owner',readRuntime().ownerPassword,db);

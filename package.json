@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "next build --webpack",
+    "build": "node --env-file-if-exists=.env scripts/build.mjs",
     "migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
     "start": "node --env-file-if-exists=.env scripts/start.mjs",
     "create-admin": "node --env-file-if-exists=.env scripts/seed.mjs",

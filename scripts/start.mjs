@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {runtime,port,host} from '../lib/config.mjs';
+import {currentSlot} from './build.mjs';
 const root=path.resolve(import.meta.dirname,'..'),url=`http://${host==='0.0.0.0'?'127.0.0.1':host}:${port}`;
 // Already running? (No process.exit() here: exiting while the health socket closes trips a libuv assertion on Windows.)
 let running=false;
@@ -11,8 +12,9 @@ try{const r=await fetch(url+'/api/health',{signal:AbortSignal.timeout(1500)});co
 if(running)console.log('STAP is already running at '+url);
 else await main();
 async function main(){
-await fs.access(path.join(root,'.next','BUILD_ID')).catch(()=>{throw Error('Build first: npm run build');});
-const env={...process.env,NEXT_TELEMETRY_DISABLED:'1'};
+// Serve the current build slot (scripts/build.mjs).
+const slot=currentSlot();if(!slot)throw Error('Build first: npm run build');
+const env={...process.env,STAP_DIST_DIR:slot,NEXT_TELEMETRY_DISABLED:'1'};
 const stamp=()=>new Date().toISOString();
 // The supervisor: if Next exits without being asked to, start it again (a short pause first). Five exits within two
 // minutes means something is broken (e.g. a bad build): it stops trying and says so.
