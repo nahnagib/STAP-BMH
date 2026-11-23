@@ -89,3 +89,31 @@ test('split editor: the disabled reason, and the suggestion goes into the draft 
  const merged=mergeSuggestion(rows,[{key:'a',months:Array(12).fill('5.000')}]);
  assert.deepEqual(merged[0].months,Array(12).fill('5.000'));assert.equal(merged[1],rows[1]);assert.equal(merged[0].name,'A');
 });
+
+test('whole LYD: a split with decimals is refused; suggest returns whole LYD for every monthly pattern',async()=>{
+ const d=await T.detail('فريق المعرض الرئيسي',S.Samar);
+ const bad=await call(`plan/nodes/${d.node.id}/split`,{method:'POST',data:{children:d.children.map(c=>({key:c.key,months:T.m('100.5')})),version:d.node.version},s:S.Samar});
+ assert.equal(bad.status,422);assert.match(bad.body.error,/whole LYD/);
+ assert.ok(d.patterns.received&&d.patterns.custom,'the detail carries the patterns');
+ for(const pattern of ['received','even','target2026','actual']){
+  const r=await ok(suggest(d.node.id,S.Samar,{method:'last_year',pattern}),'pattern '+pattern);
+  for(const c of r.children)assert.ok(c.months.every(v=>v.endsWith('.000')),pattern+': whole LYD');
+  assert.equal(sum(r.children.flatMap(c=>c.months)),toMilli('1800000'),pattern+': the year adds up');
+  if(pattern==='received')fills(r,T.m('150000'),'received');
+  if(pattern==='even')assert.ok(r.children.every(c=>c.months.slice(1).every(v=>v===c.months[1])),'even: equal months after the remainder month');
+  if(pattern==='actual')assert.match(r.notes.join(' '),/No 2025–26 actual seasonality for 3 seats/,'no actuals in this world: explained');
+ }
+});
+
+test('Planning rules: saved monthly patterns must add up to 100% and are offered in the split table',async()=>{
+ const rules=await ok(call('rules',{s:S.Admin}),'rules');
+ const pct=['10','10','10','10','10','10','10','10','5','5','5','5'];
+ const off=await call('rules',{method:'POST',data:{...rules,patterns:[{name:'Bad',pct:[...pct.slice(0,11),'4']}]},s:S.Admin});
+ assert.equal(off.status,422);assert.match(off.body.error,/add up to 99\.00%, not 100%/);
+ assert.equal((await call('rules',{method:'POST',data:{...rules,patterns:[{name:'Spring',pct}]},s:S.Samar})).status,403);
+ await ok(call('rules',{method:'POST',data:{...rules,patterns:[{name:'Spring',pct}]},s:S.Admin}),'save pattern');
+ assert.deepEqual((await ok(call('rules',{s:S.Admin}),'rules')).patterns,[{name:'Spring',pct:pct.map(v=>Number(v).toFixed(2))}]);
+ const d=await T.detail('فريق المعرض الرئيسي',S.Samar);assert.deepEqual(d.patterns.custom.map(p=>p.name),['Spring']);
+ const r=await ok(suggest(d.node.id,S.Samar,{method:'even',pattern:'custom:Spring'}),'custom');
+ assert.equal(r.children[0].months[0],'60000.000','600,000 × 10%');assert.equal((await suggest(d.node.id,S.Samar,{method:'even',pattern:'custom:Gone'})).status,422);
+});

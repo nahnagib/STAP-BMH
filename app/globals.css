@@ -450,3 +450,10 @@ tr.selected td{background:var(--ps-color-accent-bg)}
 .toast.error{border-color:var(--ps-color-alert);color:var(--ps-color-alert)}
 .toast ul{margin:4px 0 0;padding-left:18px;font-weight:400}
 .toast button{border:0;background:transparent;font-size:18px;line-height:1;padding:0 4px;cursor:pointer;color:inherit}
+/* Split editor: LYD | % toggle, the Monthly pattern row and % inputs. */
+.mode-toggle{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ps-space-2);margin-top:var(--ps-space-2)}
+.mode-toggle button{min-width:3.5rem}
+.split-grid tr.pattern-row td{background:var(--ps-color-muted-bg);font-size:12.5px}
+.split-grid tr.pattern-row select{display:block;margin-top:4px;max-width:14rem}
+.split-grid input.pct{width:5.5rem}
+.split-grid td .actions{flex-wrap:nowrap}

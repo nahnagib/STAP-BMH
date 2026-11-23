@@ -2,6 +2,8 @@
 // Admin setup: organisation (teams, team leaders with dates, scope rules) and planning rules.
 import {useCallback,useEffect,useState} from 'react';
 import {SUGGEST_TYPES} from '../lib/cascade.mjs';
+import {evenBp,formatPct,parsePct,bpComplete} from '../lib/monthly.mjs';
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const today=()=>new Date().toISOString().slice(0,10);
 export function OrgPanel({api}){
  const [d,setD]=useState(null),[error,setError]=useState(''),[msg,setMsg]=useState(''),[add,setAdd]=useState(null),[lead,setLead]=useState(null),[edit,setEdit]=useState(null);
@@ -53,6 +55,17 @@ export function RulesPanel({api}){
    <div className="field"><label htmlFor="r-sug">Suggest split default</label><select id="r-sug" value={r.suggestDefault} onChange={e=>setR({...r,suggestDefault:e.target.value})}>{Object.entries(SUGGEST_TYPES).map(([k,l])=><option key={k} value={k}>{l[0].toUpperCase()+l.slice(1)}</option>)}</select></div>
    {RANKS.map(k=><div className="field" key={k}><label htmlFor={'w-'+k}>Rank weight · {k}</label><input id={'w-'+k} value={r.rankWeights[k]??1} onChange={e=>setR({...r,rankWeights:{...r.rankWeights,[k]:e.target.value}})}/></div>)}
   </div>
+  <h3>Saved monthly patterns</h3>
+  <p className="sub">Offered in every split table under Monthly pattern. The 12 months must add up to 100% (± 0.01%).</p>
+  <div className="table-wrap"><table className="grid split-grid"><thead><tr><th>Name</th>{MONTHS.map(m=><th key={m} className="num">{m} %</th>)}<th className="num">Total</th><th/></tr></thead><tbody>
+   {r.patterns.map((p,i)=>{const bp=p.pct.map(parsePct),okT=bp.every(x=>x!==null)&&bpComplete(bp),sum=bp.reduce((a,b)=>a+(b??0n),0n);
+    const set=f=>setR({...r,patterns:r.patterns.map((x,j)=>j===i?f(x):x)});
+    return <tr key={i}><td><input aria-label="Pattern name" value={p.name} onChange={e=>set(x=>({...x,name:e.target.value}))}/></td>
+     {p.pct.map((v,m)=><td key={m} className="num"><input aria-label={`${p.name||'Pattern'} ${MONTHS[m]} %`} className="pct" inputMode="decimal" value={v} onChange={e=>set(x=>({...x,pct:x.pct.map((y,k)=>k===m?e.target.value:y)}))}/></td>)}
+     <td className={'num'+(okT?'':' cell-warn')}><strong>{formatPct(sum)}%</strong></td><td><button onClick={()=>setR({...r,patterns:r.patterns.filter((_,j)=>j!==i)})}>Remove</button></td></tr>;})}
+   {!r.patterns.length?<tr><td colSpan={15} className="empty">No saved patterns yet.</td></tr>:null}
+  </tbody></table></div>
+  <div className="actions"><button onClick={()=>setR({...r,patterns:[...r.patterns,{name:'',pct:evenBp().map(formatPct)}]})}>Add a pattern</button></div>
   <div className="actions"><button className="primary" onClick={async()=>{setError('');setMsg('');try{await api('rules',{method:'POST',data:r});setMsg('Planning rules saved.');}catch(e){setError(e.message);}}}>Save rules</button></div>
   <ul className="changes">
    <li>Every split (Group → segments → managers → teams → seats) must be within ± the tolerance of its target in every month and for the year before it is released or submitted.</li>

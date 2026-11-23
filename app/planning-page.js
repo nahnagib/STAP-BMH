@@ -2,10 +2,11 @@
 // 2027 planning: the plan tree of the signed-in role's scope and the split editor for one part of it.
 // A child gets an annual amount spread by the parent's monthly pattern, editable per month. The gap
 // (target − split) must be within the tolerance every month and for the year before release or submit.
-import {useCallback,useEffect,useMemo,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {lydTable,toMilli} from '../lib/format.mjs';
-import {spreadAnnual,total,SUGGEST_TYPES} from '../lib/cascade.mjs';
-import {suggestBlocked,mergeSuggestion,suggestMessage} from '../lib/split-ui.mjs';
+import {total,SUGGEST_TYPES} from '../lib/cascade.mjs';
+import {EVEN,spreadWhole,patternOf,formatPct} from '../lib/monthly.mjs';
+import {suggestBlocked,mergeSuggestion,suggestMessage,wholeRows,enterPct,leavePct,rowPct,rowYear,typePct,typeYear,applyPattern,patternWeights,PATTERN_LABELS} from '../lib/split-ui.mjs';
 const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const STAGE={building:'Being built',admin:'With the Admin',CCO:'With the CCO',CFO:'With the CFO',CEO:'With the CEO',approved:'Approved'};
 const STATUS={not_started:['Not started','neutral'],draft:['Open','warm'],submitted:['Submitted','warm'],approved:['Approved',''],rejected:['Sent back','red']};
@@ -55,9 +56,12 @@ export default function PlanningPage({api,session,focus,onFocus}){
 
 function SplitEditor({api,id,onChanged,onClose,onOpen}){
  const [d,setD]=useState(null),[rows,setRows]=useState([]),[group,setGroup]=useState(null),[dirty,setDirty]=useState(false),[groupDirty,setGroupDirty]=useState(false);
- const [error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[reject,setReject]=useState(null),[comment,setComment]=useState(''),[method,setMethod]=useState(''),[toast,setToast]=useState(null);
+ const [error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[reject,setReject]=useState(null),[comment,setComment]=useState(''),[method,setMethod]=useState(''),[toast,setToast]=useState(null),[mode,setMode]=useState('lyd'),[pat,setPat]=useState('received');
+ const modeRef=useRef('lyd');modeRef.current=mode;
  useEffect(()=>{if(toast?.tone!=='success')return;const t=setTimeout(()=>setToast(null),5000);return ()=>clearTimeout(t);},[toast]);
- const load=useCallback(async()=>{const x=await api('plan/nodes/'+id);setD(x);setRows(x.children.map(c=>({...c,months:[...c.months]})));setGroup(x.node.level==='group'?(x.node.assigned||Array(12).fill('0.000')):null);setDirty(false);setGroupDirty(false);return x;},[api,id]);
+ // Rows are whole LYD; a draft saved with decimals is rounded (keeping each row's total) and marked unsaved.
+ const load=useCallback(async()=>{const x=await api('plan/nodes/'+id);const w=wholeRows(x.children);setD(x);setRows(modeRef.current==='pct'?w.rows.map(enterPct):w.rows);
+  setGroup(x.node.level==='group'?wholeRows([{months:x.node.assigned||Array(12).fill('0')}]).rows[0].months:null);setDirty(w.changed);setGroupDirty(false);return x;},[api,id]);
  useEffect(()=>{load().catch(e=>setError(e.message));},[load]);
  useEffect(()=>{const h=e=>{if(dirty||groupDirty)e.preventDefault();};window.addEventListener('stap-before-leave',h);return ()=>window.removeEventListener('stap-before-leave',h);},[dirty,groupDirty]);
  if(!d)return <section className="panel"><div className="panel-body">Loading…</div></section>;
@@ -65,11 +69,20 @@ function SplitEditor({api,id,onChanged,onClose,onOpen}){
  const assigned=(group||n.assigned||Array(12).fill('0')).map(mm);
  const split=Array.from({length:12},(_,i)=>rows.reduce((a,c)=>a+mm(c.months[i]),0n)),gap=assigned.map((v,i)=>v-split[i]),gapYear=total(gap);
  const bad=i=>abs(gap[i])>tol,badYear=abs(gapYear)>tol,ok=!gap.some((_,i)=>bad(i))&&!badYear;
- const setCell=(i,m,v)=>{setRows(rs=>rs.map((c,j)=>j!==i?c:{...c,months:c.months.map((x,k)=>k===m?v:x)}));setDirty(true);};
- const pattern=assigned.some(x=>x>0n)?assigned.map(lyd):Array(12).fill('1');
+ const setRow=(i,f)=>{setRows(rs=>rs.map((c,j)=>j!==i?c:f(c)));setDirty(true);};
+ const setCell=(i,m,v)=>setRow(i,c=>mode==='pct'?typePct(c,m,v):{...c,months:c.months.map((x,k)=>k===m?v:x)});
+ const received=assigned.some(x=>x>0n)?assigned:EVEN;   // a Year typed in LYD mode follows the target received
  const blocked=suggestBlocked({busy,level:n.level,hasTarget:assigned.some(x=>x>0n),rows:rows.length});
- const setAnnual=(i,v)=>{const a=toMilli(v||'0');if(a===null||a<0n){setError('Enter an amount of 0 or more.');return;}setRows(rs=>rs.map((c,j)=>j!==i?c:{...c,months:spreadAnnual(lyd(a),pattern).map(lyd)}));setDirty(true);};
- const closeGap=i=>{const next=rows[i].months.map((v,m)=>mm(v)+gap[m]);if(next.some(x=>x<0n)){setError('That line would go below zero in some month. Reduce another line first.');return;}setRows(rs=>rs.map((c,j)=>j!==i?c:{...c,months:next.map(lyd)}));setDirty(true);};
+ const setAnnual=(i,v)=>{const next=typeYear(rows[i],(v||'0').replace(/,/g,''),mode,received);if(!next){setError('Enter whole LYD, 0 or more.');return;}setRow(i,()=>next);};
+ const closeGap=i=>{const next=rows[i].months.map((v,m)=>(mm(v)+gap[m]+500n)/1000n);if(next.some(x=>x<0n)){setError('That line would go below zero in some month. Reduce another line first.');return;}setRow(i,c=>{const r={...c,months:next.map(String)};return mode==='pct'?enterPct(leavePct(r)):r;});};
+ const switchMode=m=>{if(m===mode)return;setRows(rs=>rs.map(m==='pct'?enterPct:leavePct));setMode(m);};
+ const nodePattern=patternWeights(pat,{node:d.patterns});
+ function applyRows(which){
+  const missing=[],next=rows.map((c,i)=>{if(which!==null&&i!==which)return c;const w=patternWeights(pat,{node:d.patterns,row:c});if(!w){missing.push(c.name);return c;}return applyPattern(c,w,mode);});
+  setRows(next);setDirty(true);
+  const label=pat.startsWith('custom:')?`“${pat.slice(7)}”`:PATTERN_LABELS[pat];
+  setToast(missing.length?{tone:'warning',text:`${label} applied, except where there is no history.`,notes:[`No ${label} for ${missing.join(', ')}; left as they were.`]}:{tone:'success',text:`${label} applied to ${which===null?'every row':rows[which].name}. Not saved yet.`,notes:[]});
+ }
  // reload:false keeps the draft on screen (Suggest split fills the draft; reloading would replace it with the saved numbers).
  async function run(fn,done,{reload=true}={}){setBusy(true);setError('');setMessage('');try{await fn();if(done)setMessage(done);if(reload){await load();await onChanged();}}catch(e){setError(e.message);if(!reload)setToast({tone:'error',text:e.message,notes:[]});}finally{setBusy(false);}}
  async function save(){
@@ -86,25 +99,33 @@ function SplitEditor({api,id,onChanged,onClose,onOpen}){
    {n.status==='rejected'?<div className="notice error" role="status">Sent back: {[...d.timeline].reverse().find(t=>t.decision==='reject'&&t.node_id===n.id)?.comment||''}</div>:null}
    {!n.assigned&&n.level!=='group'?<div className="notice">This part has not received its target yet.</div>:null}
    {error?<div className="notice error" role="alert">{error}</div>:null}{message?<div className="notice success" role="status">{message}</div>:null}
+   {rows.length?<div className="mode-toggle" role="group" aria-label="Enter the months in"><span className="sub">Enter months in</span>{[['lyd','LYD'],['pct','%']].map(([k,l])=><button key={k} aria-pressed={mode===k} className={mode===k?'primary':''} onClick={()=>switchMode(k)}>{l}</button>)}
+    {mode==='pct'?<span className="sub">Each month is a % of the row's Year; LYD = Year × %. Whole LYD, the rounding remainder on the largest month. Release and submit still check the LYD.</span>:null}</div>:null}
   </div>
-  <div className="table-wrap"><table className="grid split-grid"><thead><tr><th>{n.level==='team'?'Seat · person':'Part'}</th><th className="num">Last year</th><th className="num">Year</th>{MONTHS.map(m=><th key={m} className="num">{m}</th>)}{edit?<th/>:null}</tr></thead><tbody>
+  <div className="table-wrap"><table className="grid split-grid"><thead><tr><th>{n.level==='team'?'Seat · person':'Part'}</th><th className="num">Last year</th><th className="num">Year</th>{MONTHS.map(m=><th key={m} className="num">{m}{mode==='pct'?' %':''}</th>)}{mode==='pct'?<th className="num">Σ %</th>:null}{edit?<th/>:null}</tr></thead><tbody>
    <tr className="total-row"><td><strong>{n.level==='group'?'Group target':'Target received'}</strong></td><td/><td className="num"><strong>{lydTable(lyd(total(assigned)))}</strong>
-    {group&&edit?<input aria-label="Group target for the year" className="annual" placeholder="Year" onKeyDown={e=>{if(e.key==='Enter'){const a=toMilli(e.target.value||'0');if(a!==null){setGroup(spreadAnnual(lyd(a),Array(12).fill('1')).map(lyd));setGroupDirty(true);}}}}/>:null}</td>
-    {assigned.map((v,i)=><td key={i} className="num">{group&&edit?<input aria-label={`Group target ${MONTHS[i]}`} value={group[i]} onChange={e=>{setGroup(g=>g.map((x,k)=>k===i?e.target.value:x));setGroupDirty(true);}}/>:lydTable(lyd(v))}</td>)}{edit?<td/>:null}</tr>
+    {group&&edit?<input aria-label="Group target for the year" className="annual" placeholder="Year" onKeyDown={e=>{if(e.key==='Enter'){const a=toMilli((e.target.value||'0').replace(/,/g,''));if(a!==null&&a>=0n){setGroup(spreadWhole((a+500n)/1000n,EVEN).map(String));setGroupDirty(true);}}}}/>:null}</td>
+    {assigned.map((v,i)=><td key={i} className="num">{group&&edit?<input aria-label={`Group target ${MONTHS[i]}`} inputMode="numeric" value={group[i]} onChange={e=>{setGroup(g=>g.map((x,k)=>k===i?e.target.value:x));setGroupDirty(true);}}/>:lydTable(lyd(v))}</td>)}{mode==='pct'?<td/>:null}{edit?<td/>:null}</tr>
+   {edit&&rows.length?<tr className="pattern-row"><td><label htmlFor="pattern"><strong>Monthly pattern</strong></label>
+     <select id="pattern" value={pat} onChange={e=>setPat(e.target.value)}>{Object.entries(PATTERN_LABELS).map(([k,l])=><option key={k} value={k}>{l}</option>)}{(d.patterns.custom||[]).map(p=><option key={p.name} value={'custom:'+p.name}>Saved: {p.name}</option>)}</select></td>
+    <td/><td><button title="Spread every row's Year by this pattern" onClick={()=>applyRows(null)}>Apply to all rows</button></td>
+    {MONTHS.map((m,i)=><td key={m} className="num muted">{nodePattern?formatPct((patternOf(nodePattern)||[])[i]??0n)+'%':'—'}</td>)}{mode==='pct'?<td className="num muted">100.00%</td>:null}<td/></tr>:null}
    {rows.map((c,i)=><tr key={c.key}><td>{c.kind==='seat'?<>{c.name}<small className="cell-note">{c.key}{c.rank?` · ${c.rank}${c.rankAssumed?' (assumed)':''}`:''}</small></>:<><button className="link" onClick={()=>onOpen(c.key)}>{c.name}</button> <Status s={c.status}/></>}</td>
     <td className="num">{lydTable(c.lastYear)}</td>
-    <td className="num"><strong>{lydTable(lyd(c.months.reduce((a,v)=>a+mm(v),0n)))}</strong>{edit?<input aria-label={`${c.name}: amount for the year`} className="annual" placeholder="Year" onKeyDown={e=>{if(e.key==='Enter')setAnnual(i,e.target.value);}} onBlur={e=>{if(e.target.value){setAnnual(i,e.target.value);e.target.value='';}}}/>:null}</td>
-    {c.months.map((v,m)=><td key={m} className="num">{edit?<input aria-label={`${c.name} ${MONTHS[m]}`} inputMode="decimal" value={v} onChange={e=>setCell(i,m,e.target.value)}/>:lydTable(v)}</td>)}
-    {edit?<td><button title="Put the remaining gap of every month on this line" onClick={()=>closeGap(i)}>To close gap</button></td>:null}</tr>)}
+    <td className="num">{mode==='pct'&&edit?<input aria-label={`${c.name}: Year · LYD`} inputMode="numeric" value={c.year} onChange={e=>setAnnual(i,e.target.value)}/>
+     :<><strong>{lydTable(lyd(rowYear(c,mode)*1000n))}</strong>{edit?<input aria-label={`${c.name}: amount for the year`} className="annual" placeholder="Year" onKeyDown={e=>{if(e.key==='Enter')setAnnual(i,e.target.value);}} onBlur={e=>{if(e.target.value){setAnnual(i,e.target.value);e.target.value='';}}}/>:null}</>}</td>
+    {c.months.map((v,m)=>{const rp=mode==='pct'?rowPct(c):null;return <td key={m} className="num" title={mode==='pct'?lydTable(v)+' LYD':undefined}>{edit?<input aria-label={`${c.name} ${MONTHS[m]}${mode==='pct'?' %':''}`} inputMode="decimal" className={mode==='pct'?'pct':undefined} value={mode==='pct'?(c.pctText?.[m]??''):v} onChange={e=>setCell(i,m,e.target.value)}/>:mode==='pct'?(rp.bp[m]===null?'—':formatPct(rp.bp[m])):lydTable(v)}</td>;})}
+    {mode==='pct'?(()=>{const rp=rowPct(c);return <td className={'num'+(rp.ok?'':' cell-warn')} title={rp.ok?'The months add up to 100%':'The months must add up to 100% (± 0.01%)'}><strong>{rp.total===null?'—':formatPct(rp.total)+'%'}</strong></td>;})():null}
+    {edit?<td><div className="actions"><button title="Put the remaining gap of every month on this line" onClick={()=>closeGap(i)}>To close gap</button><button title="Spread this row's Year by the monthly pattern" onClick={()=>applyRows(i)}>Apply pattern</button></div></td>:null}</tr>)}
    {!rows.length?<tr><td colSpan={16} className="empty">{n.level==='team'?'No seats in this team. Add a seat to give it a target.':'Nothing below this part.'}</td></tr>:null}
-   <tr className="total-row"><td><strong>Split</strong></td><td/><td className="num"><strong>{lydTable(lyd(total(split)))}</strong></td>{split.map((v,i)=><td key={i} className="num">{lydTable(lyd(v))}</td>)}{edit?<td/>:null}</tr>
-   <tr className="total-row"><td><strong>Gap</strong><small className="cell-note">target − split, within ±{lydTable(d.tolerance)}</small></td><td/><td className={'num'+(badYear?' cell-warn':'')}><strong>{lydTable(lyd(gapYear))}</strong></td>{gap.map((v,i)=><td key={i} className={'num'+(bad(i)?' cell-warn':'')}>{lydTable(lyd(v))}</td>)}{edit?<td/>:null}</tr>
+   <tr className="total-row"><td><strong>Split</strong></td><td/><td className="num"><strong>{lydTable(lyd(total(split)))}</strong></td>{split.map((v,i)=><td key={i} className="num">{lydTable(lyd(v))}</td>)}{mode==='pct'?<td/>:null}{edit?<td/>:null}</tr>
+   <tr className="total-row"><td><strong>Gap</strong><small className="cell-note">target − split, within ±{lydTable(d.tolerance)}</small></td><td/><td className={'num'+(badYear?' cell-warn':'')}><strong>{lydTable(lyd(gapYear))}</strong></td>{gap.map((v,i)=><td key={i} className={'num'+(bad(i)?' cell-warn':'')}>{lydTable(lyd(v))}</td>)}{mode==='pct'?<td/>:null}{edit?<td/>:null}</tr>
   </tbody></table></div>
   <div className="panel-body"><div className="actions">
    {edit?<><select aria-label="Suggest type" value={method} onChange={e=>setMethod(e.target.value)}><option value="">Suggest: default (Planning rules)</option>{Object.entries(SUGGEST_TYPES).map(([k,l])=><option key={k} value={k}>Suggest: {l}</option>)}</select>
     <span title={blocked||undefined}><button aria-describedby={blocked?'suggest-why':undefined} disabled={!!blocked} onClick={()=>run(async()=>{
-     const s=await api(`plan/nodes/${id}/suggest`,{method:'POST',data:{method:method||'default',...(group&&groupDirty?{assigned:group}:{})}});
-     setRows(rs=>mergeSuggestion(rs,s.children));setDirty(true);setToast(suggestMessage(s));},null,{reload:false})}>Suggest split</button></span></>:null}
+     const s=await api(`plan/nodes/${id}/suggest`,{method:'POST',data:{method:method||'default',pattern:pat,...(group&&groupDirty?{assigned:group}:{})}});
+     setRows(rs=>mergeSuggestion(rs.map(leavePct),wholeRows(s.children).rows).map(mode==='pct'?enterPct:c=>c));setDirty(true);setToast(suggestMessage(s));},null,{reload:false})}>Suggest split</button></span></>:null}
    {edit?<button disabled={busy||!(dirty||groupDirty)} onClick={()=>run(save,'Draft saved.')}>Save draft</button>:null}
    {r.addSeat?<button disabled={busy} onClick={()=>action('seats',{},'Vacant seat added.')}>Add a vacant seat</button>:null}
    {r.release?<button className="primary" disabled={busy||!ok} title={ok?'':'Close the gap first'} onClick={()=>action('release',{},'Released to the level below.')}>Release to the level below</button>:null}
