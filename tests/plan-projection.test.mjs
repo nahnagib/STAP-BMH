@@ -1,0 +1,49 @@
+// Forecast and Prognosis in the split tables, through the API: every level adds up exactly from its seats, each seat
+// shows its working, and a vacant seat's planned hire month and rank drive its numbers.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {query,pool} from '../lib/db.mjs';
+import {toMilli} from '../lib/format.mjs';
+import {call,ok,planWorld,planTools} from './plan-world.mjs';
+
+let S,T;
+const sum=a=>a.reduce((x,v)=>x+toMilli(v),0n);
+test.before(async()=>{
+ S=await planWorld();T=planTools(S);
+ // made-up actuals for the two seats of فريق المعرض الرئيسي: 2025 in full, 2026 up to October
+ for(const [e,v25,v26] of [[63,30000,33000],[47,20000,21000]])for(const [y,v,n] of [[2025,v25,12],[2026,v26,10]])
+  for(let m=1;m<=n;m++)await query("INSERT INTO actual_salesperson_month(year,month,employee_key,team_key,revenue) VALUES($1,$2,$3,'MJ-BEN-BC-01',$4)",[y,m,e,v]);
+ await ok(call('plan/start',{method:'POST',s:S.Admin}),'start');await T.refresh();
+});
+test.after(()=>pool.end());
+
+test('every level shows Forecast and Prognosis that add up exactly from its seats, with the working per seat',async()=>{
+ const team=await T.detail('فريق المعرض الرئيسي',S.Samar);
+ const seat=team.children.find(c=>c.key==='MJ-BEN-BC-01-S63');
+ assert.ok(toMilli(seat.forecast.annual)>0n);assert.equal(sum(seat.forecast.months),toMilli(seat.forecast.annual),'months add up to the year');
+ assert.ok(seat.forecast.working.some(t=>t.startsWith('Forecast ')),'the working is shown');assert.ok(seat.prognosis.working[0].startsWith('P = '));
+ assert.equal(sum(team.children.map(c=>c.forecast.annual)),toMilli(team.reference.forecast.annual),'team = Σ seats');
+ assert.equal(sum(team.children.map(c=>c.prognosis.annual)),toMilli(team.reference.prognosis.annual));
+ const b2c=await T.detail('B2C',S.Mohamed),row=b2c.children.find(c=>c.name==='فريق المعرض الرئيسي');
+ assert.equal(row.forecast.annual,team.reference.forecast.annual,'the team row in its parent = the team');assert.equal(typeof row.mix,'number','Seniority mix on team rows');
+ assert.equal(sum(b2c.children.map(c=>c.forecast.annual)),toMilli(b2c.reference.forecast.annual),'segment = Σ teams');
+ const g=await T.detail('Group 2027',S.Admin);assert.equal(sum(g.children.map(c=>c.forecast.annual)),toMilli(g.reference.forecast.annual),'Group = Σ segments');
+ for(let i=0;i<12;i++)assert.equal(sum(g.children.map(c=>c.forecast.months[i])),toMilli(g.reference.forecast.months[i]),'every month too');
+});
+
+test('a vacant seat: planned hire month and rank, set by the splitter, drive its Forecast with ramp-up',async()=>{
+ await T.refresh();
+ const g=T.node('Group 2027');await ok(call('plan/group-target',{method:'POST',data:{months:T.m(1000000),version:g.version},s:S.Admin}),'group');
+ await T.split('Group 2027',S.Admin,{B2B:700000,B2C:300000});await T.refresh();
+ await T.split('B2C',S.Mohamed,{'فريق المعرض الرئيسي':150000,'مبيعات 11 يونيو':100000,'مبيعات الإدارة':50000});await T.refresh();
+ await ok(T.act('فريق المعرض الرئيسي','seats',S.Samar),'add seat');
+ let d=await T.detail('فريق المعرض الرئيسي',S.Samar);const v=d.children.find(c=>c.vacant);
+ assert.deepEqual(v.forecast.flags.map(f=>f.code),['vacant']);assert.match(v.forecast.flags[0].text,/not set: January/);
+ assert.equal((await T.act('فريق المعرض الرئيسي','seat-plan',S.Mohamed,{seat:v.key,hireMonth:4})).status,403,'only the splitter');
+ assert.equal((await T.act('فريق المعرض الرئيسي','seat-plan',S.Samar,{seat:'MJ-BEN-BC-01-S63',hireMonth:4})).status,422,'only a vacant seat');
+ assert.equal((await T.act('فريق المعرض الرئيسي','seat-plan',S.Samar,{seat:v.key,hireMonth:13})).status,422);
+ await ok(T.act('فريق المعرض الرئيسي','seat-plan',S.Samar,{seat:v.key,hireMonth:4,rank:'Senior'}),'plan seat');
+ d=await T.detail('فريق المعرض الرئيسي',S.Samar);const p=d.children.find(c=>c.key===v.key);
+ assert.equal(p.hireMonth,4);assert.equal(p.plannedRank,'Senior');assert.deepEqual(p.forecast.months.slice(0,3),['0.000','0.000','0.000']);
+ assert.deepEqual(p.prognosis.flags.map(f=>f.code),['ramp']);assert.equal(p.active,9);
+});
