@@ -31,11 +31,15 @@ Resume: read `CLAUDE.md`, this file and `DECISIONS.md`; run `npm test` first; co
 - Verified: lint OK, build OK, 129/129 tests
 - Decision added: D-41 forecast volume = forecast value ÷ Closed 2026 ASP (ASP held constant); D-42 a person's history follows the person across teams.
 
-## Phase C — Planning & allocation
-- [ ] Reference targets + matrix + launch validation
-- [ ] Workforce planning + gate
-- [ ] Allocation engine, Balance Bar, assist actions, variance
-- [ ] Six-column table API + UI, i18n
+## Phase C — Planning & allocation ✅ (commit `feat(stap): phase C`)
+- [x] `lib/engine/reconcile.mjs` — company × channel matrix checks (incl. independent totals, units), Balance Bar, exact proportional split
+- [x] `lib/cycle/setup.mjs` — reference targets (Value + ASP → Volume), matrix, readiness (data/D-09, config, targets, ASPs, matrix, seasonality, directors, executives/D-12, organisation), provisional acceptance, launch (freeze v1, director workspaces)
+- [x] `lib/cycle/workforce.mjs` — directors: planned hires, teams, TL assignment (existing employee in the team), reassignment, gate (unassigned, incomplete hires, TL eligibility, duplicates, reporting lines, unresolved categories, target dates), forecast run fixed on the plan version when every director completed, audited reopen with invalidation
+- [x] `lib/cycle/workflow.mjs` — validated scope / approval transitions, D-14 invalidation above a change
+- [x] `lib/cycle/allocation.mjs` — six-column table per company-channel cell (actual 2024/2025, YTD, Closed, Forecast, Plan; Value/Volume/ASP weighted), allocation authority (incl. TL-less teams), save with validation, justification threshold, invalidation of changed children, READY_FOR_SUBMISSION when every cell balances, assist previews (use/proportional forecast, history, equal, reset, clear), my scopes
+- [x] UI (bilingual AR/EN, RTL): `app/i18n.js`, `lib/i18n/messages.mjs`, `app/cycle/*` (cycle page with role tabs + stepper, setup/launch, matrix, workforce, allocation, planning table with Balance Bar, expandable rows, modes, search/filter/sort, CSV export, assist preview/confirm, View calculation panel, unsaved indicator). Navigation: Planning cycle is home for every role; legacy cascade Admin-only (D-21).
+- [x] Tests: `cycle-allocation.test.mjs`, `i18n.test.mjs`
+- [x] Visual check in Chrome against a test-DB world (EN and AR/RTL): workforce and allocation render with real numbers.
 
 ## Phase D — Workflow & governance
 - [ ] Transition tables, submit/approve/return, Admin gate, CCO→CFO→CEO, D-12, D-14, idempotency, audit

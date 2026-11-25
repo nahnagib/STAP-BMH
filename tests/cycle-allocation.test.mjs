@@ -1,0 +1,112 @@
+// Phase C: Admin setup and the reconciled matrix, launch validation, workforce planning and its gate, top-down
+// allocation with the Balance Bar over the variable hierarchy, assist actions.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {query} from '../lib/db.mjs';
+import {D,sum,fixed} from '../lib/engine/decimal.mjs';
+import {cycleWorld,completeWorkforce,ok} from './cycle-world.mjs';
+
+let W,S;
+test.before(async()=>{W=await cycleWorld({launch:false});S=W.S;});
+
+test('matrix: company and channel totals are sums of the cells; independent totals that differ block launch', async()=>{
+ assert.equal((await W.get('matrix',S.Mohamed)).status,403);
+ const m=await W.setReferences(W.references,{GROUP:'1200000'});
+ assert.equal(m.byCompany.MAJAAL.value,'800000.000000');assert.equal(m.byChannel.B2B.value,'900000.000000');assert.equal(m.group.value,'1300000.000000');
+ const MJB2B=m.cells.find(c=>c.company==='MAJAAL'&&c.channel==='B2B');assert.equal(MJB2B.volume,'5000.000000');   // 500,000 / 100
+ assert.equal(m.ok,false);assert.equal(m.checks.find(c=>c.code==='INDEPENDENT_GROUP').diff,'-100000.000000');
+ const r=await ok(W.get('readiness',S.Admin),'readiness');
+ assert.equal(r.ok,false);
+ assert.deepEqual(r.checks.filter(c=>!c.ok).map(c=>c.code).sort(),['HISTORICAL_DATA','MATRIX_RECONCILIATION']);
+ assert.equal((await W.post('launch',{version:await W.version()},S.Admin)).status,422);
+ assert.equal((await W.post('references',{version:await W.version(),cells:[{cell:W.cell('TIKA','B2C'),value:'-5',asp:'40'}]},S.Admin)).status,422);
+ assert.equal((await W.post('references',{version:await W.version(),cells:[{cell:W.cell('TIKA','B2C'),value:'5',asp:'0'}]},S.Admin)).status,422);
+});
+test('launch: blocked until provisional data is accepted (D-09); then reference v1 frozen and director workspaces created', async()=>{
+ await W.setReferences(W.references,{GROUP:'1300000'});
+ assert.equal((await W.post('accept-provisional',{version:await W.version()},S.Admin)).status,422);   // comment required
+ await ok(W.post('accept-provisional',{version:await W.version(),comment:'December arrives later'},S.Admin),'accept');
+ const r=await ok(W.get('readiness',S.Admin),'readiness');assert.equal(r.ok,true,JSON.stringify(r.checks.filter(c=>!c.ok)));
+ await ok(W.post('launch',{version:await W.version()},S.Admin),'launch');
+ assert.equal((await W.read()).cycle.status,'WORKFORCE_PLANNING');
+ assert.equal((await W.post('references',{version:await W.version(),cells:[]},S.Admin)).status,409);   // frozen
+ const d=await W.director(42),t=await W.table(d.id,W.cell('MAJAAL','B2C'),S.Mohamed);
+ assert.equal(t.balance.assigned,'300000.000000');assert.equal(t.balance.referenceAsp,'50.000000');
+ assert.equal((await query('SELECT bool_and(frozen) f FROM reference_target WHERE cycle_id=$1',[W.id])).rows[0].f,true);
+});
+test('workforce: directors plan their own channel only; TLs come from the team; allocation is locked until both complete', async()=>{
+ const team=await W.team('MJ-BEN-BC-01'),b2b=await W.team('MJ-EST-BB');
+ {const r=await W.post('workforce/hires',{title:'x',parent:team.id,grade:'Senior',joiningDate:'2027-03-15'},S.Mustapha);assert.equal(r.status,403,JSON.stringify(r.body));}
+ assert.equal((await W.post('workforce/hires',{title:'x',parent:b2b.id,grade:'Senior',joiningDate:'2027-03-15'},S.Mohamed)).status,403);
+ assert.equal((await W.post('workforce/hires',{title:'x',parent:team.id,grade:'Lead',joiningDate:'2027-03-15'},S.Mohamed)).status,422);
+ const d=await W.director(42);
+ const nt=await ok(W.post('workforce/teams',{name:'New Tika showroom',parent:d.id,companyId:W.cells.find(c=>c.company==='TIKA').companyId},S.Mohamed),'team');
+ const samar=(await W.org()).find(n=>n.name==='Samar Elarebi');
+ assert.equal((await W.post(`workforce/team-leader/${nt.id}`,{member:samar.member,version:1},S.Mohamed)).status,422);   // not a member of the team
+ const wf=await ok(W.get('workforce',S.Mohamed),'workforce');
+ assert.equal(wf.channels.length,1);assert.ok(wf.channels[0].members.every(m=>m.channelId===d.channelId));
+ assert.equal((await W.get('workforce',S.Samar)).status,403);
+ // allocation is not open yet
+ assert.equal((await W.post(`scopes/${d.id}/allocations`,{cell:W.cell('MAJAAL','B2C'),version:1,rows:[]},S.Mohamed)).status,409);
+ const r=await completeWorkforce(W);
+ assert.equal(r.unlocked,true);
+ const c=(await W.read()).cycle;assert.equal(c.status,'TARGET_ALLOCATION');
+ assert.equal((await W.post('workforce/hires',{title:'late',parent:team.id,grade:'Mid',joiningDate:'2027-05-01'},S.Mohamed)).status,409);
+ const hire=wf.channels[0].members.length+1;
+ const wf2=await ok(W.get('workforce',S.Mohamed),'workforce');assert.equal(wf2.channels[0].members.length,hire);
+ const planned=wf2.channels[0].members.find(m=>m.kind==='PLANNED');
+ assert.deepEqual([planned.effectiveMonths,planned.targetStart,planned.strengthScore,planned.category],[6,'2027-07-01','0.625000','C']);
+});
+test('allocation authority follows the hierarchy: director → teams; TL → team members; TL-less team by the director', async()=>{
+ const d=await W.director(42),cell=W.cell('MAJAAL','B2C'),team=await W.team('MJ-BEN-BC-01'),own=await W.team('MJ-BEN-BC-05');
+ assert.equal((await W.post(`scopes/${d.id}/allocations`,{cell,version:1,rows:[]},S.Samar)).status,403);
+ // a large deviation from the forecast needs a written justification
+ const t=await W.table(d.id,cell,S.Mohamed);
+ const r1=await W.post(`scopes/${d.id}/allocations`,{cell,version:t.scope.version,rows:[{child:team.id,value:'250000'},{child:own.id,value:'50000'}]},S.Mohamed);
+ assert.equal(r1.status,422);assert.equal(r1.body.details.code,'JUSTIFICATION_REQUIRED');
+ const saved=await W.allocate(d.id,cell,[{child:team.id,value:'250000',justification:'New showroom traffic'},{child:own.id,value:'50000',justification:'Director quota'}],S.Mohamed);
+ assert.equal(saved.balance.status,'FULLY_ALLOCATED');assert.equal(saved.balance.remaining,'0.000000');
+ assert.equal(saved.status,'IN_PROGRESS');   // the TIKA-B2C cell is not allocated yet
+ const tt=await W.table(d.id,cell,S.Mohamed);
+ const row=tt.rows.find(x=>x.id===team.id);assert.equal(row.plan.value,'250000.000000');assert.equal(row.plan.volume,'5000.000000');assert.equal(row.plan.asp,'50.000000');
+ assert.ok(row.columns.forecast.value&&row.columns.closed.value&&row.columns.actual2025.value);assert.equal(row.columns.actual2024.value,null);
+ // the Team Leader now allocates her team, including her own personal target
+ const st=await W.table(team.id,cell,S.Samar);
+ assert.equal(st.balance.assigned,'250000.000000');assert.equal(st.editable,true);
+ assert.equal((await W.post(`scopes/${team.id}/allocations`,{cell,version:st.scope.version,rows:[]},S.Mohamed)).status,403);   // the director does not allocate inside a TL's team
+ assert.deepEqual(st.rows.map(r=>r.type).sort(),['EMPLOYEE_ASSIGNMENT','EMPLOYEE_ASSIGNMENT','EMPLOYEE_ASSIGNMENT']);
+ // TL-less team TK-TRI-BC-01: the director allocates its members as the nearest responsible superior
+ const tk=await W.team('TK-TRI-BC-01'),tc=W.cell('TIKA','B2C');
+ const tt2=await W.table(tk.id,tc,S.Mohamed);assert.equal(tt2.node.owner.delegated,true);assert.equal(tt2.editable,true);
+});
+test('Balance Bar: under / over allocation, weighted planned ASP, negative and stale writes rejected', async()=>{
+ const team=await W.team('MJ-BEN-BC-01'),cell=W.cell('MAJAAL','B2C'),t=await W.table(team.id,cell,S.Samar);
+ const [a,b,c]=t.rows;
+ const under=await W.allocate(team.id,cell,[{child:a.id,value:'100000',asp:'40',justification:'j'},{child:b.id,value:'50000',asp:'60',justification:'j'}],S.Samar);
+ assert.equal(under.balance.status,'UNDER_ALLOCATED');assert.equal(under.balance.remaining,'100000.000000');assert.equal(under.balance.completion,'60.000000');
+ // planned ASP is weighted: 150,000 / (2,500 + 833.333…) = 45, not the average of 40 and 60
+ assert.equal(under.balance.plannedAsp,'45.000000');
+ const over=await W.allocate(team.id,cell,[{child:c.id,value:'150000',justification:'j'}],S.Samar);
+ assert.equal(over.balance.status,'OVER_ALLOCATED');assert.equal(over.balance.remaining,'-50000.000000');
+ await W.allocate(team.id,cell,[{child:c.id,value:'-1'}],S.Samar,{expect:422});
+ const stale=await W.post(`scopes/${team.id}/allocations`,{cell,version:1,rows:[]},S.Samar);assert.equal(stale.status,409);
+});
+test('assist actions preview exact splits and never save', async()=>{
+ const team=await W.team('MJ-BEN-BC-01'),cell=W.cell('MAJAAL','B2C');
+ const before=await W.table(team.id,cell,S.Samar);
+ for(const method of ['PROPORTIONAL_FORECAST','PROPORTIONAL_HISTORY','EQUAL']){
+  const p=await ok(W.post(`scopes/${team.id}/assist`,{cell,method},S.Samar),method);
+  assert.equal(fixed(sum(p.rows.map(r=>D(r.value))),2),'250000.00',method);
+ }
+ const eq=await ok(W.post(`scopes/${team.id}/assist`,{cell,method:'EQUAL'},S.Samar),'equal');
+ assert.deepEqual(eq.rows.map(r=>r.value).sort(),['83333.330000','83333.330000','83333.340000']);
+ const fc=await ok(W.post(`scopes/${team.id}/assist`,{cell,method:'USE_FORECAST'},S.Samar),'use forecast');
+ assert.equal(fc.rows.length,3);
+ const after=await W.table(team.id,cell,S.Samar);
+ assert.deepEqual(after.rows.map(r=>r.plan?.value),before.rows.map(r=>r.plan?.value));
+ assert.equal((await W.post(`scopes/${team.id}/assist`,{cell,method:'EQUAL'},S.Mohamed)).status,403);
+});
+test('every allocation change is audited with before and after', async()=>{
+ const a=(await query("SELECT before,after FROM audit_event WHERE cycle_id=$1 AND action='ALLOCATION_SAVED' ORDER BY created_at",[W.id])).rows;
+ assert.equal(a.length,3);assert.ok(a.every(x=>Array.isArray(x.before)&&Array.isArray(x.after)));
+});

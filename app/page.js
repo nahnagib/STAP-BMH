@@ -14,9 +14,13 @@ import {OrgPanel,RulesPanel} from './org-panel.js';
 import HistoryPanel from './history-panel.js';
 import {request,errorOf,onOffline,reachable} from './net.js';
 import {AppShell,AuthLayout,useTheme} from './shell.js';
-const NAVS=[['planning','2027 planning'],['inbox','Approval inbox'],['teams','My teams'],['reports','Reports'],['setup','Admin setup'],['activity','Activity log']];
-const allowed=(id,role)=>['setup','activity'].includes(id)?role==='Admin':true;
-const home=role=>role==='Admin'?'setup':['CCO','CFO','CEO'].includes(role)?'inbox':'planning';
+import CyclePage from './cycle/cycle-page.js';
+import {LocaleProvider} from './i18n.js';
+// The planning cycle is the planning workspace for every role. The earlier 2027 cascade (planning, inbox) is
+// deprecated (DECISIONS.md D-21) and stays reachable for the Admin only.
+const NAVS=[['cycle','Planning cycle'],['planning','2027 cascade (legacy)'],['inbox','Legacy approval inbox'],['teams','My teams'],['reports','Reports'],['setup','Admin setup'],['activity','Activity log']];
+const allowed=(id,role)=>['setup','activity','planning','inbox'].includes(id)?role==='Admin':role==='Salesperson'?id==='cycle':true;
+const home=()=>'cycle';
 const SETUP_TABS=[['org','Organisation'],['rules','Planning rules'],['accounts','Accounts'],['import','Workbook import'],['history','Sales history'],['email','Email']];
 function Field({name,label,form,setForm,type='text',required=false}){return <div className="field"><label htmlFor={'f-'+name}>{label}</label><input id={'f-'+name} type={type} value={form[name]??''} required={required} autoComplete={type==='password'?'new-password':'off'} onChange={e=>setForm(f=>({...f,[name]:e.target.value}))}/></div>;}
 function EmailStatus({api}){
@@ -25,8 +29,9 @@ function EmailStatus({api}){
   {!c?'Loading…':c.configured?<p>Notifications are sent through <strong>{c.host}:{c.port}</strong>{c.secure?' (TLS)':''} from <strong>{c.from}</strong>.</p>:<p>No SMTP server is set, so notifications stay in the outbox.</p>}
   <p className="sub">SMTP is set on the server with the SMTP_* environment variables (see .env.example). Passwords are never shown here.</p></div></section>;
 }
-export default function App(){
- const [ready,setReady]=useState(false),[needsSetup,setNeedsSetup]=useState(false),[session,setSession]=useState(null),[view,setView]=useState('planning'),[tab,setTab]=useState('org');
+export default function App(){return <LocaleProvider><StapApp/></LocaleProvider>;}
+function StapApp(){
+ const [ready,setReady]=useState(false),[needsSetup,setNeedsSetup]=useState(false),[session,setSession]=useState(null),[view,setView]=useState('cycle'),[tab,setTab]=useState('org');
  const [error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[focus,setFocus]=useState(null),[offline,setOffline]=useState(false),[reload,setReload]=useState(0);
  const [auth,setAuth]=useState({name:'',email:'',password:''}),[pw,setPw]=useState({current:'',password:'',repeat:''});
  const [theme,toggleTheme]=useTheme(session?.user?.id);
@@ -53,7 +58,8 @@ export default function App(){
  const tools=session.roles.length>1?<select aria-label="Acting business role" value={session.role} onChange={e=>changeRole(e.target.value)}>{session.roles.map(r=><option key={r}>{r}</option>)}</select>:null;
  return <AppShell session={session} items={items} view={v} onNav={id=>{setView(id);setError('');if(id!=='planning')setFocus(null);}} title={title} tools={tools} theme={theme} onTheme={toggleTheme} onLogout={logout} busy={busy}>
   {banner}{error?<div className="notice error" role="alert">{error}</div>:null}{message?<div className="notice" role="status">{message}</div>:null}
-  <Fragment key={reload}>{v==='planning'?<PlanningPage key={session.role} api={api} session={session} focus={focus} onFocus={setFocus}/>
+  <Fragment key={reload}>{v==='cycle'?<CyclePage key={session.role} api={api} session={session}/>
+  :v==='planning'?<PlanningPage key={session.role} api={api} session={session} focus={focus} onFocus={setFocus}/>
   :v==='inbox'?<InboxPage key={session.role} api={api} session={session} onOpen={openNode} onPlan={()=>openNode(null)}/>
   :v==='teams'?<TeamsPage key={session.role} api={api} scope={session.scope}/>
   :v==='reports'?<ReportsPage key={session.role} api={api} role={session.role}/>

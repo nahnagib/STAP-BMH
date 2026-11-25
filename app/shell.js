@@ -4,7 +4,7 @@
 import {useEffect,useState} from 'react';
 import Brand from './brand.js';
 import {useConfirm} from './ux.js';
-import {Settings,Target,Inbox,History,TrendingUp,Building2,Archive,Sun,Moon,LogOut,Menu,X} from 'lucide-react';
+import {Settings,Target,Inbox,History,TrendingUp,Building2,Archive,Sun,Moon,LogOut,Menu,X,CalendarRange} from 'lucide-react';
 // "mark-dark" = dark ink for light backgrounds; "mark-light" = light ink for dark backgrounds.
 const LOGOS={bmh:{alt:'Ben Moussa Holding',light:'/brand/bmh/BenMussa%20White%20-%20small.png',dark:'/brand/bmh/BenMussa%20%20Black%20-%20small.png'},
  majaal:{alt:'Majaal',light:'/brand/majaal/majaal-mark-dark.png',dark:'/brand/majaal/majaal-mark-light.png'},
@@ -29,7 +29,7 @@ export function useTheme(userId){
  const toggle=()=>setTheme(t=>{const n=t==='light'?'dark':'light';try{localStorage.setItem('stap.theme',n);if(userId)localStorage.setItem('stap.theme.'+userId,n);}catch{}return n;});
  return [theme,toggle];
 }
-const ICONS={teams:Building2,reports:TrendingUp,setup:Settings,planning:Target,inbox:Inbox,activity:History,performance:TrendingUp,holding:Building2,legacy:Archive};
+const ICONS={cycle:CalendarRange,teams:Building2,reports:TrendingUp,setup:Settings,planning:Archive,inbox:Inbox,activity:History,performance:TrendingUp,holding:Building2,legacy:Archive};
 function NavItems({items,view,onNav}){return items.map(([id,label])=>{const Icon=ICONS[id]||Target;return <button key={id} type="button" className={'rail-item'+(view===id?' active':'')} aria-current={view===id?'page':undefined} title={label} aria-label={label} onClick={()=>onNav(id)}><Icon size={20} aria-hidden="true"/><span className="rail-label">{label}</span></button>;});}
 export function AppShell({session,items,view,onNav,title,tools,theme,onTheme,onLogout,busy,children}){
  const [drawer,setDrawer]=useState(false);
