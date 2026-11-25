@@ -19,10 +19,17 @@ Resume: read `CLAUDE.md`, this file and `DECISIONS.md`; run `npm test` first; co
 - Verified: lint OK, build OK, 103/103 tests
 - Note: production DB is still at schema 015; the launcher (`Start STAP.cmd`) applies 016+ on next start.
 
-## Phase B — Calculations
-- [ ] calc (Value/Volume/ASP, weighted aggregation, units)
-- [ ] seasonality (Dec index, monthly indices, fallback)
-- [ ] Closed 2026, classification, CAGR, CMGR, new-hire forecast, explainability, snapshots
+## Phase B — Calculations ✅ (commit `feat(stap): phase B`)
+- [x] `lib/engine/calc.mjs` — Value/Volume/ASP triple with typed/derived tracking, weighted aggregation, units of measure, variance
+- [x] `lib/engine/seasonality.mjs` — Dec index, daily-rate monthly indices, fallback chain (company-channel → channel → company → group → neutral), normalized weights
+- [x] `lib/engine/forecast.mjs` — Closed 2026 (lookback 60/90, employment clipping, monthly-grain proration D-15, D-09 provisional), classification (D-24), CAGR (2024/2025 base, D-05/D-06/D-25, D-07 flags/caps), CMGR (normalization, deseasonalization, D-26 fallback), effective months (both D-01 policies), strength score, new-hire share per cell (D-04, surplus, unresolved gap)
+- [x] `lib/engine/monthly-distribution.mjs` — index × eligible days, largest remainder (D-16)
+- [x] `lib/cycle/forecasts.mjs` — immutable runs + lines + per-cell summaries + seasonality_profile rows, input hash; API `POST /cycles/:id/forecasts/run`, `GET /cycles/:id/forecasts[/:member]` (scoped, D-37)
+- [x] Migration 017 (`cycle_forecast_run.cells`) + down script
+- [x] `lib/errors.mjs` (AppError/fail without DB, re-exported by db.mjs)
+- [x] Tests: `engine-calculations.test.mjs` (every worked example of §8, §10.1, §11, §12.1–12.3, §21 + edge cases), `cycle-forecast.test.mjs`
+- Verified: lint OK, build OK, 129/129 tests
+- Decision added: D-41 forecast volume = forecast value ÷ Closed 2026 ASP (ASP held constant); D-42 a person's history follows the person across teams.
 
 ## Phase C — Planning & allocation
 - [ ] Reference targets + matrix + launch validation
