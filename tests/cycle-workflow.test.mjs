@@ -1,0 +1,138 @@
+// Phase D: bottom-up approval along the real hierarchy, the Admin gate, CCO → CFO → CEO, a return with D-14
+// invalidation and a new plan version, separation of duties, stale versions, idempotent finalization with rollback.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {query} from '../lib/db.mjs';
+import {D,fixed,sum} from '../lib/engine/decimal.mjs';
+import {cycleWorld,completeWorkforce,allocateAll,ok} from './cycle-world.mjs';
+
+let W,S,N={};
+const node=async pred=>W.node(pred);
+const scope=async id=>(await W.table(id,null,S.Admin)).scope;
+const submit=(id,s,extra={})=>W.post(`scopes/${id}/submit`,extra,s);
+const approve=(id,s,extra={})=>W.post(`scopes/${id}/approve`,extra,s);
+const status=async()=>(await W.read()).cycle.status;
+test.before(async()=>{
+ W=await cycleWorld();S=W.S;await completeWorkforce(W);
+ N.b2b=await W.director(54);N.b2c=await W.director(42);
+ N.muhaned=await node(n=>n.type==='MANAGER'&&n.responsible===53);N.marwan=await node(n=>n.type==='MANAGER'&&n.responsible===37);N.ibrahim=await node(n=>n.type==='MANAGER'&&n.responsible===34);
+ N.samarTeam=await W.team('MJ-BEN-BC-01');N.tlless=await W.team('TK-TRI-BC-01');N.own=await W.team('MJ-BEN-BC-05');
+});
+
+test('submission needs a reconciled scope, its owner and approved children', async()=>{
+ const r=await submit(N.samarTeam.id,S.Samar);assert.equal(r.status,422);assert.ok(r.body.details.problems.some(p=>p.code==='NO_ASSIGNED_TARGET'||p.code==='MISSING_ALLOCATION'));
+ await allocateAll(W);
+ assert.equal((await submit(N.samarTeam.id,S.Mohamed)).status,403);                 // not the owner
+ assert.equal((await submit(N.tlless.id,S.Mohamed)).status,409);                    // TL-less: goes with the director's scope
+ const early=await submit(N.b2c.id,S.Mohamed);assert.equal(early.status,422);
+ assert.ok(early.body.details.problems.some(p=>p.code==='CHILD_NOT_APPROVED'&&p.node===N.samarTeam.id));
+});
+test('TL → Director: the submitted scope locks; only the next authority approves; not your own submission', async()=>{
+ const sc=await scope(N.samarTeam.id);
+ await ok(submit(N.samarTeam.id,S.Samar,{version:sc.version}),'samar submits');
+ assert.equal((await scope(N.samarTeam.id)).status,'SUBMITTED');
+ const cell=W.cell('MAJAAL','B2C'),t=await W.table(N.samarTeam.id,cell,S.Samar);
+ assert.equal(t.editable,false);
+ assert.equal((await W.post(`scopes/${N.samarTeam.id}/allocations`,{cell,version:t.scope.version,rows:[]},S.Samar)).status,409);
+ assert.equal((await approve(N.samarTeam.id,S.Samar)).status,403);
+ assert.equal((await approve(N.samarTeam.id,S.Mustapha)).status,403);                // other channel
+ assert.equal((await status()),'ORGANIZATIONAL_REVIEW');
+ await ok(approve(N.samarTeam.id,S.Mohamed,{comment:'ok'}),'mohamed approves');
+ assert.equal((await approve(N.samarTeam.id,S.Mohamed)).status,409);                // no duplicate approval
+});
+test('Manager → Director with TL-less teams approved automatically (no fictional step); level skipping for B2C', async()=>{
+ for(const [m,s] of [[N.muhaned,S.Muhaned],[N.marwan,S.Marwan],[N.ibrahim,S.Ibrahim]])await ok(submit(m.id,s),'manager submits');
+ const auto=(await query("SELECT count(*)::int n FROM approval_action x JOIN approval a ON a.id=x.approval_id WHERE a.cycle_id=$1 AND x.action='AUTO_APPROVE'",[W.id])).rows[0].n;
+ assert.ok(auto>=5,'every B2B team is TL-less and approved with its manager');
+ assert.equal((await approve(N.muhaned.id,S.Mohamed)).status,403);
+ for(const m of [N.muhaned,N.marwan,N.ibrahim])await ok(approve(m.id,S.Mustapha),'mustapha approves');
+ // CCO cannot act before the Admin gate
+ assert.equal((await W.post('executive/approve',{},S.CCO)).status,409);
+ await ok(submit(N.b2b.id,S.Mustapha),'b2b to admin');
+ assert.equal(await status(),'ORGANIZATIONAL_REVIEW');
+ await ok(submit(N.b2c.id,S.Mohamed),'b2c to admin');   // includes TK-TRI-BC-01 and مبيعات الإدارة (TL-less)
+ assert.equal(await status(),'ADMIN_REVIEW');
+ assert.equal((await scope(N.tlless.id)).status,'APPROVED');
+});
+test('Admin gate: reconciliation and completeness, then CCO → CFO → CEO in order only', async()=>{
+ const g=await ok(W.get('gate',S.Admin),'gate');assert.equal(g.ok,true,JSON.stringify(g.checks.filter(c=>!c.ok)));
+ assert.equal((await W.post('gate',{},S.Mohamed)).status,403);
+ await ok(W.post('gate',{comment:'Technical checks passed'},S.Admin),'gate');
+ assert.equal(await status(),'PENDING_CCO');
+ assert.equal((await W.post('executive/approve',{},S.CFO)).status,409);
+ assert.equal((await W.post('executive/approve',{},S.CEO)).status,409);
+ await ok(W.post('executive/approve',{comment:'Commercially sound'},S.CCO),'cco');
+ assert.equal(await status(),'PENDING_CFO');
+ assert.equal((await W.post('executive/approve',{},S.CCO)).status,409);
+});
+test('CFO returns one scope: new plan version, affected approvals invalidated, sibling approvals kept (D-14)', async()=>{
+ assert.equal((await W.post('return',{node:N.muhaned.id},S.CFO)).status,422);        // comment required
+ const r=await ok(W.post('return',{node:N.muhaned.id,comment:'MAJAL B2B East too aggressive'},S.CFO),'cfo returns');
+ assert.equal(r.version,2);
+ const c=(await W.read()).cycle;assert.equal(c.currentVersion,2);assert.equal(c.status,'ORGANIZATIONAL_REVIEW');
+ const v1=(await query('SELECT status,approved_hash FROM plan_version WHERE cycle_id=$1 AND version=1',[W.id])).rows[0];
+ assert.equal(v1.status,'SUPERSEDED');assert.ok(v1.approved_hash,'the previous snapshot is preserved');
+ assert.equal((await scope(N.muhaned.id)).status,'RETURNED_FOR_REVISION');
+ assert.equal((await scope(N.b2b.id)).status,'IN_PROGRESS');
+ assert.equal((await scope(N.marwan.id)).status,'APPROVED');                           // sibling keeps its approval
+ assert.equal((await scope(N.b2c.id)).status,'APPROVED');                              // other channel untouched
+ const live=(await query("SELECT stage,status FROM approval WHERE cycle_id=$1 AND plan_version=2 AND org_node_id IS NULL ORDER BY stage",[W.id])).rows;
+ assert.ok(live.every(a=>a.status==='INVALIDATED'),'executive and Admin approvals never survive');
+ const inbox=await ok(W.get('approvals',S.Muhaned),'inbox');
+ assert.ok(inbox.revisions.some(x=>x.comment==='MAJAL B2B East too aggressive'&&x.status==='OPEN'));
+});
+test('revision, re-approval in order, Admin resubmits, CCO approves the revision, CFO approves', async()=>{
+ const cell=W.cell('MAJAAL','B2B'),t=await W.table(N.muhaned.id,cell,S.Muhaned);
+ assert.equal(t.editable,true);
+ const [a,b]=t.rows.filter(r=>r.hasChildren);
+ await W.allocate(N.muhaned.id,cell,[{child:a.id,value:String(Number(a.plan.value)-1000),justification:'Revised'},{child:b.id,value:String(Number(b.plan.value)+1000),justification:'Revised'}],S.Muhaned);
+ // the delegated team whose target changed is re-split by Muhaned before he resubmits
+ for(const team of [a,b]){const tt=await W.table(team.id,cell,S.Muhaned);await W.allocate(team.id,cell,[{child:tt.rows[0].id,value:tt.balance.assigned,justification:'Revised'}],S.Muhaned);}
+ await ok(submit(N.muhaned.id,S.Muhaned),'resubmit');
+ await ok(approve(N.muhaned.id,S.Mustapha),'mustapha re-approves');
+ await ok(submit(N.b2b.id,S.Mustapha),'b2b back to admin');
+ assert.equal(await status(),'ADMIN_REVIEW');
+ await ok(W.post('gate',{},S.Admin),'admin gate again');
+ await ok(W.post('executive/approve',{},S.CCO),'cco approves the revision');
+ await ok(W.post('executive/approve',{},S.CFO),'cfo approves');
+ assert.equal(await status(),'PENDING_CEO');
+});
+test('finalization rolls back completely when monthly generation fails', async()=>{
+ const hire=(await query("SELECT id,expected_joining_date::text d FROM workforce_member WHERE cycle_id=$1 AND kind='PLANNED'",[W.id])).rows[0];
+ await query("UPDATE workforce_member SET expected_joining_date='2027-11-20' WHERE id=$1",[hire.id]);   // no eligible month any more
+ const r=await W.post('executive/approve',{},S.CEO);assert.equal(r.status,422);assert.ok(r.body.details.problems.length);
+ assert.equal(await status(),'PENDING_CEO');
+ assert.equal((await query('SELECT count(*)::int n FROM monthly_target WHERE cycle_id=$1',[W.id])).rows[0].n,0);
+ assert.equal((await query("SELECT status FROM approval WHERE cycle_id=$1 AND plan_version=2 AND stage='CEO' AND status IN ('PENDING','APPROVED')",[W.id])).rows[0].status,'PENDING');
+ await query('UPDATE workforce_member SET expected_joining_date=$2 WHERE id=$1',[hire.id,hire.d]);
+});
+test('CEO approval finalizes once: snapshot, lock, monthly targets = approved annual; repeats create nothing', async()=>{
+ const f=await ok(W.post('executive/approve',{comment:'Approved',idempotencyKey:'ceo-final-1'},S.CEO),'ceo');
+ assert.equal(f.status,'FINALIZED');assert.ok(f.monthlyRows>0);
+ const again=await ok(W.post('executive/approve',{comment:'Approved',idempotencyKey:'ceo-final-1'},S.CEO),'replay');
+ assert.equal(again.replayed,true);
+ assert.equal((await W.post('executive/approve',{},S.CEO)).status,409);
+ const rows=(await query('SELECT workforce_member_id m,month,value::text v FROM monthly_target WHERE cycle_id=$1',[W.id])).rows;
+ assert.equal(rows.length,f.monthlyRows);
+ assert.equal(fixed(sum(rows.map(r=>D(r.v))),2),'1300000.00','Σ months = group reference target');
+ const alloc=(await query(`SELECT a.value::text v,m.id FROM allocation a JOIN org_node n ON n.id=a.org_node_id JOIN workforce_member m ON m.id=n.workforce_member_id WHERE a.cycle_id=$1 AND a.plan_version=2`,[W.id])).rows;
+ for(const a of alloc)assert.equal(fixed(sum(rows.filter(r=>r.m===a.id).map(r=>D(r.v))),2),fixed(D(a.v),2));
+ const hire=(await query("SELECT id FROM workforce_member WHERE cycle_id=$1 AND kind='PLANNED'",[W.id])).rows[0].id;
+ const hm=rows.filter(r=>r.m===hire).sort((a,b)=>a.month-b.month);
+ assert.ok(hm.slice(0,6).every(r=>D(r.v)===0n)&&hm.slice(6).every(r=>D(r.v)>0n),'planned hire: target from 1 Jul (D-01)');
+ assert.equal((await query("SELECT count(*)::int n FROM scope_state WHERE cycle_id=$1 AND plan_version=2 AND status<>'LOCKED'",[W.id])).rows[0].n,0);
+ assert.equal((await query('SELECT status FROM plan_version WHERE cycle_id=$1 AND version=2',[W.id])).rows[0].status,'FINAL');
+});
+test('a finalized plan is immutable', async()=>{
+ const cell=W.cell('MAJAAL','B2C'),t=await W.table(N.b2c.id,cell,S.Mohamed);
+ assert.equal(t.editable,false);
+ assert.notEqual((await W.post(`scopes/${N.b2c.id}/allocations`,{cell,version:t.scope.version,rows:[]},S.Mohamed)).status,200);
+ assert.equal((await W.post('return',{node:N.muhaned.id,comment:'late'},S.CEO)).status,403);
+ await assert.rejects(query("UPDATE allocation SET value=0 WHERE cycle_id=$1",[W.id]),/finalized|permission/);
+ await assert.rejects(query("DELETE FROM monthly_target WHERE cycle_id=$1",[W.id]),/append-only|permission/);
+});
+test('the whole flow is in the audit trail', async()=>{
+ const a=new Set((await query('SELECT DISTINCT action FROM audit_event WHERE cycle_id=$1',[W.id])).rows.map(r=>r.action));
+ for(const x of ['CYCLE_CREATED','REFERENCE_TARGETS_CHANGED','CYCLE_LAUNCHED','PLANNED_HIRE_ADDED','WORKFORCE_COMPLETED','FORECAST_RECALCULATED','ALLOCATION_SAVED','APPROVAL_SUBMIT','APPROVAL_APPROVE','APPROVAL_AUTO_APPROVE','APPROVAL_INVALIDATE','APPROVAL_RETURN','RETURNED_FOR_REVISION','PLAN_VERSION_CREATED','MONTHLY_TARGETS_GENERATED','CYCLE_FINALIZED'])
+  assert.ok(a.has(x),x);
+});

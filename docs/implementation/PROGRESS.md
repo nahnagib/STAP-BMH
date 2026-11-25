@@ -41,8 +41,11 @@ Resume: read `CLAUDE.md`, this file and `DECISIONS.md`; run `npm test` first; co
 - [x] Tests: `cycle-allocation.test.mjs`, `i18n.test.mjs`
 - [x] Visual check in Chrome against a test-DB world (EN and AR/RTL): workforce and allocation render with real numbers.
 
-## Phase D — Workflow & governance
-- [ ] Transition tables, submit/approve/return, Admin gate, CCO→CFO→CEO, D-12, D-14, idempotency, audit
+## Phase D — Workflow & governance ✅ (commit `feat(stap): phase D`)
+- [x] `lib/cycle/approvals.mjs` — submit (owner, reconciled cells, mandatory allocations, justifications, approved children, current version; TL-less teams auto-approved D-43), approve (next authority only, D-12 own-submission block, stale data hash), return (any approver, comment required, D-14 routing + invalidation, revision request, new plan version after the Admin gate D-44), Admin technical gate (channel plans, approvals, employee-level reconciliation per cell, completeness, workforce, integrity, open revisions, blocking warnings), CCO → CFO → CEO strictly in order with D-12 checks, idempotency keys, inbox / timeline / versions
+- [x] `lib/cycle/finalize.mjs` — CEO approval: validate prior approvals + hash → FINALIZING → monthly targets (index × eligible days, largest remainder, D-01 target start) → verify months = annual → lock scopes → FINAL snapshot → FINALIZED; any failure rolls back (D-46)
+- [x] UI: `app/cycle/reviews-tab.js` (my scopes + submit, waiting approvals, return form, Admin gate, executive step with confirmation, revision requests, timeline, versions); AR/EN keys
+- [x] Tests: `cycle-workflow.test.mjs` (spec §29 E2E steps 15–30 on the fixture organisation)
 
 ## Phase E — Finalization & reporting
 - [ ] Finalization transaction, monthly distribution, lock, dashboards, reports, export

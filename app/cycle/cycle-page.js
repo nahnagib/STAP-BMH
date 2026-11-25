@@ -8,15 +8,16 @@ import SetupTab,{CreateCycle} from './setup-tab.js';
 import MatrixTab from './matrix-tab.js';
 import WorkforceTab from './workforce-tab.js';
 import AllocationTab from './allocation-tab.js';
+import ReviewsTab from './reviews-tab.js';
 import './cycle.css';
 
 const STEPS=['ADMIN_SETUP','WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW','ADMIN_REVIEW','PENDING_CCO','PENDING_CFO','PENDING_CEO','FINALIZED'];
 export const TABS_BY_ROLE={
- Admin:['setup','matrix','workforce','allocation'],
- Director:['workforce','allocation'],
- 'Sales Manager':['allocation'],
- 'Team Leader':['allocation'],
- CCO:['matrix','allocation'],CFO:['matrix','allocation'],CEO:['matrix','allocation'],
+ Admin:['setup','matrix','workforce','allocation','reviews'],
+ Director:['workforce','allocation','reviews'],
+ 'Sales Manager':['allocation','reviews'],
+ 'Team Leader':['allocation','reviews'],
+ CCO:['reviews','matrix','allocation'],CFO:['reviews','matrix','allocation'],CEO:['reviews','matrix','allocation'],
  Salesperson:[],
 };
 export default function CyclePage({api,session}){
@@ -43,6 +44,7 @@ export default function CyclePage({api,session}){
    :tab==='matrix'?<MatrixTab api={api} data={data} session={session} onChange={refresh}/>
    :tab==='workforce'?<WorkforceTab api={api} data={data} session={session} onChange={refresh}/>
    :tab==='allocation'?<AllocationTab api={api} data={data} session={session}/>
+   :tab==='reviews'?<ReviewsTab api={api} data={data} session={session} onChange={refresh}/>
    :<p>{t('cycle.none')}</p>}
   </>}
  </div>;
