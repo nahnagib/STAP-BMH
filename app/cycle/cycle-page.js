@@ -9,16 +9,17 @@ import MatrixTab from './matrix-tab.js';
 import WorkforceTab from './workforce-tab.js';
 import AllocationTab from './allocation-tab.js';
 import ReviewsTab from './reviews-tab.js';
+import {DashboardTab,MonthlyTab,AuditTab,MineTab} from './reports-tabs.js';
 import './cycle.css';
 
 const STEPS=['ADMIN_SETUP','WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW','ADMIN_REVIEW','PENDING_CCO','PENDING_CFO','PENDING_CEO','FINALIZED'];
 export const TABS_BY_ROLE={
- Admin:['setup','matrix','workforce','allocation','reviews'],
- Director:['workforce','allocation','reviews'],
- 'Sales Manager':['allocation','reviews'],
- 'Team Leader':['allocation','reviews'],
- CCO:['reviews','matrix','allocation'],CFO:['reviews','matrix','allocation'],CEO:['reviews','matrix','allocation'],
- Salesperson:[],
+ Admin:['dashboard','setup','matrix','workforce','allocation','reviews','monthly','audit'],
+ Director:['dashboard','workforce','allocation','reviews','monthly','audit'],
+ 'Sales Manager':['dashboard','allocation','reviews','monthly','audit'],
+ 'Team Leader':['dashboard','allocation','reviews','monthly'],
+ CCO:['dashboard','reviews','matrix','allocation','monthly','audit'],CFO:['dashboard','reviews','matrix','allocation','monthly','audit'],CEO:['dashboard','reviews','matrix','allocation','monthly','audit'],
+ Salesperson:['mine'],
 };
 export default function CyclePage({api,session}){
  const {t}=useT(),act=useAction();
@@ -45,6 +46,10 @@ export default function CyclePage({api,session}){
    :tab==='workforce'?<WorkforceTab api={api} data={data} session={session} onChange={refresh}/>
    :tab==='allocation'?<AllocationTab api={api} data={data} session={session}/>
    :tab==='reviews'?<ReviewsTab api={api} data={data} session={session} onChange={refresh}/>
+   :tab==='dashboard'?<DashboardTab api={api} data={data}/>
+   :tab==='monthly'?<MonthlyTab api={api} data={data} session={session}/>
+   :tab==='audit'?<AuditTab api={api} data={data}/>
+   :tab==='mine'?<MineTab api={api} data={data}/>
    :<p>{t('cycle.none')}</p>}
   </>}
  </div>;

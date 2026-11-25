@@ -47,8 +47,11 @@ Resume: read `CLAUDE.md`, this file and `DECISIONS.md`; run `npm test` first; co
 - [x] UI: `app/cycle/reviews-tab.js` (my scopes + submit, waiting approvals, return form, Admin gate, executive step with confirmation, revision requests, timeline, versions); AR/EN keys
 - [x] Tests: `cycle-workflow.test.mjs` (spec §29 E2E steps 15–30 on the fixture organisation)
 
-## Phase E — Finalization & reporting
-- [ ] Finalization transaction, monthly distribution, lock, dashboards, reports, export
+## Phase E — Finalization & reporting ✅ (commit `feat(stap): phase E`)
+- [x] Finalization, monthly distribution and locking: implemented with the CEO approval in Phase D (`lib/cycle/finalize.mjs`, D-46)
+- [x] `lib/cycle/reports.mjs` — monthly targets at employee / team / manager / director / company / channel / group level (all aggregated from employee rows, scoped), Excel export (exceljs), dashboard KPIs and chart series (§24), audit trail with filters (user, action, entity, date range, version, company, channel) and scope, a salesperson's own targets (forecast only when D-37 allows)
+- [x] UI: `app/cycle/reports-tabs.js` — dashboard (KPI cards; history vs forecast vs plan, company, channel, category, grade, approved monthly distribution, recruitment timeline), monthly targets with level selector + Excel export, audit trail with filters and before/after JSON, My targets; role tabs per §23
+- [x] Tests: `cycle-reports.test.mjs` (every level sums to the group total month by month, scope incl. salesperson, KPIs, audit filters/scope, export)
 
 ## Phase F — QA
 - [ ] E2E scenario, authorization tests, docs, FINAL_REPORT
