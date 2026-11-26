@@ -53,5 +53,16 @@ Resume: read `CLAUDE.md`, this file and `DECISIONS.md`; run `npm test` first; co
 - [x] UI: `app/cycle/reports-tabs.js` — dashboard (KPI cards; history vs forecast vs plan, company, channel, category, grade, approved monthly distribution, recruitment timeline), monthly targets with level selector + Excel export, audit trail with filters and before/after JSON, My targets; role tabs per §23
 - [x] Tests: `cycle-reports.test.mjs` (every level sums to the group total month by month, scope incl. salesperson, KPIs, audit filters/scope, export)
 
-## Phase F — QA
-- [ ] E2E scenario, authorization tests, docs, FINAL_REPORT
+## Phase F — QA ✅ (commit `feat(stap): phase F`)
+- [x] `tests/cycle-security.test.mjs` — every §27 rule at the API: workforce gate bypass, out-of-scope reads (channel, sibling, upward), editing another owner's allocation, non-child targets, injected / conflicting values and client totals (server recomputes; found and fixed: a conflicting Volume was silently dropped instead of rejected), stale writes, skipped stages, approval outside responsibility, D-12 with one person holding CCO + CFO, approved / finalized immutability, audit immutability, CSRF
+- [x] E2E acceptance scenario (§29 steps 1–30): `cycle-allocation` (1–14) + `cycle-workflow` (15–30) + `cycle-reports`
+- [x] Smoke test extended to every planning-cycle page per role (built app over HTTP)
+- [x] Migration validation on a copy of production: no legacy row changed, down/up clean, real-org seeding → `migration-exceptions.md`
+- [x] `FINAL_REPORT.md`
+- Final run: lint OK, build OK, **160 tests, 159 pass**. The failing one is the smoke timing budget on two legacy Excel endpoints (~1.2–1.6 s vs 1 s), reproduced with the Phase E smoke files (which passed earlier), so it is machine load, not a regression. The budget was not changed. Details in FINAL_REPORT §11.
+
+## Next steps (open items for a later session)
+1. Re-run `npm test -- smoke` on an idle machine (see above).
+2. Business sign-off of the ⚑ decisions (FINAL_REPORT §10).
+3. Gaps listed in FINAL_REPORT §13: filling a planned hire, Salesperson logins in the accounts screen, configuration fields still API-only, unit-of-measure screen, cycle notifications.
+4. Start STAP to migrate production to 017 (validated on a copy), then create the 2027 cycle in the app.

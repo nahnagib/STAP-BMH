@@ -28,6 +28,18 @@ test.before(async()=>{
  await T.split('Group 2027',S.Admin,{B2B:700000,B2C:300000});await T.refresh();
  await T.split('B2C',S.Mohamed,{'فريق المعرض الرئيسي':150000,'مبيعات 11 يونيو':100000,'مبيعات الإدارة':50000});await T.refresh();
  await ok(T.act('فريق المعرض الرئيسي','seats',S.Samar),'vacant seat');
+ // a launched 2027 planning cycle with completed workforce planning and a partly allocated B2C scope
+ const id=(await ok(call('cycles',{method:'POST',data:{planningYear:2027,historicalCutoffDate:'2026-12-11'},s:S.Admin}),'cycle')).id;
+ const ver=async()=>(await ok(call('cycles/'+id,{s:S.Admin}),'read')).cycle.version;
+ await ok(call(`cycles/${id}/begin-setup`,{method:'POST',data:{version:await ver()},s:S.Admin}),'setup');
+ const cells=(await ok(call('cycles/'+id,{s:S.Admin}),'read')).cells;
+ await ok(call(`cycles/${id}/references`,{method:'POST',data:{version:await ver(),cells:cells.map(x=>({cell:x.id,value:'100000',asp:'50'}))},s:S.Admin}),'refs');
+ await ok(call(`cycles/${id}/accept-provisional`,{method:'POST',data:{version:await ver(),comment:'smoke'},s:S.Admin}),'accept');
+ await ok(call(`cycles/${id}/launch`,{method:'POST',data:{version:await ver()},s:S.Admin}),'launch');
+ for(const who of ['Mohamed','Mustapha'])await ok(call(`cycles/${id}/workforce/complete`,{method:'POST',data:{},s:S[who]}),'workforce');
+ const org=(await ok(call('cycles/'+id,{s:S.Admin}),'read')).org,d=org.find(n=>n.type==='DIRECTOR'&&n.responsible===42),team=org.find(n=>n.team==='MJ-BEN-BC-01');
+ const cell=cells.find(x=>x.company==='MAJAAL'&&x.channel==='B2C').id,tb=(await ok(call(`cycles/${id}/scopes/${d.id}?cell=${cell}`,{s:S.Mohamed}),'table'));
+ await ok(call(`cycles/${id}/scopes/${d.id}/allocations`,{method:'POST',data:{cell,version:tb.scope.version,rows:[{child:team.id,value:'60000',justification:'smoke'}]},s:S.Mohamed}),'allocate');
  // passwords for every login (the C-level accounts of the world have none yet)
  for(const u of (await query(`SELECT u.id,u.display_name,min(r.role) role FROM app_user u JOIN role_assignment r ON r.user_id=u.id AND r.active GROUP BY u.id`)).rows){
   const email=u.role==='Admin'?'admin@test.local':u.display_name.toLowerCase().replace(/[^a-z]+/g,'.')+'@test.local',password=u.role==='Admin'?'admin-password-123':'smoke-password-'+u.id.slice(0,8);

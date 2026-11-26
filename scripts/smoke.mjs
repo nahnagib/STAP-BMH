@@ -4,8 +4,8 @@
 // Use test logins only (e.g. a test-database copy on 127.0.0.1:4311). Passwords are never printed.
 import fs from 'node:fs/promises';
 export const BUDGET_MS=1000;
-const PAGES={planning:'2027 planning',inbox:'Approval inbox',teams:'My teams',reports:'Reports',setup:'Admin setup',activity:'Activity log'};
-const pagesFor=role=>['planning','inbox','teams','reports',...(role==='Admin'?['setup','activity']:[])];
+const PAGES={cycle:'Planning cycle',planning:'2027 planning',inbox:'Approval inbox',teams:'My teams',reports:'Reports',setup:'Admin setup',activity:'Activity log'};
+const pagesFor=role=>['cycle','planning','inbox','teams','reports',...(role==='Admin'?['setup','activity']:[])];
 
 export async function smoke(base,logins,{budget=BUDGET_MS}={}){
  const rows=[];
@@ -30,6 +30,15 @@ export async function smoke(base,logins,{budget=BUDGET_MS}={}){
   for(const page of pagesFor(role)){
    if(page==='planning'){const o=await call(page,'plan');
     for(const n of (Array.isArray(o?.nodes)?o.nodes:[])){await call(page,`plan/nodes/${n.id}`);if(n.rights?.edit&&Number(n.assignedAnnual)>0)await call(page,`plan/nodes/${n.id}/suggest`,{method:'POST',data:{method:'default'}});}}
+   if(page==='cycle'){const list=await call(page,'cycles');const c=Array.isArray(list)?list[0]:null;
+    if(c){const base='cycles/'+c.id,exec=['CCO','CFO','CEO'].includes(role);
+     await call(page,base);const scopes=await call(page,base+'/scopes');
+     for(const x of (Array.isArray(scopes)?scopes:[]).slice(0,4))await call(page,`${base}/scopes/${x.id}`);
+     for(const e of ['approvals','dashboard','forecasts','monthly?level=team'])await call(page,`${base}/${e}`);
+     if(role!=='Team Leader')await call(page,base+'/audit');
+     if(role==='Admin'||role==='Director'||exec)await call(page,base+'/workforce');
+     if(role==='Admin'||exec){await call(page,base+'/matrix');await call(page,base+'/gate');}
+     if(role==='Admin')await call(page,base+'/readiness');}}
    if(page==='inbox')await call(page,'plan/inbox');
    if(page==='teams'){const t=await call(page,'teams');for(const x of (Array.isArray(t)?t:[]).slice(0,3))await call(page,`teams/${encodeURIComponent(x.key)}?year=2026`);}
    if(page==='reports'){for(const y of [2025,2026,2027])await call(page,`reports/targets?year=${y}`);await call(page,'reports/actuals?year=2026');await call(page,'reports/prognosis');await call(page,'reports/forecast');}
