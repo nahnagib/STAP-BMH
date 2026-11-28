@@ -83,3 +83,12 @@ Backups before data changes: `C:\Users\Lenovo\AppData\Local\BMH\STAP\backups\STA
 - [x] API: `workforce/members` (add existing), `members/:id` (edit grade, start, company, channel, reporting line), `members/:id/remove|restore`; Admin for any channel, Directors own channel (D-57); audited
 - [x] Workforce screen: edit row (grade incl. Lead, employment date with "inferred" chip, channel for the Admin, reporting line, company, Team Leader checkbox), remove with reason + confirmation, removed list with Restore, add existing employee, read-only reasons, next-step hint, inline confirmation before completing
 - [x] Tests: `tests/cycle-workforce-edit.test.mjs`, seeding test in `tests/daily-history.test.mjs`
+
+### 3. Admin setup defaults ✅
+- [x] `suggestedConfig`/`compareToSuggested` (config), `suggestReference` (engine), `closedByCell` (forecasts), `GET /cycles/:id/suggestions?growth=` (Admin only, read-only), audited accept/change on config and reference saves (D-58); historical cutoff editable before launch; new config field `referenceGrowthPct`
+- [x] Cycle setup: every field shows its suggestion ("Suggested" chip or "Suggested: x"), Reset to suggested, Accept suggested configuration, unsaved marker
+- [x] Matrix: growth % on screen, pre-filled suggestions on an empty matrix, "Suggested" chip per cell, Closed 2026 and ASP per cell, Reset to suggested, Clear, suggested group total + reconciliation, confirmation before saving
+- [x] Tests: `tests/cycle-suggestions.test.mjs`
+
+### 4. Unit of measure ✅
+- [x] D-59 recorded (UNIT everywhere by business decision; guard kept); removed from the open items in STATUS_REPORT.md; no screen built

@@ -72,3 +72,5 @@ button.link{border:0;background:transparent;color:var(--ps-color-accent);cursor:
 .field.check label{display:flex;align-items:center;gap:6px;font-weight:500}
 .actions{display:flex;flex-wrap:wrap;gap:var(--ps-space-2,8px);align-items:center}
 button.danger{color:var(--ps-color-alert)}
+.suggest-bar{border:1px dashed var(--ps-color-border,#cfd6df);border-radius:var(--ps-card-radius-sm,8px);padding:var(--ps-space-2,8px) var(--ps-space-3,12px);margin-bottom:var(--ps-space-3,12px)}
+.suggest-bar .inline-form{display:flex;flex-wrap:wrap;gap:var(--ps-space-2,8px);align-items:center}
