@@ -21,7 +21,9 @@
     "local:start": "node --env-file-if-exists=.env scripts/local/with-env.mjs scripts/start.mjs",
     "local:backup": "node --env-file-if-exists=.env scripts/local/with-env.mjs scripts/backup.mjs",
     "local:import-v4": "node --env-file-if-exists=.env scripts/local/with-env.mjs scripts/import-v4.mjs",
-    "dev": "node --env-file-if-exists=.env scripts/local/with-env.mjs node_modules/next/dist/bin/next dev --webpack --hostname 127.0.0.1 --port 4310"
+    "dev": "node --env-file-if-exists=.env scripts/local/with-env.mjs node_modules/next/dist/bin/next dev --webpack --hostname 127.0.0.1 --port 4310",
+    "import:daily": "node --env-file-if-exists=.env scripts/import-daily.mjs",
+    "local:import-daily": "node --env-file-if-exists=.env scripts/local/with-env.mjs scripts/import-daily.mjs"
   },
   "dependencies": {
     "@fontsource/cairo": "5.3.0",

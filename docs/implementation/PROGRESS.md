@@ -66,3 +66,14 @@ Resume: read `CLAUDE.md`, this file and `DECISIONS.md`; run `npm test` first; co
 2. Business sign-off of the ⚑ decisions (FINAL_REPORT §10).
 3. Gaps listed in FINAL_REPORT §13: filling a planned hire, Salesperson logins in the accounts screen, configuration fields still API-only, unit-of-measure screen, cycle notifications.
 4. Start STAP to migrate production to 017 (validated on a copy), then create the 2027 cycle in the app.
+
+## Test readiness (session 2026-11-28, `../PROMPT_test-readiness.md`)
+Backups before data changes: `C:\Users\Lenovo\AppData\Local\BMH\STAP\backups\STAP-main-2026-11-28T09-59-18-160Z.dump` (start), `…T10-19-21-398Z.dump` (before the import).
+
+### 1. Sales history import ✅
+- [x] Migration 018 (daily table, aliases, archive, ASP basis, soft removal fields, test-account flag) + down script; up → down → up on the test DB; main DB at 018
+- [x] `lib/daily-history.mjs` (parse, clean D-51, match D-50, team D-52, preview/compare, commit D-53, rollback), `lib/daily-report.mjs`, `scripts/import-daily.mjs` (`npm run local:import-daily -- preview|commit|rollback|report`)
+- [x] Engine: real-day lookback (D-15 revised), ASP basis (D-51), per-month projection in CMGR (D-54); cutoff from covered days (D-23 revised)
+- [x] Comparison shown to the user, default approved; committed batch `91406b92-15e3-4487-9271-4efd29d0adf6` (11,026 days, 645 months derived, 520 archived)
+- [x] `IMPORT_REPORT.md`: every year reconciles to the cent (271,457,649.70)
+- [x] Tests: `tests/daily-history.test.mjs`

@@ -50,3 +50,6 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+
+# Reports with real sales figures (generated locally, never committed)
+docs/implementation/IMPORT_REPORT.md
