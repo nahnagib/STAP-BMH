@@ -47,7 +47,6 @@ Estimates are for one developer working in this codebase, including tests.
 | Filling a planned hire | Schema support exists (`status FILLED`, `employee_key`, already used by the forecast). Still needed: an API action, validation, audit, the workforce-tab UI, and a decision on how history/target carry over. | 1–2 days |
 | Salesperson logins | The role works end to end. The Accounts panel cannot issue a Salesperson login yet. Needed: a role option plus employee linking in `accounts-panel.js` and its API. | ½ day |
 | Configuration fields still API-only | Add currency, tolerances, growth floor/cap, reference years and the D-12/D-37 switches to the Cycle setup screen, all bilingual. | 1 day |
-| Units of measure screen | Every cell uses `UNIT`. Needed: per-cell unit selection before launch. Conversions are a larger, separate item. | 1 day (selection only); 2–3 days with conversions |
 | Planning-cycle notifications | The legacy e-mail outbox exists (`lib/audit.mjs`, `lib/config.mjs`). Needed: events for submit/approve/return/finalize, recipients by scope, and templates in AR/EN. | 1–2 days |
 | Legacy screens English only (D-38) | Translate the legacy screens (cascade, inbox, teams, reports, activity, admin). | 2–3 days |
 | No dedicated Seasonality page | Profiles exist per forecast run. Needed: a read-only page with indices per cell and the fallback used. | 1 day |
