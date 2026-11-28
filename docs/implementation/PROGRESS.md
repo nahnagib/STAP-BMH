@@ -92,3 +92,11 @@ Backups before data changes: `C:\Users\Lenovo\AppData\Local\BMH\STAP\backups\STA
 
 ### 4. Unit of measure ✅
 - [x] D-59 recorded (UNIT everywhere by business decision; guard kept); removed from the open items in STATUS_REPORT.md; no screen built
+
+### 5. Management test accounts ✅
+- [x] Accounts screen: "Add Salesperson login" (`POST /accounts {role:'Salesperson'}`, `GET /accounts/salesperson-candidates`), D-61
+- [x] `scripts/test-accounts.mjs` (`npm run test-accounts:create`, `npm run test-accounts:disable`), D-60; password only from `STAP_TEST_PASSWORD` (13 characters: passes the 12–256 policy)
+- [x] Created 13 accounts in the test instance; sign-in verified over HTTP; `TEST_ACCOUNTS.md` (no passwords)
+- [x] Test instance brought forward from task 7: `npm run uat:copy|start|stop|status` (`scripts/local/uat.mjs`, port 4315, DB `stap_uat`, own session cookie `STAP_COOKIE_NAME`)
+- [x] Tests: `tests/test-accounts.test.mjs`
+- Note: the main 2027 cycle was moved to Admin setup by the Admin account ("Nahla") at 10:09 UTC through the app (seeded by the earlier seat rule: 30 people incl. Hussain.elkhateb, who has left; reference targets entered). Left unchanged, as asked.
