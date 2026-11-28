@@ -77,3 +77,9 @@ Backups before data changes: `C:\Users\Lenovo\AppData\Local\BMH\STAP\backups\STA
 - [x] Comparison shown to the user, default approved; committed batch `91406b92-15e3-4487-9271-4efd29d0adf6` (11,026 days, 645 months derived, 520 archived)
 - [x] `IMPORT_REPORT.md`: every year reconciles to the cent (271,457,649.70)
 - [x] Tests: `tests/daily-history.test.mjs`
+
+### 2. Workforce defaults ✅
+- [x] Begin setup seeds the 29 salespeople of the daily history (D-56); employment start = first sale when no hire date, marked inferred (D-18 revised)
+- [x] API: `workforce/members` (add existing), `members/:id` (edit grade, start, company, channel, reporting line), `members/:id/remove|restore`; Admin for any channel, Directors own channel (D-57); audited
+- [x] Workforce screen: edit row (grade incl. Lead, employment date with "inferred" chip, channel for the Admin, reporting line, company, Team Leader checkbox), remove with reason + confirmation, removed list with Restore, add existing employee, read-only reasons, next-step hint, inline confirmation before completing
+- [x] Tests: `tests/cycle-workforce-edit.test.mjs`, seeding test in `tests/daily-history.test.mjs`

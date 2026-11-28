@@ -110,3 +110,19 @@ test('import: match by key then by name, compare, archive replaced months, cutof
  const audit=(await query("SELECT action FROM audit_event WHERE entity_id=$1 ORDER BY created_at",[r.batch])).rows.map(x=>x.action);
  assert.deepEqual(audit,['SALES_HISTORY_DAILY_IMPORTED','SALES_HISTORY_DAILY_ROLLED_BACK']);
 });
+test('begin setup seeds the daily file\'s salespeople as the default workforce, start = first sale (D-56, D-18)', async()=>{
+ const name3=(await query('SELECT name FROM employee WHERE key=3')).rows[0].name,name63=(await query('SELECT name FROM employee WHERE key=63')).rows[0].name;
+ await query("UPDATE employee SET hire_date=NULL WHERE key IN (3,63)");
+ const parsed=await parseDailyWorkbook(await workbook([['2025-02-03',name3,3,100,1],['2026-10-01',name3,3,200,2],['2025-03-04',name63,63,50,1]]));
+ await transaction(db=>commitDaily(db,null,parsed,{fileName:'seed.xlsx',fileSha256:'y'}));
+ const {call,ok}=await import('./plan-world.mjs');
+ const id=(await ok(call('cycles',{method:'POST',data:{planningYear:2027,historicalCutoffDate:'2026-12-11'},s:S.Admin}),'create')).id;
+ const v=(await ok(call('cycles/'+id,{s:S.Admin}),'read')).cycle.version;
+ const seed=await ok(call(`cycles/${id}/begin-setup`,{method:'POST',data:{version:v},s:S.Admin}),'seed');
+ const leaders=new Set((await query("SELECT responsible_employee_key k FROM org_node WHERE cycle_id=$1 AND node_type='TEAM' AND responsible_employee_key IS NOT NULL",[id])).rows.map(r=>r.k));
+ const members=(await query("SELECT employee_key k,employment_start::text s,employment_start_inferred i,employment_start_source src FROM workforce_member WHERE cycle_id=$1",[id])).rows;
+ assert.ok(members.some(m=>m.k===3)&&members.some(m=>m.k===63));
+ for(const m of members)assert.ok([3,63].includes(m.k)||leaders.has(m.k),`only file people (or a team's leader) are seeded: ${m.k}`);
+ const m3=members.find(m=>m.k===3);assert.deepEqual([m3.s,m3.i,m3.src],['2025-02-03',true,'FIRST_SALE']);
+ assert.ok(seed.exceptions.some(e=>e.kind==='NOT_IN_SALES_HISTORY'),'seated people outside the file are reported');
+});

@@ -65,3 +65,10 @@ button.link{border:0;background:transparent;color:var(--ps-color-accent);cursor:
 .bar{height:10px;background:var(--ps-color-surface-2,#eef1f5);border-radius:5px;overflow:hidden;display:block}.bar span{display:block;height:100%;background:var(--ps-color-accent)}
 .bar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .json{max-width:420px;max-height:240px;overflow:auto;font-size:11px;white-space:pre-wrap}
+/* inline confirmation, edit rows (test readiness) */
+.confirm-inline{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--ps-space-2,8px)}
+.confirm-inline .confirm-text{font-weight:600}
+.edit-row>td{background:var(--ps-color-surface-2,#f5f7fa)}
+.field.check label{display:flex;align-items:center;gap:6px;font-weight:500}
+.actions{display:flex;flex-wrap:wrap;gap:var(--ps-space-2,8px);align-items:center}
+button.danger{color:var(--ps-color-alert)}

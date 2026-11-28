@@ -33,3 +33,11 @@ export const download=(name,rows)=>{
  const csv=rows.map(r=>r.map(x=>{const s=x===null||x===undefined?'':String(x);return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;}).join(',')).join('\n');
  const url=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
+// A button that asks for confirmation inline (no browser dialog) before it runs `onConfirm`.
+export function ConfirmButton({label,confirm,onConfirm,disabled,className='primary',confirmLabel}){
+ const {t}=useT(),[asking,setAsking]=useState(false);
+ if(!asking)return <button type="button" className={className} disabled={disabled} onClick={()=>setAsking(true)}>{label}</button>;
+ return <span className="confirm-inline" role="group" aria-label={label}><span className="confirm-text">{confirm}</span>
+  <button type="button" className={className} disabled={disabled} onClick={async()=>{setAsking(false);await onConfirm();}}>{confirmLabel||t('common.confirm')}</button>
+  <button type="button" className="ghost" onClick={()=>setAsking(false)}>{t('common.cancel')}</button></span>;
+}
