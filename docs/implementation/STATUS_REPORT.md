@@ -1,3 +1,40 @@
+# Status report: test readiness for the 2027 cycle
+
+Date: 2026-11-28 · Branch `feature/stap-2027` · Session brief: `../PROMPT_test-readiness.md` (7 tasks) · Details: `PROGRESS.md` ("Test readiness"), decisions D-50…D-64 in `DECISIONS.md`.
+
+## 1. Where things are
+
+| | |
+|---|---|
+| Main instance | http://127.0.0.1:4310 · DB `stap` · **schema 018** (migrated this session, additive). It still serves the build from before this session: restart it (`..\Stop STAP.cmd`, then `..\Start STAP.cmd`) to switch to the new build. |
+| **Test instance (testers)** | **http://127.0.0.1:4315** · DB `stap_uat` (fresh copy of the main data, 12:12 UTC) · start/stop: `npm run uat:start` / `npm run uat:stop` · fresh copy: `npm run uat:copy -- --replace` |
+| Backups | before any change: `…\BMH\STAP\backups\STAP-main-2026-11-28T09-59-18-160Z.dump`; before the import: `STAP-main-2026-11-28T10-19-21-398Z.dump`; earlier test-instance copy: `STAP-uat-2026-11-28T12-12-44-690Z.dump` |
+| Tests | `npm run lint` OK (105 modules) · `npm run build` OK · **`npm test`: 178 tests, 178 pass** (final run). During the session the smoke timing check failed twice on legacy Excel endpoints (1,048 ms and 1,087 ms vs the 1,000 ms budget) and passed on re-run, as in Phase F; the budget was not changed. |
+
+## 2. Import (task 1)
+- Batch `91406b92-15e3-4487-9271-4efd29d0adf6` (roll back: `node scripts/local/with-env.mjs scripts/import-daily.mjs rollback <batch>`). Report: `IMPORT_REPORT.md` (on this PC; git-ignored because it holds real figures).
+- 11,053 rows read → 11,026 imported, 27 zero/zero dropped. Flagged and kept: 41 positive value / negative volume, 1 negative value, 3 value without volume (volume = null, left out of ASP), 14 zero value with volume.
+- 29 of 29 salespeople matched by key; 3 names shown in proper case (original spelling kept as alias).
+- **Reconciliation to the cent:** 2024 62,529,527.05 · 2025 92,509,134.58 · 2026 (to 1 Nov) 116,418,988.07 · total **271,457,649.70** (per person and year too). Spot checks Samar Elarebi 2024 = 7,703,983.50 and Marwan Alabbar total = 63,362,247.86 both match.
+- Against the earlier monthly history: 459 person-months identical, 14 differ before November (mainly Ibrahim Garguom +176…+4,101 in 7 months), 2024 is new. As you approved, all Nov-2026 monthly rows (10.02 M, whole month) were archived and replaced by 1 Nov only (747,124).
+- Effective cutoff is now **1 Nov 2026** (was 30 Nov). D-09: Closed 2026 stays provisional, with 60 remaining days instead of 31. The 90-day lookback uses real daily sales (D-15 revised).
+
+## 3. What else changed
+- **Workforce (task 2):** Begin setup seeds the 29 salespeople of the daily file. A missing hire date becomes the first sale date, marked "inferred". Every person can be edited (grade incl. Lead, company, channel, team or manager, start date, Team Leader), soft-removed with a reason and restored, and people can be added. The Admin can do this for any channel and Directors for their own; the server enforces it and every change is audited.
+- **Admin setup (task 3):** suggested configuration and suggested reference targets (Closed 2026 × (1 + growth %), Closed ASP), with Reset to suggested and Clear. Accepting or changing a suggestion is audited; nothing is official until saved.
+- **UoM (task 4):** UNIT everywhere by business decision (D-59). No screen built; the mixed-unit guard stays.
+- **Accounts (task 5):** Salesperson logins from the Accounts screen; 13 test accounts in the test instance (`TEST_ACCOUNTS.md`); `npm run test-accounts:disable`.
+- **Final touches (task 6):** next-step banner per role, confirmations before submit / approve / return / gate / complete / remove / save, cutoff display fixed, a crash in the suggested-config panel fixed, number formatting and right-to-left fixes, 15 forecast flags translated, loading and empty states (list in `PROGRESS.md`).
+- **Test plan (task 7):** `TEST_PLAN.md` (EN + AR, 48 cases in §29 order plus negative and history checks) and `TEST_PLAN.xlsx` (`npm run test-plan`).
+
+## 4. Decisions needed from you
+1. **The existing 2027 cycle.** At 10:09 UTC, before the import, the Admin account "Nahla" began setup and entered configuration and reference targets in the app. That seeding used the earlier rule: 30 people including **Hussain.elkhateb (Left)**, start dates inferred from the first month, and old name spellings. Your references are 60 M / 50 M / 50 M / 40 M (MAJAL B2B / B2C, TEKA B2B / B2C). I did not change it. Options: (a) keep it, remove Hussain and click "Refresh names and inferred start dates" per channel (D-63); or (b) let me reset it to Draft and seed again from the daily file. Either change needs your yes.
+2. The test instance is a copy of that same cycle, so testers start at Admin setup. Should the test instance instead start from Draft?
+3. The ⚑ sign-offs are still open: D-01 and D-09 (now with a 1 Nov cutoff and 60 remaining days), plus D-15 (revised), D-17, D-18 (revised), D-41, D-43, D-44 and the new D-51…D-58.
+4. Forecasts from the daily history show strong growth for some people. For example, Abdelraheam Benkhayal sold 15.1 M in 2026 up to 1 Nov against 9.6 M in all of 2025. CAGR applies this mechanically and flags `EXTREME_GROWTH`; there is no cap by default (D-07). Do you want a growth cap for 2027?
+
+---
+
 # Status report: local run after Phases 0–F
 
 Date: 2026-11-28 · Branch `feature/stap-2027` · Code at commit `894b6e0` (Phase F) · Machine: local Windows PC (Docker Desktop + PostgreSQL 18 container `bmh-stap-local-db-1`)
@@ -45,8 +82,7 @@ Estimates are for one developer working in this codebase, including tests.
 | Item | What's missing | Estimate |
 |---|---|---|
 | Filling a planned hire | Schema support exists (`status FILLED`, `employee_key`, already used by the forecast). Still needed: an API action, validation, audit, the workforce-tab UI, and a decision on how history/target carry over. | 1–2 days |
-| Salesperson logins | The role works end to end. The Accounts panel cannot issue a Salesperson login yet. Needed: a role option plus employee linking in `accounts-panel.js` and its API. | ½ day |
-| Configuration fields still API-only | Add currency, tolerances, growth floor/cap, reference years and the D-12/D-37 switches to the Cycle setup screen, all bilingual. | 1 day |
+| Configuration fields still API-only | Currency, tolerance, reference years, cutoff and growth % are now on screen. Still API-only: growth floor/cap and the D-12/D-37 switches. | ½ day |
 | Planning-cycle notifications | The legacy e-mail outbox exists (`lib/audit.mjs`, `lib/config.mjs`). Needed: events for submit/approve/return/finalize, recipients by scope, and templates in AR/EN. | 1–2 days |
 | Legacy screens English only (D-38) | Translate the legacy screens (cascade, inbox, teams, reports, activity, admin). | 2–3 days |
 | No dedicated Seasonality page | Profiles exist per forecast run. Needed: a read-only page with indices per cell and the fallback used. | 1 day |

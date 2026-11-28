@@ -39,6 +39,8 @@ Stack: Next.js 16 + React 19, plain JavaScript ES modules (no TypeScript), Postg
 - E2E / smoke: the E2E acceptance scenario and the page smoke test are part of `npm test`; against a running server: `npm run smoke -- <url> <logins.json>`
 - Lint / typecheck: `npm run lint` (syntax check of all modules, D-39) + `npm run build` (compiles all client components)
 - Build: `npm run build` (builds into the free `.next-a`/`.next-b` slot; the running app keeps serving)
+- Test instance for testers (copy of the main data, http://127.0.0.1:4315, DB `stap_uat`): `npm run uat:copy [-- --replace]`, `npm run uat:start` / `uat:stop` / `uat:status`. Test accounts: `npm run test-accounts:create` (password from `STAP_TEST_PASSWORD`), `npm run test-accounts:disable` (before go-live). Test plan: `npm run test-plan`.
+- Daily sales history: `npm run local:import-daily -- preview|commit|rollback|report …` (workbooks live in git-ignored `data/imports/`).
 - Migrations up: `npm run migrate` (server) or `npm run local:setup` (local, both DBs). Down (newest only, from 016 on): `node scripts/local/with-env.mjs scripts/migrate-down.mjs <NNN>` (local) / `npm run migrate:down -- <NNN>` (server). Back up first: `npm run local:backup`.
 
 ## Key files
