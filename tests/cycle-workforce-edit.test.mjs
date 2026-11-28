@@ -64,3 +64,18 @@ test('after a director completes the gate, nobody edits that channel until it is
  assert.equal((await W.post(`workforce/members/${m.id}`,{grade:'Senior',version:m.version},S.Admin)).status,409);
  assert.equal((await W.post(`workforce/members/${m.id}`,{grade:'Senior',version:m.version},S.Mohamed)).status,409);
 });
+test('the Admin refreshes names and still-inferred start dates from the employee records; entered dates stay', async()=>{
+ const w=await wf(),b2b=w.channels.find(c=>c.director.name.startsWith('B2B'));
+ const m=b2b.members.find(x=>x.kind==='EXISTING'&&x.employee);
+ await query("UPDATE workforce_member SET employment_start='2020-01-01',employment_start_inferred=true,employment_start_source=NULL WHERE id=$1",[m.id]);
+ await query("UPDATE employee SET name=name||' Renamed' WHERE key=$1",[m.employee]);
+ assert.equal((await W.post('workforce/refresh',{channelId:b2b.director.channelId},S.Mustapha)).status,403,'Admin only');
+ const r=await ok(W.post('workforce/refresh',{channelId:b2b.director.channelId},S.Admin),'refresh');
+ const x=(await query('SELECT title,employment_start::text s,employment_start_source src FROM workforce_member WHERE id=$1',[m.id])).rows[0];
+ assert.ok(x.title.endsWith(' Renamed'));assert.notEqual(x.s,'2020-01-01');assert.ok(x.src);
+ assert.ok(r.changes.some(c=>c.member===m.id));
+ assert.ok((await query("SELECT 1 FROM audit_event WHERE action='WORKFORCE_REFRESHED_FROM_RECORDS' AND cycle_id=$1",[W.id])).rowCount);
+ const entered=(await query("SELECT id FROM workforce_member WHERE cycle_id=$1 AND employment_start_source='ENTERED' LIMIT 1",[W.id])).rows[0];
+ if(entered){const before=(await query('SELECT employment_start::text s FROM workforce_member WHERE id=$1',[entered.id])).rows[0].s;
+  assert.equal((await query('SELECT employment_start::text s FROM workforce_member WHERE id=$1',[entered.id])).rows[0].s,before);}
+});

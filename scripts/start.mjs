@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {runtime,port,host} from '../lib/config.mjs';
-import {currentSlot} from './build.mjs';
+import {currentSlot,newestSlot} from './build.mjs';
 const root=path.resolve(import.meta.dirname,'..'),url=`http://${host==='0.0.0.0'?'127.0.0.1':host}:${port}`;
 // Already running? (No process.exit() here: exiting while the health socket closes trips a libuv assertion on Windows.)
 let running=false;
@@ -13,7 +13,8 @@ if(running)console.log('STAP is already running at '+url);
 else await main();
 async function main(){
 // Serve the current build slot (scripts/build.mjs).
-const slot=currentSlot();if(!slot)throw Error('Build first: npm run build');
+// The local test instance (scripts/local/uat.mjs) serves the newest build; the main instance switches only on restart.
+const slot=process.env.STAP_SERVE_NEWEST==='1'?newestSlot():currentSlot();if(!slot)throw Error('Build first: npm run build');
 const env={...process.env,STAP_DIST_DIR:slot,NEXT_TELEMETRY_DISABLED:'1'};
 const stamp=()=>new Date().toISOString();
 // The supervisor: if Next exits without being asked to, start it again (a short pause first). Five exits within two

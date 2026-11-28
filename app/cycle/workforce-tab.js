@@ -19,7 +19,7 @@ function EditRow({m,ch,all,isAdmin,companies,coName,label,onSave,onCancel,busy,c
  return <tr className="edit-row"><td colSpan={cols}><form className="form-grid" onSubmit={e=>{e.preventDefault();onSave(f,{isTl,teamChanged:f.parent!==m.parent});}}>
   <div className="field"><label htmlFor={'g-'+m.id}>{t('wf.grade')}</label><select id={'g-'+m.id} value={f.grade} onChange={e=>set('grade',e.target.value)}><option value="">{t('common.na')}</option>{(m.kind==='PLANNED'?GRADES_HIRE:GRADES_EXISTING).map(g=><option key={g} value={g}>{t('grade.'+g)}</option>)}</select></div>
   <div className="field"><label htmlFor={'s-'+m.id}>{m.kind==='PLANNED'?t('wf.joining'):t('wf.employmentStart')}</label><input id={'s-'+m.id} type="date" value={f.start} onChange={e=>set('start',e.target.value)}/>
-   {m.employmentStartInferred?<small className="sub">{t('wf.inferredHint')}</small>:null}</div>
+   {m.employmentStartInferred?<small className="sub">{t(m.employmentStartSource==='FIRST_SALE'?'wf.inferredHint':'wf.inferredHintMonth')}</small>:null}</div>
   {isAdmin?<div className="field"><label htmlFor={'c-'+m.id}>{t('wf.channel')}</label><select id={'c-'+m.id} value={f.channelId} onChange={e=>set('channelId',e.target.value)}>{all.map(x=><option key={x.director.channelId} value={x.director.channelId}>{x.director.name}</option>)}</select></div>:null}
   <div className="field"><label htmlFor={'p-'+m.id}>{t('wf.reportsTo')}</label><select id={'p-'+m.id} required value={f.parent} onChange={e=>set('parent',e.target.value)}><option value=""/>{parents.map(x=><option key={x.id} value={x.id}>{label(x)}</option>)}</select></div>
   {p?.type==='DIRECTOR'?<div className="field"><label htmlFor={'co-'+m.id}>{t('wf.company')}</label><select id={'co-'+m.id} required value={f.companyId} onChange={e=>set('companyId',e.target.value)}>{companies.map(x=><option key={x} value={x}>{coName(x)}</option>)}</select></div>:null}
@@ -48,7 +48,7 @@ function Channel({api,c,ch,all,isAdmin,candidates,onChange}){
  const cols=9;
  const row=m=>{const tlOf=nodes.get(m.parent);const tl=tlOf?.type==='TEAM'&&m.employee&&tlOf.teamLeader===m.employee;
   return [<tr key={m.id}><td>{m.name}{tl?<span className="chip chip-info">{t('wf.teamLeader')}</span>:null}</td><td>{m.grade?t('grade.'+m.grade):t('common.na')}</td><td>{m.category?t('cat.'+m.category):t('common.na')}</td>
-   <td>{m.kind==='PLANNED'?date(m.expectedJoining):<>{date(m.employmentStart)}{m.employmentStartInferred?<span className="chip chip-warn" title={t('wf.inferredHint')}>{t('wf.inferred')}</span>:null}</>}</td>
+   <td>{m.kind==='PLANNED'?date(m.expectedJoining):<>{date(m.employmentStart)}{m.employmentStartInferred?<span className="chip chip-warn" title={t(m.employmentStartSource==='FIRST_SALE'?'wf.inferredHint':'wf.inferredHintMonth')}>{t('wf.inferred')}</span>:null}</>}</td>
    <td>{m.targetStart?date(m.targetStart):'—'}</td><td className="num">{m.effectiveMonths}</td><td className="num">{num(m.strengthScore,4)}</td>
    <td>{label(nodes.get(m.parent))}</td>
    <td>{editable?<div className="actions">
@@ -68,6 +68,7 @@ function Channel({api,c,ch,all,isAdmin,candidates,onChange}){
  return <section className="panel"><div className="panel-head"><h2>{ch.director.name}</h2>{ch.completedAt?<span className="chip chip-good">{t('wf.completed',{date:date(ch.completedAt)})}</span>:null}</div><div className="panel-body stack">
   <Notice error={act.error} message={act.message}/>
   {why?<div className="notice">{why}</div>:<div className="notice success">{t('wf.nextStep')}</div>}
+  {isAdmin&&editable?<div><ConfirmButton className="ghost" label={t('wf.refresh')} confirm={t('wf.refreshConfirm')} disabled={act.busy} onConfirm={()=>act.run(async()=>{const r=await call('refresh',{channelId:ch.director.channelId});onChange();return r;},t('wf.refreshed'))}/></div>:null}
   {problems.length?<div className="notice error"><strong>{t('wf.problems')}</strong><ul>{problems.map((p,i)=><li key={i}>{p.message}</li>)}</ul></div>:null}
   <h3>{t('wf.existing')} ({existing.length})</h3><div className="table-wrap"><table>{head}<tbody>{body(existing)}</tbody></table></div>
   {editable?<form className="form-grid" onSubmit={e=>{e.preventDefault();post('members',{employeeKey:Number(add.employeeKey),parent:add.parent,companyId:add.companyId||undefined}).then(()=>setAdd({employeeKey:'',parent:'',companyId:''}));}}>

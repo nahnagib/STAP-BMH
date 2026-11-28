@@ -21,6 +21,14 @@ export const TABS_BY_ROLE={
  CCO:['dashboard','reviews','matrix','allocation','monthly','audit'],CFO:['dashboard','reviews','matrix','allocation','monthly','audit'],CEO:['dashboard','reviews','matrix','allocation','monthly','audit'],
  Salesperson:['mine'],
 };
+// What the acting role should do next at this stage (always shown under the stepper).
+function nextStep(t,role,status){
+ const has=k=>t(k)!==k;
+ if(status==='FINALIZED')return role==='Salesperson'?t('next.seller.FINALIZED'):t('next.FINALIZED');
+ const k=role==='Admin'?`next.admin.${status}`:role==='Director'&&status==='WORKFORCE_PLANNING'?'next.director.WORKFORCE_PLANNING'
+  :['Director','Sales Manager','Team Leader'].includes(role)?`next.owner.${status}`:['CCO','CFO','CEO'].includes(role)&&status==='PENDING_'+role?'next.exec.mine':null;
+ return k&&has(k)?t(k):t('next.wait',{status:t('status.'+status)});
+}
 export default function CyclePage({api,session}){
  const {t}=useT(),act=useAction();
  const [cycles,setCycles]=useState(null),[data,setData]=useState(null),[tab,setTab]=useState(null),[nonce,setNonce]=useState(0);
@@ -39,7 +47,8 @@ export default function CyclePage({api,session}){
    {c?<div className="sub"><Chip kind="status" value={c.status}/> · {t('common.version',{v:c.currentVersion})}</div>:null}</div><LanguageToggle/></div>
   <Notice error={act.error}/>
   {!c?(session.role==='Admin'?<CreateCycle api={api} onDone={refresh}/>:<p>{t('cycle.none')}</p>):<>
-   <ol className="stepper" aria-label={t('app.cycle')}>{STEPS.map((s,i)=><li key={s} className={i<idx?'done':i===idx?'current':''}>{t('status.'+s)}</li>)}</ol>
+   <ol className="stepper" aria-label={t('app.cycle')}>{STEPS.map((s,i)=><li key={s} className={i<idx?'done':i===idx?'current':''} aria-current={i===idx?'step':undefined}>{t('status.'+s)}</li>)}</ol>
+   <div className="notice next-step" role="status"><strong>{t('next.title')}:</strong> {nextStep(t,session.role,c.status)}</div>
    {tabs.length>1?<div className="tabs" role="tablist">{tabs.map(k=><button key={k} role="tab" aria-selected={tab===k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t('tab.'+k)}</button>)}</div>:null}
    {tab==='setup'?<SetupTab api={api} data={data} onChange={refresh}/>
    :tab==='matrix'?<MatrixTab api={api} data={data} session={session} onChange={refresh}/>

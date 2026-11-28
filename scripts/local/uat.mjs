@@ -16,7 +16,7 @@ const docker=(args,opts={})=>spawnSync(process.env.DOCKER||'docker',args,{encodi
 export function uatEnv(){
  const r=readRuntime(),base=localEnv();
  return {...base,DATABASE_URL:`postgresql://stap_app:${encodeURIComponent(r.appPassword)}@127.0.0.1:${DB_PORT}/${UAT_DB}`,MIGRATION_DATABASE_URL:ownerUrl(UAT_DB),
-  PORT:String(UAT_PORT),STAP_PID_FILE:pidFile,STAP_COOKIE_NAME:'stap_uat_session',STAP_INSTANCE:'UAT'};
+  PORT:String(UAT_PORT),STAP_PID_FILE:pidFile,STAP_COOKIE_NAME:'stap_uat_session',STAP_INSTANCE:'UAT',STAP_SERVE_NEWEST:'1'};
 }
 async function exists(){const c=new pg.Client({connectionString:ownerUrl('postgres')});await c.connect();try{return (await c.query('SELECT 1 FROM pg_database WHERE datname=$1',[UAT_DB])).rowCount>0;}finally{await c.end();}}
 async function copy(replace){

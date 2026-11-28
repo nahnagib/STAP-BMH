@@ -41,7 +41,7 @@ function Config({api,data,onChange}){
   {['Junior','Mid','Senior'].map(g=>field(g,`${t('config.gradeWeights')} · ${t('grade.'+g)}`,{inputMode:'decimal'}))}
   {field('tolerance',t('config.tolerance'),{inputMode:'decimal'})}
   {field('currency',t('config.currency'),{maxLength:3})}
-  {field('referenceYears',t('config.referenceYears'))}
+  {field('referenceYears',t('config.referenceYears'),{className:'ltr'})}
   {field('varianceJustificationPct',t('config.varianceJustificationPct'),{inputMode:'decimal'})}
   {field('referenceGrowthPct',t('config.referenceGrowthPct'),{inputMode:'decimal'})}
   {editable?<div className="actions">{dirty?<span className="chip chip-warn">{t('matrix.unsaved')}</span>:null}

@@ -8,17 +8,19 @@ import {useEffect,useState} from 'react';
 import {useT} from '../i18n.js';
 import {Notice,Num,useAction,ConfirmButton} from './common.js';
 
+// Server decimals arrive with 6 places; inputs show them without trailing zeros (60000000.000000 → 60000000).
+const trim=v=>v===null||v===undefined?'':String(v).includes('.')?String(v).replace(/.?0+$/,''):String(v);
 const same=(a,b)=>{const x=String(a??'').trim(),y=String(b??'').trim();return x===y||(x!==''&&y!==''&&Number(x)===Number(y));};
 export default function MatrixTab({api,data,session,onChange}){
  const {t,company,num}=useT(),act=useAction(),c=data.cycle;
  const [m,setM]=useState(null),[edit,setEdit]=useState({}),[ind,setInd]=useState({}),[sug,setSug]=useState(null),[growth,setGrowth]=useState(c.config.referenceGrowthPct??'10');
  const editable=session.role==='Admin'&&['DRAFT','ADMIN_SETUP'].includes(c.status);
- const sugOf=s=>Object.fromEntries(s.cells.map(x=>[x.cell,{value:x.value??'',asp:x.asp??''}]));
+ const sugOf=s=>Object.fromEntries(s.cells.map(x=>[x.cell,{value:trim(x.value),asp:trim(x.asp)}]));
  const load=()=>act.run(async()=>{const r=await api(`cycles/${c.id}/matrix`);setM(r);
-  let e=Object.fromEntries(r.cells.map(x=>[x.id,{value:x.value??'',asp:x.asp??''}]));
+  let e=Object.fromEntries(r.cells.map(x=>[x.id,{value:trim(x.value),asp:trim(x.asp)}]));
   if(editable){const s=await api(`cycles/${c.id}/suggestions?growth=${encodeURIComponent(growth)}`);setSug(s);if(s.available&&r.cells.every(x=>x.value===null))e=sugOf(s);}
   setEdit(e);
-  setInd({GROUP:r.independent.GROUP??'',...Object.fromEntries(Object.entries(r.independent.COMPANY||{}).map(([k,v])=>['COMPANY:'+k,v])),...Object.fromEntries(Object.entries(r.independent.CHANNEL||{}).map(([k,v])=>['CHANNEL:'+k,v]))});});
+  setInd({GROUP:trim(r.independent.GROUP),...Object.fromEntries(Object.entries(r.independent.COMPANY||{}).map(([k,v])=>['COMPANY:'+k,trim(v)])),...Object.fromEntries(Object.entries(r.independent.CHANNEL||{}).map(([k,v])=>['CHANNEL:'+k,trim(v)]))});});
  useEffect(()=>{load();},[c.id,c.version]);
  if(!m)return act.error?<Notice error={act.error}/>:<div className="notice" role="status">{t('common.loading')}</div>;
  const applyGrowth=()=>act.run(async()=>{const s=await api(`cycles/${c.id}/suggestions?growth=${encodeURIComponent(growth)}`);setSug(s);setEdit(sugOf(s));});

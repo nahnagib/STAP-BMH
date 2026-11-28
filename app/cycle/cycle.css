@@ -74,3 +74,6 @@ button.link{border:0;background:transparent;color:var(--ps-color-accent);cursor:
 button.danger{color:var(--ps-color-alert)}
 .suggest-bar{border:1px dashed var(--ps-color-border,#cfd6df);border-radius:var(--ps-card-radius-sm,8px);padding:var(--ps-space-2,8px) var(--ps-space-3,12px);margin-bottom:var(--ps-space-3,12px)}
 .suggest-bar .inline-form{display:flex;flex-wrap:wrap;gap:var(--ps-space-2,8px);align-items:center}
+.notice.next-step{border-inline-start:4px solid var(--ps-color-accent,#2f6fdf);margin:var(--ps-space-2,8px) 0 var(--ps-space-3,12px)}
+/* numbers, dates and years stay left-to-right inside Arabic pages */
+[dir=rtl] .cycle input[inputmode=decimal],[dir=rtl] .cycle input[type=number],[dir=rtl] .cycle input[type=date],[dir=rtl] .cycle .ltr{direction:ltr;text-align:end}
