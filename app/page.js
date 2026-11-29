@@ -17,17 +17,25 @@ import {AppShell,AuthLayout,useTheme} from './shell.js';
 import CyclePage from './cycle/cycle-page.js';
 import {LocaleProvider} from './i18n.js';
 // The planning cycle is the planning workspace for every role. The earlier 2027 cascade (planning, inbox) is
-// deprecated (DECISIONS.md D-21) and stays reachable for the Admin only.
+// deprecated (DECISIONS.md D-21) and stays reachable for the Admin only, from Admin setup → Legacy tools; it is not in
+// the sidebar, so nobody mistakes it for the planning cycle (D-69).
 const NAVS=[['cycle','Planning cycle'],['planning','2027 cascade (legacy)'],['inbox','Legacy approval inbox'],['teams','My teams'],['reports','Reports'],['setup','Admin setup'],['activity','Activity log']];
 const allowed=(id,role)=>['setup','activity','planning','inbox'].includes(id)?role==='Admin':role==='Salesperson'?id==='cycle':true;
 const home=()=>'cycle';
-const SETUP_TABS=[['org','Organisation'],['rules','Planning rules'],['accounts','Accounts'],['import','Workbook import'],['history','Sales history'],['email','Email']];
+const LEGACY=['planning','inbox'];
+const SETUP_TABS=[['org','Organisation'],['rules','Planning rules'],['accounts','Accounts'],['import','Workbook import'],['history','Sales history'],['email','Email'],['legacy','Legacy tools']];
 function Field({name,label,form,setForm,type='text',required=false}){return <div className="field"><label htmlFor={'f-'+name}>{label}</label><input id={'f-'+name} type={type} value={form[name]??''} required={required} autoComplete={type==='password'?'new-password':'off'} onChange={e=>setForm(f=>({...f,[name]:e.target.value}))}/></div>;}
 function EmailStatus({api}){
  const [c,setC]=useState(null);useEffect(()=>{api('email').then(setC).catch(()=>setC({configured:false}));},[api]);
  return <section className="panel"><div className="panel-head"><h2>Email delivery</h2></div><div className="panel-body">
   {!c?'Loading…':c.configured?<p>Notifications are sent through <strong>{c.host}:{c.port}</strong>{c.secure?' (TLS)':''} from <strong>{c.from}</strong>.</p>:<p>No SMTP server is set, so notifications stay in the outbox.</p>}
   <p className="sub">SMTP is set on the server with the SMTP_* environment variables (see .env.example). Passwords are never shown here.</p></div></section>;
+}
+// The deprecated 2027 cascade screens (D-21), kept reachable for the Admin but out of the sidebar (D-69).
+function LegacyTools({onOpen}){
+ return <section className="panel"><div className="panel-head"><h2>Legacy tools</h2></div><div className="panel-body">
+  <p>The earlier 2027 cascade and its approval inbox are replaced by the <strong>Planning cycle</strong>. They are kept only to read old data and are not part of the 2027 plan.</p>
+  <div className="actions"><button className="ghost" onClick={()=>onOpen('planning')}>Open 2027 cascade (legacy)</button><button className="ghost" onClick={()=>onOpen('inbox')}>Open legacy approval inbox</button></div></div></section>;
 }
 export default function App(){return <LocaleProvider><StapApp/></LocaleProvider>;}
 function StapApp(){
@@ -54,11 +62,11 @@ function StapApp(){
  if(!ready)return <main className="auth"><div className="auth-inner"><div className="skeleton-stack"><div className="ps-skeleton" role="status" aria-label="Starting STAP" style={{height:220}}/></div></div></main>;
  if(!session)return <AuthLayout title={needsSetup?'Set up the local Admin':'Sign in to STAP'} subtitle={needsSetup?'Create your own administrator account. No default password is provided.':'Sales Target Planning · Ben Moussa Holding'} foot="People STAP · Sales Target Planning">{banner}{error?<div className="notice error" role="alert">{error}</div>:null}<form onSubmit={signIn}>{needsSetup?<Field name="name" label="Your name" form={auth} setForm={setAuth} required/>:null}<Field name="email" label="Email" form={auth} setForm={setAuth} type="email" required/><Field name="password" label={needsSetup?'Password (at least 12 characters)':'Password'} form={auth} setForm={setAuth} type="password" required/><button className="primary" disabled={busy} type="submit">{busy?'Please wait…':needsSetup?'Create the Admin':'Sign in'}</button></form></AuthLayout>;
  if(session.mustChangePassword)return <AuthLayout title="Choose your own password" subtitle={`Signed in as ${session.user.name}. The one-time password you were given only lets you set a new one.`} foot="People STAP · Sales Target Planning">{banner}{error?<div className="notice error" role="alert">{error}</div>:null}<form onSubmit={choosePassword}><Field name="current" label="One-time password" form={pw} setForm={setPw} type="password" required/><Field name="password" label="New password (at least 12 characters)" form={pw} setForm={setPw} type="password" required/><Field name="repeat" label="New password again" form={pw} setForm={setPw} type="password" required/><button className="primary" disabled={busy} type="submit">{busy?'Please wait…':'Set my password'}</button></form><button className="ghost" type="button" onClick={logout}>Sign out</button></AuthLayout>;
- const items=NAVS.filter(([id])=>allowed(id,session.role)),v=allowed(view,session.role)?view:home(session.role),title=NAVS.find(n=>n[0]===v)?.[1];
+ const items=NAVS.filter(([id])=>allowed(id,session.role)&&!LEGACY.includes(id)),v=allowed(view,session.role)?view:home(session.role),title=NAVS.find(n=>n[0]===v)?.[1];
  const tools=session.roles.length>1?<select aria-label="Acting business role" value={session.role} onChange={e=>changeRole(e.target.value)}>{session.roles.map(r=><option key={r}>{r}</option>)}</select>:null;
  return <AppShell session={session} items={items} view={v} onNav={id=>{setView(id);setError('');if(id!=='planning')setFocus(null);}} title={title} tools={tools} theme={theme} onTheme={toggleTheme} onLogout={logout} busy={busy}>
   {banner}{error?<div className="notice error" role="alert">{error}</div>:null}{message?<div className="notice" role="status">{message}</div>:null}
-  <Fragment key={reload}>{v==='cycle'?<CyclePage key={session.role} api={api} session={session}/>
+  <Fragment key={reload}>{v==='cycle'?<CyclePage key={session.role} api={api} session={session} onAdminSetup={t=>{setView('setup');setTab(t);}}/>
   :v==='planning'?<PlanningPage key={session.role} api={api} session={session} focus={focus} onFocus={setFocus}/>
   :v==='inbox'?<InboxPage key={session.role} api={api} session={session} onOpen={openNode} onPlan={()=>openNode(null)}/>
   :v==='teams'?<TeamsPage key={session.role} api={api} scope={session.scope}/>
@@ -66,6 +74,6 @@ function StapApp(){
   :v==='activity'?<ActivityPage api={api} role={session.role}/>
   :<><div className="pagehead"><div><h1>Admin setup</h1><div className="sub">Organisation, planning rules, accounts and imports. No salespeople, teams or targets are invented.</div></div></div>
    <div className="tabs">{SETUP_TABS.map(([k,l])=><button key={k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{l}</button>)}</div>
-   {tab==='org'?<OrgPanel api={api}/>:tab==='rules'?<RulesPanel api={api}/>:tab==='accounts'?<AccountsPanel api={api} self={session.user.id}/>:tab==='import'?<ImportPanel api={api}/>:tab==='history'?<HistoryPanel api={api} role={session.role}/>:<EmailStatus api={api}/>}</>}</Fragment>
+   {tab==='org'?<OrgPanel api={api}/>:tab==='rules'?<RulesPanel api={api}/>:tab==='accounts'?<AccountsPanel api={api} self={session.user.id}/>:tab==='import'?<ImportPanel api={api}/>:tab==='history'?<HistoryPanel api={api} role={session.role}/>:tab==='legacy'?<LegacyTools onOpen={setView}/>:<EmailStatus api={api}/>}</>}</Fragment>
  </AppShell>;
 }

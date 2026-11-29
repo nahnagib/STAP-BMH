@@ -28,7 +28,7 @@ function Config({api,data,onChange}){
  useEffect(()=>{act.run(async()=>{const r=await api(`cycles/${c.id}/suggestions`);setSug(fromSuggestion(r.config.suggested));});},[c.id,c.version]);
  const save=()=>act.run(async()=>{await api(`cycles/${c.id}/config`,{method:'POST',data:{version:c.version,historicalCutoffDate:f.historicalCutoffDate,config:{lookbackDays:Number(f.lookbackDays),probationMonths:Number(f.probationMonths),
   effectiveMonthsPolicy:f.effectiveMonthsPolicy,varianceJustificationPct:f.varianceJustificationPct,referenceGrowthPct:f.referenceGrowthPct,gradeWeights:{Junior:f.Junior,Mid:f.Mid,Senior:f.Senior},
-  tolerance:{value:f.tolerance},currency:f.currency.trim().toUpperCase(),referenceYears:f.referenceYears.split(/[s,]+/).filter(Boolean).map(Number)}}});onChange();},t('common.saved'));
+  tolerance:{value:f.tolerance},currency:f.currency.trim().toUpperCase(),referenceYears:f.referenceYears.split(/[\s,]+/).filter(Boolean).map(Number)}}});onChange();},t('common.saved'));
  const dirty=FIELDS.some(k=>!same(f[k],fromCycle(c)[k])),differs=sug?FIELDS.filter(k=>!same(f[k],sug[k])):[];
  const hint=k=>sug?(same(f[k],sug[k])?<span className="chip chip-good">{t('sug.suggested')}</span>:<small className="sub">{t('sug.suggestedValue',{v:k==='historicalCutoffDate'?date(sug[k]):k==='effectiveMonthsPolicy'?t('policy.'+sug[k]):sug[k]})}</small>):null;
  const field=(k,label,props={})=><div className="field" key={k}><label htmlFor={'cfg-'+k}>{label} {hint(k)}</label><input id={'cfg-'+k} value={f[k]??''} disabled={!editable} onChange={e=>setF({...f,[k]:e.target.value})} {...props}/></div>;

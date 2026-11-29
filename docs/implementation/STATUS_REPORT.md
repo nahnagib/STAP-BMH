@@ -1,3 +1,14 @@
+# Status report: Admin setup UX for the real 2027 cycle (29 Nov 2026)
+
+- **Why the history showed N/A:** the dashboard read Actual/YTD/Closed only from a stored forecast run, and none exists in Admin setup. The history itself was loaded and linked (29 of 29 cycle members). Now the dashboard reads it straight from the sales records until a forecast is run (D-69): Actual 2024 62,529,527.05 · Actual 2025 92,509,134.58 · 2026 YTD 116,418,988.07 · total **271,457,649.70 LYD**. Every remaining empty figure says why and what fills it.
+- **Company names:** Tika and Majaal (D-70). The records were already right; the English label table was wrong. Fixed there, in the export and the test plan; Arabic تيكا / مجال. IDs and keys unchanged.
+- **Setup checklist** on the Planning cycle page (Admin, Admin setup stage) with status, reason and Open button per step. Current state: history ✓, cycle setup ✓ (cutoff **1 Nov 2026**, to be set to 11 Dec), reference targets ✗ (4 of 4 empty), approvers ✗ (**no CFO and CEO login**), forecast optional, provisional not needed at the 1 Nov cutoff, launch blocked.
+- **Sidebar:** the legacy cascade and inbox moved to Admin setup → Legacy tools.
+- **No data changed** in this round (so no backup was needed); the audit trail is untouched.
+- Checks: `npm run lint` OK (106 modules) · `npm run build` OK · **`npm test` 182 / 182** · main instance restarted on the new build (schema 018); dashboard, checklist and Accounts link checked in Chrome in English and Arabic.
+
+---
+
 # Status report: clean start (29 Nov 2026)
 
 At your request (D-68), all planning data was deleted so the real 2027 plan can start from zero. Backup before: `C:\Users\Lenovo\AppData\Local\BMH\STAP\backups\STAP-main-2026-11-29T09-11-28-734Z.dump`.

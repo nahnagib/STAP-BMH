@@ -10,6 +10,7 @@ import WorkforceTab from './workforce-tab.js';
 import AllocationTab from './allocation-tab.js';
 import ReviewsTab from './reviews-tab.js';
 import {DashboardTab,MonthlyTab,AuditTab,MineTab} from './reports-tabs.js';
+import SetupGuide from './setup-guide.js';
 import './cycle.css';
 
 const STEPS=['ADMIN_SETUP','WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW','ADMIN_REVIEW','PENDING_CCO','PENDING_CFO','PENDING_CEO','FINALIZED'];
@@ -29,7 +30,7 @@ function nextStep(t,role,status){
   :['Director','Sales Manager','Team Leader'].includes(role)?`next.owner.${status}`:['CCO','CFO','CEO'].includes(role)&&status==='PENDING_'+role?'next.exec.mine':null;
  return k&&has(k)?t(k):t('next.wait',{status:t('status.'+status)});
 }
-export default function CyclePage({api,session}){
+export default function CyclePage({api,session,onAdminSetup}){
  const {t}=useT(),act=useAction();
  const [cycles,setCycles]=useState(null),[data,setData]=useState(null),[tab,setTab]=useState(null),[nonce,setNonce]=useState(0);
  const tabs=TABS_BY_ROLE[session.role]||[];
@@ -48,14 +49,16 @@ export default function CyclePage({api,session}){
   <Notice error={act.error}/>
   {!c?(session.role==='Admin'?<CreateCycle api={api} onDone={refresh}/>:<p>{t('cycle.none')}</p>):<>
    <ol className="stepper" aria-label={t('app.cycle')}>{STEPS.map((s,i)=><li key={s} className={i<idx?'done':i===idx?'current':''} aria-current={i===idx?'step':undefined}>{t('status.'+s)}</li>)}</ol>
-   <div className="notice next-step" role="status"><strong>{t('next.title')}:</strong> {nextStep(t,session.role,c.status)}</div>
+   {session.role==='Admin'&&c.status==='ADMIN_SETUP'&&['dashboard','setup'].includes(tab)
+    ?<SetupGuide api={api} data={data} onOpen={setTab} onAccounts={()=>onAdminSetup?.('accounts')} onChange={refresh}/>
+    :<div className="notice next-step" role="status"><strong>{t('next.title')}:</strong> {nextStep(t,session.role,c.status)}</div>}
    {tabs.length>1?<div className="tabs" role="tablist">{tabs.map(k=><button key={k} role="tab" aria-selected={tab===k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t('tab.'+k)}</button>)}</div>:null}
    {tab==='setup'?<SetupTab api={api} data={data} onChange={refresh}/>
    :tab==='matrix'?<MatrixTab api={api} data={data} session={session} onChange={refresh}/>
    :tab==='workforce'?<WorkforceTab api={api} data={data} session={session} onChange={refresh}/>
    :tab==='allocation'?<AllocationTab api={api} data={data} session={session}/>
    :tab==='reviews'?<ReviewsTab api={api} data={data} session={session} onChange={refresh}/>
-   :tab==='dashboard'?<DashboardTab api={api} data={data}/>
+   :tab==='dashboard'?<DashboardTab api={api} data={data} session={session} onOpen={setTab} onChange={refresh}/>
    :tab==='monthly'?<MonthlyTab api={api} data={data} session={session}/>
    :tab==='audit'?<AuditTab api={api} data={data}/>
    :tab==='mine'?<MineTab api={api} data={data}/>

@@ -9,16 +9,16 @@ Password: the same for every account below. It comes **only** from the environme
 | 1 | Test Admin | Admin | test.admin@stap.test | everything (setup, workforce of every channel, Admin gate) |
 | 2 | Mustapha Shaddad | Director | test@stap.ly | B2B channel |
 | 3 | Mohamed Eljhawi | Director | mohamed@stap.ly | B2C channel |
-| 4 | Ibrahim Garguom | Sales Manager | ibra@stap.ly | TEKA B2B Central + West (TK-CNT-BB, TK-WST-BB) |
-| 5 | Marwan Alabbar | Sales Manager | mar@stap.ly | TEKA B2B East (TK-EST-BB) |
-| 6 | Muhaned Eljahawi | Sales Manager | muhaned@stap.ly | MAJAL B2B (MJ-EST-BB, MJ-EST-BB-02, MJ-WST-BB) |
-| 7 | Samar Elarebi | Team Leader | samar.elarebi@stap.test | team MJ-BEN-BC-01 (MAJAL B2C main showroom) |
+| 4 | Ibrahim Garguom | Sales Manager | ibra@stap.ly | Tika B2B Central + West (TK-CNT-BB, TK-WST-BB) |
+| 5 | Marwan Alabbar | Sales Manager | mar@stap.ly | Tika B2B East (TK-EST-BB) |
+| 6 | Muhaned Eljahawi | Sales Manager | muhaned@stap.ly | Majaal B2B (MJ-EST-BB, MJ-EST-BB-02, MJ-WST-BB) |
+| 7 | Samar Elarebi | Team Leader | samar.elarebi@stap.test | team MJ-BEN-BC-01 (Majaal B2C main showroom) |
 | 8 | bilal | CCO | bilal@stap.ly | whole group (executive approval 1) |
 | 9 | Test CFO | CFO | test.cfo@stap.test | whole group (executive approval 2) |
 | 10 | Test CEO | CEO | test.ceo@stap.test | whole group (final approval, finalization) |
-| 11 | Abdelraheam Benkhayal | Salesperson | abdelraheam.benkhayal@stap.test | self only (MAJAL B2B, Muhaned's team) |
-| 12 | Balqeis Khaled | Salesperson | balqeis.khaled@stap.test | self only (MAJAL B2C, Samar's team) |
-| 13 | Abdurrahman Laayrij | Salesperson | abdurrahman.laayrij@stap.test | self only (TEKA B2C, team without a Team Leader) |
+| 11 | Abdelraheam Benkhayal | Salesperson | abdelraheam.benkhayal@stap.test | self only (Majaal B2B, Muhaned's team) |
+| 12 | Balqeis Khaled | Salesperson | balqeis.khaled@stap.test | self only (Majaal B2C, Samar's team) |
+| 13 | Abdurrahman Laayrij | Salesperson | abdurrahman.laayrij@stap.test | self only (Tika B2C, team without a Team Leader) |
 
 Notes
 - Real names are used where the organisation has the person (directors, managers, Team Leader, salespeople). The CFO and CEO do not exist in the employee records, so they are "Test CFO" / "Test CEO". The CCO account "bilal" already existed and is reused.

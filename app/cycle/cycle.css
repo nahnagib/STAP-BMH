@@ -77,3 +77,19 @@ button.danger{color:var(--ps-color-alert)}
 .notice.next-step{border-inline-start:4px solid var(--ps-color-accent,#2f6fdf);margin:var(--ps-space-2,8px) 0 var(--ps-space-3,12px)}
 /* numbers, dates and years stay left-to-right inside Arabic pages */
 [dir=rtl] .cycle input[inputmode=decimal],[dir=rtl] .cycle input[type=number],[dir=rtl] .cycle input[type=date],[dir=rtl] .cycle .ltr{direction:ltr;text-align:end}
+/* Admin setup checklist (setup-guide.js) and the reasons behind empty dashboard figures */
+.guide{margin:var(--ps-space-2,8px) 0 var(--ps-space-3,12px);border-inline-start:4px solid var(--ps-color-accent,#2f6fdf)}
+.guide-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.guide-step{display:grid;grid-template-columns:32px 1fr auto;gap:12px;align-items:start;padding:10px 12px;border:1px solid var(--ps-color-border,#d9dee5);border-radius:10px;background:var(--ps-color-surface)}
+.guide-step[aria-current="step"]{border-color:var(--ps-color-accent,#2f6fdf);box-shadow:0 0 0 1px var(--ps-color-accent,#2f6fdf)}
+.guide-mark{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--ps-color-canvas,#eef1f5)}
+.guide-step.tone-good .guide-mark{background:color-mix(in srgb,var(--ps-color-success) 25%,transparent)}
+.guide-step.tone-bad .guide-mark{background:color-mix(in srgb,var(--ps-color-alert) 25%,transparent)}
+.guide-step.tone-warn .guide-mark{background:color-mix(in srgb,var(--ps-color-watch) 30%,transparent)}
+.guide-step.tone-muted{opacity:.75}
+.guide-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.guide-body p{margin:4px 0 0}
+.guide-action{align-self:center}
+@media (max-width:720px){.guide-step{grid-template-columns:28px 1fr}.guide-action{grid-column:2}}
+.kpi .why{font-size:11.5px;line-height:1.35;color:var(--ps-color-muted-text)}.kpi .why button{margin-top:4px}
+button.small{padding:2px 8px;font-size:12px}
+.source-note{margin:0}

@@ -21,7 +21,7 @@ test.before(async()=>{
  const c=(await ok(call('cycles/'+id,{s:S.Admin}),'read')).cycle;
  await ok(call(`cycles/${id}/begin-setup`,{method:'POST',data:{version:c.version},s:S.Admin}),'seed');
  cycle=(await ok(call('cycles/'+id,{s:S.Admin}),'read'));
- // Reference target MAJAL-B2C 1,000,000 at ASP 50, and one planned Senior hire joining 1 Jan 2027 there.
+ // Reference target Majaal-B2C 1,000,000 at ASP 50, and one planned Senior hire joining 1 Jan 2027 there.
  const cell=cycle.cells.find(x=>x.company==='MAJAAL'&&x.channel==='B2C');
  await query('UPDATE reference_target SET value=1000000,asp=50 WHERE cycle_id=$1 AND company_channel_id=$2',[id,cell.id]);
  await query(`INSERT INTO workforce_member(cycle_id,kind,title,company_id,segment_id,grade,expected_joining_date,status) VALUES($1,'PLANNED','Showroom seller',$2,$3,'Senior','2027-01-01','PLANNED')`,[id,cell.companyId,cell.channelId]);
@@ -62,7 +62,7 @@ test('categories A, B and C with the numbers of the engines', async()=>{
  const be=(await ok(call(`cycles/${id}/forecasts/${b.member}`,{s:S.Admin}),'explain b')).line.explanation;
  assert.equal(be.cmgrSeries[0].month,'2026-05');assert.equal(be.cmgrSeries[0].normalized,fixed(mul(D('4000'),div(D('31'),D('22'))),6));
  assert.equal(be.cmgrIntervals,7);assert.equal(be.monthly.length,12);
- // Planned Senior hire in MAJAL-B2C: remaining = 1,000,000 − Σ A/B of the cell; one hire takes all of it
+ // Planned Senior hire in Majaal-B2C: remaining = 1,000,000 − Σ A/B of the cell; one hire takes all of it
  const hire=f.lines.find(l=>l.category==='C');
  const cell=f.cells.find(x=>x.company==='MAJAAL'&&x.channel==='B2C');
  assert.equal(cell.remaining,fixed(sub(D('1000000'),D(cell.categoryAB)),6));

@@ -67,7 +67,7 @@ test('Admin gate: reconciliation and completeness, then CCO → CFO → CEO in o
 });
 test('CFO returns one scope: new plan version, affected approvals invalidated, sibling approvals kept (D-14)', async()=>{
  assert.equal((await W.post('return',{node:N.muhaned.id},S.CFO)).status,422);        // comment required
- const r=await ok(W.post('return',{node:N.muhaned.id,comment:'MAJAL B2B East too aggressive'},S.CFO),'cfo returns');
+ const r=await ok(W.post('return',{node:N.muhaned.id,comment:'Majaal B2B East too aggressive'},S.CFO),'cfo returns');
  assert.equal(r.version,2);
  const c=(await W.read()).cycle;assert.equal(c.currentVersion,2);assert.equal(c.status,'ORGANIZATIONAL_REVIEW');
  const v1=(await query('SELECT status,approved_hash FROM plan_version WHERE cycle_id=$1 AND version=1',[W.id])).rows[0];
@@ -79,7 +79,7 @@ test('CFO returns one scope: new plan version, affected approvals invalidated, s
  const live=(await query("SELECT stage,status FROM approval WHERE cycle_id=$1 AND plan_version=2 AND org_node_id IS NULL ORDER BY stage",[W.id])).rows;
  assert.ok(live.every(a=>a.status==='INVALIDATED'),'executive and Admin approvals never survive');
  const inbox=await ok(W.get('approvals',S.Muhaned),'inbox');
- assert.ok(inbox.revisions.some(x=>x.comment==='MAJAL B2B East too aggressive'&&x.status==='OPEN'));
+ assert.ok(inbox.revisions.some(x=>x.comment==='Majaal B2B East too aggressive'&&x.status==='OPEN'));
 });
 test('revision, re-approval in order, Admin resubmits, CCO approves the revision, CFO approves', async()=>{
  const cell=W.cell('MAJAAL','B2B'),t=await W.table(N.muhaned.id,cell,S.Muhaned);

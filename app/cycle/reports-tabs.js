@@ -11,22 +11,35 @@ function Bars({title,rows,field='plan',label=r=>r.key}){
   {rows.map(r=><div key={r.key} className="bar-row"><span className="bar-label">{label(r)}</span><span className="bar"><span style={{width:`${(Number(r[field])||0)/max*100}%`}}/></span><span className="num">{r[field]===null?'—':num(r[field],0)}</span></div>)}
  </div></section>;
 }
-export function DashboardTab({api,data}){
- const {t,num,pct,company}=useT(),act=useAction(),c=data.cycle,[d,setD]=useState(null);
- useEffect(()=>{act.run(async()=>setD(await api(`cycles/${c.id}/dashboard`)));},[c.id,c.version]);
+// The series a company/channel chart shows: the most advanced figure that has data (plan → forecast → closed → actual).
+const SERIES=[['plan','kpi.plan',0],['forecast','kpi.forecast',0],['closed','kpi.closed',-1],['actual2025','kpi.actual2025',-2]];
+const seriesOf=rows=>SERIES.find(([f])=>rows.some(r=>r[f]!==null&&r[f]!==undefined))||SERIES[0];
+export function DashboardTab({api,data,session,onOpen,onChange}){
+ const {t,num,pct,company,date}=useT(),act=useAction(),c=data.cycle,[d,setD]=useState(null);
+ useEffect(()=>{act.run(async()=>setD(await api(`cycles/${c.id}/dashboard`)));},[data]);
  if(!d)return <Notice error={act.error}/>;
- const y=d.cycle.planningYear,k=d.kpis,cy=c.config;
- const card=(label,v,kind='value')=><div className="kpi" key={label}><span>{label}</span><strong>{kind==='pct'?pct(v):kind==='int'?v:<Num v={v} cycle={cy}/>}</strong></div>;
+ const y=d.cycle.planningYear,k=d.kpis,cy=c.config,why=d.why||{},admin=session?.role==='Admin';
+ const runForecast=()=>act.run(async()=>{await api(`cycles/${c.id}/forecasts/run`,{method:'POST',data:{reason:t('guide.forecastReason')}});onChange?.();},t('guide.forecastDone'));
+ // What fills an empty figure: a reason, and for the Admin the button that does it.
+ const fix=r=>!admin?null:r==='NO_FORECAST_RUN'&&['ADMIN_SETUP','WORKFORCE_PLANNING','TARGET_ALLOCATION'].includes(c.status)?<button type="button" className="ghost small" disabled={act.busy} onClick={runForecast}>{t('guide.runForecast')}</button>
+  :r==='NO_REFERENCE'?<button type="button" className="ghost small" onClick={()=>onOpen?.('matrix')}>{t('guide.open')}: {t('tab.matrix')}</button>:null;
+ const card=(label,v,kind='value',field)=><div className="kpi" key={label}><span>{label}</span><strong>{kind==='pct'?pct(v):kind==='int'?v:<Num v={v} cycle={cy}/>}</strong>
+  {(v===null||v===undefined)&&why[field]?<small className="why">{t('why.'+why[field])} {fix(why[field])}</small>:null}</div>;
+ const [cf,cl,co]=seriesOf([...d.charts.byCompany,...d.charts.byChannel]),seriesTitle=key=>`${t(key)} · ${t(cl,{y:y+co})}`;
+ const src=d.source;
  return <div className="stack">
-  <div className="kpis">{[card(t('kpi.reference'),k.reference),card(t('kpi.actual2024',{y:y-3}),k.actual2024),card(t('kpi.actual2025',{y:y-2}),k.actual2025),card(t('kpi.ytd',{y:y-1}),k.ytd),card(t('kpi.closed',{y:y-1}),k.closed),
-   card(t('kpi.forecast',{y}),k.forecast),card(t('kpi.plan',{y}),k.plan),card(t('kpi.growth'),k.plannedGrowthPct,'pct'),card(t('kpi.variance'),k.forecastVariancePct,'pct'),card(t('kpi.completion'),k.allocationCompletionPct,'pct'),
+  <Notice error={act.error} message={act.message}/>
+  {src?<p className="sub source-note">{src.history==='SALES_HISTORY'?t('dash.sourceHistory',{date:date(src.effectiveCutoff),y,y1:y-1}):t('dash.sourceRun',{date:date(src.run.createdAt),cutoff:date(src.effectiveCutoff)})}{src.provisional?` (${t('dash.provisional')})`:''}</p>:null}
+  <div className="kpis">{[card(t('kpi.reference'),k.reference,'value','reference'),card(t('kpi.actual2024',{y:y-3}),k.actual2024,'value','actual2024'),card(t('kpi.actual2025',{y:y-2}),k.actual2025,'value','actual2025'),card(t('kpi.ytd',{y:y-1}),k.ytd,'value','ytd'),card(t('kpi.closed',{y:y-1}),k.closed,'value','closed'),
+   card(t('kpi.forecast',{y}),k.forecast,'value','forecast'),card(t('kpi.plan',{y}),k.plan,'value','plan'),card(t('kpi.growth'),k.plannedGrowthPct,'pct','plannedGrowthPct'),card(t('kpi.variance'),k.forecastVariancePct,'pct','forecastVariancePct'),card(t('kpi.completion'),k.allocationCompletionPct,'pct','allocationCompletionPct'),
    card(t('kpi.headcount'),k.headcount,'int'),card(t('kpi.hires'),k.plannedHires,'int'),card(t('kpi.capacity'),k.effectiveCapacity===null?null:num(k.effectiveCapacity,2),'int'),card(t('kpi.approvals'),`${k.approvalProgress.approved} / ${k.approvalProgress.total}`,'int')]}</div>
   <div className="charts">
-   <section className="panel chart"><div className="panel-head"><h3>{t('chart.history')}</h3></div><div className="panel-body">{[['kpi.actual2025',k.actual2025,y-2],['kpi.closed',k.closed,y-1],['kpi.forecast',k.forecast,y],['kpi.plan',k.plan,y]].map(([key,v,yy])=>{const max=Math.max(1,...[k.actual2025,k.closed,k.forecast,k.plan].map(x=>Number(x)||0));return <div key={key} className="bar-row"><span className="bar-label">{t(key,{y:yy})}</span><span className="bar"><span style={{width:`${(Number(v)||0)/max*100}%`}}/></span><span className="num">{v===null?t('common.na'):num(v,0)}</span></div>;})}</div></section>
-   <Bars title={t('chart.byCompany')} rows={d.charts.byCompany} label={r=>company(r.key)}/>
-   <Bars title={t('chart.byChannel')} rows={d.charts.byChannel}/>
-   <Bars title={t('chart.byCategory')} rows={d.charts.byCategory} field="forecast" label={r=>r.key==='—'?'—':t('cat.'+r.key)}/>
-   <Bars title={t('chart.byGrade')} rows={d.charts.byGrade} field="count"/>
+   <section className="panel chart"><div className="panel-head"><h3>{t('chart.history')}</h3></div><div className="panel-body">{[['kpi.actual2024',k.actual2024,y-3,'actual2024'],['kpi.actual2025',k.actual2025,y-2,'actual2025'],['kpi.closed',k.closed,y-1,'closed'],['kpi.forecast',k.forecast,y,'forecast'],['kpi.plan',k.plan,y,'plan']].map(([key,v,yy,f])=>{const max=Math.max(1,...[k.actual2024,k.actual2025,k.closed,k.forecast,k.plan].map(x=>Number(x)||0));return <div key={key} className="bar-row" title={v===null&&why[f]?t('why.'+why[f]):undefined}><span className="bar-label">{t(key,{y:yy})}</span><span className="bar"><span style={{width:`${(Number(v)||0)/max*100}%`}}/></span><span className="num">{v===null?t('common.na'):num(v,0)}</span></div>;})}</div></section>
+   <Bars title={seriesTitle('chart.byCompany')} rows={d.charts.byCompany} field={cf} label={r=>company(r.key)}/>
+   <Bars title={seriesTitle('chart.byChannel')} rows={d.charts.byChannel} field={cf}/>
+   {d.charts.byCategory.some(r=>r.forecast!==null)?<Bars title={t('chart.byCategory')} rows={d.charts.byCategory} field="forecast" label={r=>r.key==='—'?'—':t('cat.'+r.key)}/>
+    :<section className="panel chart"><div className="panel-head"><h3>{t('chart.byCategory')}</h3></div><div className="panel-body"><p className="sub">{t('why.'+(why.forecast||'NO_FORECAST_RUN'))} {fix(why.forecast)}</p></div></section>}
+   <Bars title={t('chart.byGrade')} rows={d.charts.byGrade} field="count" label={r=>r.key==='—'?'—':t('grade.'+r.key)}/>
    {d.charts.monthly?<Bars title={t('chart.monthly')} rows={d.charts.monthly.map((v,i)=>({key:String(i+1),plan:v}))} label={r=>t('month.'+r.key)}/>:null}
    {d.charts.recruitment.length?<section className="panel chart"><div className="panel-head"><h3>{t('chart.recruitment')}</h3></div><div className="panel-body"><ul className="team-list">{d.charts.recruitment.sort((a,b)=>a.joining.localeCompare(b.joining)).map((r,i)=><li key={i}>{r.joining} · {r.title} · {r.grade}</li>)}</ul></div></section>:null}
   </div>
