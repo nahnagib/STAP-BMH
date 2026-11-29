@@ -56,7 +56,7 @@ export default function CyclePage({api,session,onAdminSetup}){
    {tab==='setup'?<SetupTab api={api} data={data} onChange={refresh}/>
    :tab==='matrix'?<MatrixTab api={api} data={data} session={session} onChange={refresh}/>
    :tab==='workforce'?<WorkforceTab api={api} data={data} session={session} onChange={refresh}/>
-   :tab==='allocation'?<AllocationTab api={api} data={data} session={session}/>
+   :tab==='allocation'?<AllocationTab api={api} data={data} session={session} onTab={setTab}/>
    :tab==='reviews'?<ReviewsTab api={api} data={data} session={session} onChange={refresh}/>
    :tab==='dashboard'?<DashboardTab api={api} data={data} session={session} onOpen={setTab} onChange={refresh}/>
    :tab==='monthly'?<MonthlyTab api={api} data={data} session={session}/>

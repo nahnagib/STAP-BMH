@@ -56,7 +56,7 @@ function Menu({label,children}){
  const ref=useRef(null);
  return <details className="menu" ref={ref}><summary>{label} ▾</summary><div className="menu-pop" onClick={e=>{if(e.target.closest('[data-close]'))ref.current.open=false;}}>{children}</div></details>;
 }
-export default function PlanningTable({api,cycleId,nodeId,onOpen,roots=[]}){
+export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[]}){
  const {t,num,date,company}=useT(),act=useAction();
  const [d,setD]=useState(null),[cell,setCell]=useState(null),[draft,setDraft]=useState({}),[mode,setMode]=useState('value'),[q,setQ]=useState('');
  const [preview,setPreview]=useState(null),[explain,setExplain]=useState(null),[hidden,setHidden]=useState([]),[comment,setComment]=useState({}),[take,setTake]=useState('');
@@ -113,13 +113,47 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,roots=[]}){
  const slot=d.node.slot||{},roleName=s=>t('alloc.role.'+s.actingAs);
  const hint=!d.editable?(slot.empty&&!slot.acting?t('alloc.acting.readOnly',{slot:t('alloc.slot.'+slot.actingAs)}):t('alloc.hint.readOnly')):t(leafScope?'alloc.hint.leaf':'alloc.hint.teams',{cell:cellLabel});
  const separate=!slot.empty;   // a level someone acts for is approved with the superior's submission (D-43)
- const canSubmit=separate&&d.editable&&!dirty&&bal?.ok&&d.scope&&['NOT_STARTED','IN_PROGRESS','READY_FOR_SUBMISSION','RETURNED_FOR_REVISION'].includes(d.scope.status);
  const over=bal&&bal.status==='OVER_ALLOCATED',pctNum=bal?.completion===null||bal?.completion===undefined?0:Number(fixed(bal.completion,2));
  const anyPlan=d.rows.some(x=>live(x).value!==null),totalPlan=bal&&anyPlan?bal.distributed:null,totalVar=variance(totalPlan,dec(d.node.columns.forecast.value)).pct,totalGrowth=variance(totalPlan,dec(d.node.columns.closed.value)).pct;
  const gapPct=bal&&bal.assigned?fixed(absD(mul(div(bal.remaining,bal.assigned),D('100'))),1):null;
  const flagTip=x=>{const l=live(x);return t('alloc.flag.tip',{vsForecast:pctTxt(variance(l.value,dec(x.columns.forecast.value)).pct),vsClosed:pctTxt(variance(l.value,dec(x.columns.closed.value)).pct),y:year(-1)});};
  const vlText=(w,x)=>t('warn.VOLUME_LOOKS_LIKE_VALUE',{volume:num(fixed(live(x).volume,0),0),unit,ratio:num(fixed(w.ratio,0),0),last:num(fixed(w.lastVolume,0),0)});
 
+
+ // Why Submit is not possible yet (D-74): every reason at once, from the server (same check as Submit), plus unsaved
+ // changes; reasons inside a level submitted with this one are grouped per level. Each line offers its fix.
+ const blockersRaw=act.details?.problems||d.submit?.blockers||[];
+ const cellName=b=>b.company?`${company(b.company)} ${b.channel}`:'';
+ const pctOf=b=>b.pct===null||b.pct===undefined?'—':num(fixed(D(b.pct),1),1);
+ const reasonText=b=>{switch(b.code){
+  case 'NOT_RECONCILED':return t('block.'+b.direction,{cell:cellName(b),amount:fmt(b.amount),cur,pct:pctOf(b)});
+  case 'NO_ASSIGNED_TARGET':return t('block.NO_ASSIGNED_TARGET',{cell:cellName(b),parent:b.parent?.name||''});
+  case 'MISSING_ALLOCATION':return t('block.MISSING_ALLOCATION',{cell:cellName(b),name:b.name||''});
+  case 'CHILD_NOT_APPROVED':return t('block.CHILD.'+(b.waitingFor||'SUBMIT'),{name:b.name||''});
+  case 'SUBMITTED_WITH_PARENT':return t('block.SUBMITTED_WITH_PARENT',{name:b.parent?.name||''});
+  case 'STAGE':return t('block.STAGE',{status:t('status.'+b.status)});
+  case 'ALREADY_SUBMITTED':return t('block.ALREADY_SUBMITTED',{status:t('scope.'+b.status)});
+  default:return t('block.'+b.code)!=='block.'+b.code?t('block.'+b.code):b.message;}};
+ const fixBtn=(label,fn)=><button className="ghost small" disabled={act.busy} onClick={fn}>{label}</button>;
+ const fixOf=b=>{
+  if(b.code==='NOT_RECONCILED'&&b.cell===cell&&b.direction!=='VOLUME'&&d.editable&&anyPlan)return fixBtn(t('block.fix.scale'),scaleToFit);
+  if(b.cell&&b.cell!==cell&&['NOT_RECONCILED','MISSING_ALLOCATION'].includes(b.code))return fixBtn(t('block.fix.openCell',{cell:cellName(b)}),()=>act.run(()=>load(b.cell)));
+  if((b.code==='NO_ASSIGNED_TARGET'||b.code==='SUBMITTED_WITH_PARENT')&&b.parent?.id)return fixBtn(t('alloc.openName',{name:b.parent.name}),()=>onOpen?.(b.parent.id));
+  if(b.code==='CHILD_NOT_APPROVED')return b.waitingFor==='YOUR_APPROVAL'?fixBtn(t('block.fix.reviews'),()=>onTab?.('reviews')):fixBtn(t('block.fix.open'),()=>onOpen?.(b.node));
+  return null;};
+ const groups=new Map(),top=[];
+ for(const b of blockersRaw){if(b.within){if(!groups.has(b.within.id))groups.set(b.within.id,{id:b.within.id,name:b.within.name,items:[]});groups.get(b.within.id).items.push(b);}else top.push(b);}
+ const groupText=g=>{const p=[],miss=g.items.filter(b=>b.code==='MISSING_ALLOCATION').length;if(miss)p.push(t('block.g.missing',{n:miss}));
+  for(const b of g.items.filter(b=>b.code==='NOT_RECONCILED'))p.push(b.direction==='VOLUME'?t('block.g.volume'):t(b.direction==='OVER'?'block.g.over':'block.g.under',{amount:fmt(b.amount),cur}));
+  if(g.items.some(b=>b.code==='NO_ASSIGNED_TARGET'))p.push(t('block.g.noTarget'));
+  return t('block.group',{name:g.name,items:p.join(' · ')});};
+ const groupFix=g=>{const s=d.rows.find(r=>r.id===g.id)?.slot;
+  if(g.items.some(b=>b.code==='NO_ASSIGNED_TARGET'))return null;   // fill that team's row on this page
+  if(s?.empty&&s.canAct&&!s.acting)return fixBtn(t('alloc.slot.act.'+s.actingAs),()=>acting(g.id,'start',g.name,roleName(s)));
+  return fixBtn(t('block.fix.open'),()=>onOpen?.(g.id));};
+ const items=[...(dirty?[{code:'UNSAVED'}]:[]),...top],nBlock=items.length+groups.size;
+ const showCheck=!!d.submit&&!(blockersRaw.length===1&&blockersRaw[0].code==='NOT_OWNER');
+ const canSubmit=separate&&d.editable&&nBlock===0;
  const statusCell=x=>{const s=x.slot;if(!x.isScope)return null;
   return <div className="status-cell"><Chip kind="scope" value={x.scopeStatus||'NOT_STARTED'}/>
    {x.childBalance?.status==='OVER_ALLOCATED'?<span className="chip chip-warn">{t('balance.OVER_ALLOCATED')}</span>:null}
@@ -231,11 +265,17 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,roots=[]}){
    </tbody></table></div>
   <p className="sub">{t('alloc.liveNote')}</p>
 
+  {showCheck?<section className={'submit-check '+(nBlock?'blocked':'ready')} aria-live="polite">
+   {nBlock?<><h3>{act.details?.problems?t('block.refused'):t('block.title',{n:nBlock})}</h3><ul>
+    {items.map((b,i)=><li key={'t'+i}><span>{b.code==='UNSAVED'?t('block.UNSAVED'):reasonText(b)}</span>{b.code==='UNSAVED'?fixBtn(t('block.fix.save'),save):fixOf(b)}</li>)}
+    {[...groups.values()].map(g=><li key={g.id}><span><bdi>{groupText(g)}</bdi></span>{groupFix(g)}</li>)}
+   </ul></>:<p>✓ {t('block.ready')}</p>}
+  </section>:null}
   {d.editable?<div className="alloc-actions">
-   <span className="grow">{dirty?<span className="chip chip-warn">{t('alloc.unsavedN',{n:changed})}</span>:<span className="sub">{t('alloc.allSaved')}</span>}{!separate?<small className="sub"> · {t('alloc.acting.submitWith',{name:slot.submittedWith||''})}</small>:!canSubmit&&!dirty?<small className="sub"> · {t('alloc.submitHint')}</small>:null}</span>
+   <span className="grow">{dirty?<span className="chip chip-warn">{t('alloc.unsavedN',{n:changed})}</span>:<span className="sub">{t('alloc.allSaved')}</span>}{!separate?<small className="sub"> · {t('alloc.acting.submitWith',{name:slot.submittedWith||''})}</small>:nBlock?<small className="sub"> · {t('block.tooltip',{n:nBlock})}</small>:null}</span>
    <button className="ghost" disabled={!dirty||act.busy} onClick={()=>setDraft({})}>{t('common.cancel')}</button>
    <button disabled={!dirty||act.busy} onClick={save}>{t('alloc.saveDraft')}</button>
-   {separate?<ConfirmButton label={t('rev.submit')} confirm={t('rev.confirmSubmit',{name:d.node.name})} disabled={!canSubmit||act.busy} onConfirm={submit}/>:null}
+   {separate?<span title={nBlock?t('block.tooltip',{n:nBlock}):undefined}><ConfirmButton label={t('rev.submit')} confirm={t('rev.confirmSubmit',{name:d.node.name})} disabled={!canSubmit||act.busy} onConfirm={submit}/></span>:null}
   </div>:null}
   {explain?<Explain api={api} cycleId={cycleId} member={explain} onClose={()=>setExplain(null)}/>:null}
  </section>;

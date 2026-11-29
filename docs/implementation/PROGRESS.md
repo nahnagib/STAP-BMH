@@ -149,5 +149,11 @@ Layout approved by the user (mockups A/B/C): read-only inline children, scope AS
 - [x] Tests: cycle-allocation-ux (9), updated cycle-allocation / cycle-workflow / cycle-world for the new rules; npm test 191/191
 - Note: B2B managers' teams have no Team Leader either: managers now press "Act as Team Leader" per team before splitting people.
 
+## Submit reasons (2026-11-29) ✅ (D-74)
+- [x] `submitBlockers` (approvals.mjs): all reasons with figures; same list on the page (`scopeTable.submit.blockers`) and in a refused submit (message names the reasons)
+- [x] Allocation page: "Before you can submit (n)" checklist with fixes; reasons inside acting teams grouped per team; Submit disabled with tooltip
+- [x] Test added (cycle-allocation-ux, 10 tests); npm test 192/192
+- Live (B2C Director, 29 Nov): 19 reasons — people not split in 8 leaderless teams (act as manager), فريق معرض طبرق 43,275.76 over, Samar's team not submitted/approved
+
 ## Next steps (open items)
 Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test plan → fix findings → December data after 11 Dec, or accept provisional → launch the cycle → `npm run test-accounts:disable` → merge to `main` and deploy. Still open from FINAL_REPORT §13: cycle notifications, filling a planned hire, server messages and legacy screens in Arabic.
