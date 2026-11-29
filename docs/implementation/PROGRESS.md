@@ -135,5 +135,12 @@ Walked through on the test instance (http://127.0.0.1:4315) as Admin, B2C Direct
 - [x] Tests: `tests/cycle-setup-guide.test.mjs` (4); lint, build, `npm test` 182/182; checked in Chrome (EN + AR)
 - Real cycle `81aa7ba6…` at Admin setup: still needs cutoff 11 Dec, reference targets, CFO and CEO logins, provisional acceptance, launch (steps in STATUS_REPORT / summary)
 
+## Target allocation redesign (2026-11-29) ✅ (D-71)
+Layout approved by the user (mockups A/B/C): read-only inline children, scope ASP only, warnings +50 % / −30 %.
+- [x] Engine `planFromInput`, `planWarnings` (lib/engine/calc.mjs); config `planWarning` (+ `planWarningOf`); save accepts `{volume}` at the scope ASP (audit `typed`); scopeTable returns path, summary, scopeAsp, planWarning, noTarget, tolerance, per-row isScope/people/childBalance/warnings
+- [x] UI rewritten: `app/cycle/planning-table.js`, `allocation-tab.js` (no left column, top-scope switcher); CSS in cycle.css; EN/AR texts
+- [x] Tests: `tests/cycle-allocation-ux.test.mjs` (7); full suite 189/189 (smoke timing re-run once: history/template 1,034 ms, then passed); lint, build; checked in Chrome EN + AR at 1920 px (Admin, read-only)
+- Data: Ahmed Alarfy's 1,700,000 is a VALUE (LYD; volume 26,977.82 derived at ASP 63.01), not volume. His team "مبيعات سوق مواد البناء" is assigned 1,541,383.76 → over-allocated by 158,616.24 (now flagged on screen). Not changed (user to fix).
+
 ## Next steps (open items)
 Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test plan → fix findings → December data after 11 Dec, or accept provisional → launch the cycle → `npm run test-accounts:disable` → merge to `main` and deploy. Still open from FINAL_REPORT §13: cycle notifications, filling a planned hire, server messages and legacy screens in Arabic.

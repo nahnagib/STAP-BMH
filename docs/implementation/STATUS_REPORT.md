@@ -1,3 +1,21 @@
+# Status report: Target allocation redesign (29 Nov 2026)
+
+- **New screen (D-71):**
+  - full width, with a breadcrumb scope switcher;
+  - Director pages show teams first; ▸ shows a team's salespeople read-only;
+  - one labelled input per row, Value by default with Volume on request, at the scope's ASP;
+  - thousands separators while typing;
+  - a sticky live summary bar and a live Total row;
+  - amber warnings (+50 % / −30 % vs forecast; a volume that looks like a value; a team over its target);
+  - an Auto-fill menu with a preview before applying;
+  - a Columns menu, a frozen name column and a sticky action bar (Cancel / Save draft / Submit);
+  - English and Arabic.
+- **Ahmed Alarfy:** the saved 1,700,000 is a **value in LYD** (volume 26,977.82 derived at ASP 63.01), +10.3 % vs his forecast. His team "مبيعات سوق مواد البناء" has 1,541,383.76 assigned, so it is **over-allocated by 158,616.24**. Not changed; the screen now flags it.
+- **No saved data changed.**
+- **Checks:** lint OK · build OK · `npm test` **189 / 189** (the smoke timing check failed once on the legacy `history/template` at 1,034 ms and passed on re-run) · checked in Chrome in English and Arabic.
+
+---
+
 # Status report: Admin setup UX for the real 2027 cycle (29 Nov 2026)
 
 - **Why the history showed N/A:** the dashboard read Actual/YTD/Closed only from a stored forecast run, and none exists in Admin setup. The history itself was loaded and linked (29 of 29 cycle members). Now the dashboard reads it straight from the sales records until a forecast is run (D-69): Actual 2024 62,529,527.05 · Actual 2025 92,509,134.58 · 2026 YTD 116,418,988.07 · total **271,457,649.70 LYD**. Every remaining empty figure says why and what fills it.
