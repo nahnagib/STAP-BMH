@@ -118,8 +118,11 @@ Walked through on the test instance (http://127.0.0.1:4315) as Admin, B2C Direct
 - [x] `TEST_PLAN.md` (English + Arabic, 48 cases: §29 steps 1–30, negative checks N-01…N-05, history spot checks H-01…H-04) and `TEST_PLAN.xlsx` (EN + AR sheets, Pass/Fail list, summary) from one source: `npm run test-plan` (`scripts/make-test-plan.mjs`; the .xlsx is git-ignored like every workbook)
 - [x] Final: lint, build, `npm test` — see STATUS_REPORT.md
 
+## Final local run (2026-11-29) ✅
+- [x] Backup `STAP-main-2026-11-29T07-24-45-355Z.dump`; D-65 applied (cycle kept, Hussain.elkhateb removed "Left the company", refresh for B2B and B2C, audited), D-66 (test instance at Admin setup) and D-67 (no growth cap) recorded
+- [x] Main instance restarted on the newest build, schema 018; test instance refreshed from the main data, test accounts recreated, HTTP sign-in OK for all 8 roles
+- [x] lint OK, build OK, `npm test` 178/178; Planning cycle page checked in EN and AR on both instances
+- [x] `PROJECT_SUMMARY.md` (management summary EN + AR); STATUS_REPORT.md updated
+
 ## Next steps (open items)
-1. Restart the main STAP (`..\Stop STAP.cmd`, `..\Start STAP.cmd`) so it serves the new build (the database is already at 018).
-2. Decide what to do with the existing 2027 cycle (see STATUS_REPORT §7): keep it and refresh/remove people, or reset it and seed again from the daily history.
-3. Run the test plan on the test instance; then `npm run test-accounts:disable` before go-live.
-4. Open items from FINAL_REPORT §13 still open: filling a planned hire, cycle notifications, server messages in Arabic, legacy screens in Arabic.
+Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test plan → fix findings → December data after 11 Dec, or accept provisional → launch the cycle → `npm run test-accounts:disable` → merge to `main` and deploy. Still open from FINAL_REPORT §13: cycle notifications, filling a planned hire, server messages and legacy screens in Arabic.

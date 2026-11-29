@@ -1,3 +1,19 @@
+# Status report: final local run (29 Nov 2026)
+
+Branch `feature/stap-2027` · management summary: `PROJECT_SUMMARY.md` (EN + AR) · decisions D-65…D-67.
+
+| Step | Result |
+|---|---|
+| Git | Clean at the start (`bc26389`); nothing to commit. |
+| Backup (main DB, before changes) | `C:\Users\Lenovo\AppData\Local\BMH\STAP\backups\STAP-main-2026-11-29T07-24-45-355Z.dump` (449,784 bytes). Docker Desktop was not running and was started. |
+| Decisions applied | (a) cycle kept: Hussain.elkhateb soft-removed ("Left the company"), "Refresh names and inferred start dates" run for B2B (7 changes) and B2C (18), as the Admin through the audited workforce functions. 3 audit records, correlation `d1c0fb37-e400-4193-a1dd-086ee3bfb38a`. Cycle now 29 active + 1 removed; configuration and reference targets unchanged. Test instance starts at Admin setup (D-66). No growth cap (D-67). |
+| Main instance | Restarted. `/api/health`: status ok, DB `stap`, schema **018** = expected, build `odyqyMeM58LjyY6XQNXZW` (no source file newer than it). |
+| Test instance | `uat:copy -- --replace` (old copy backed up: `STAP-uat-2026-11-29T07-27-32-957Z.dump`), 13 test accounts recreated, started on :4315. HTTP sign-in OK for Admin, Director, Sales Manager, Team Leader, CCO, CFO, CEO, Salesperson. |
+| Checks | `npm run lint` OK (105 modules) · `npm run build` OK · **`npm test`: 178 / 178 pass** (≈ 8.9 min); the smoke timing check passed on the first run. |
+| Browser | Planning cycle page loads as Admin on both instances in English and Arabic (RTL). The sidebar stays English (legacy navigation, D-38). |
+
+---
+
 # Status report: test readiness for the 2027 cycle
 
 Date: 2026-11-28 · Branch `feature/stap-2027` · Session brief: `../PROMPT_test-readiness.md` (7 tasks) · Details: `PROGRESS.md` ("Test readiness"), decisions D-50…D-64 in `DECISIONS.md`.
