@@ -1,3 +1,19 @@
+# Status report: allocation follow-up (29 Nov 2026)
+
+- **Freedom to split (D-72):**
+  - The 15 % justification rule is gone: a difference from the forecast never blocks Save or Submit.
+  - Rows beyond +50 % / −30 % get an amber ⚠ with a tooltip; approvers see these rows in Reviews & approvals.
+  - The only hard rule is Remaining = 0.
+- **Over / under in words:** "Your plan is X LYD (p %) above your target. Reduce it by this amount to submit.", with **Scale all to fit target** and **Take the difference from / Put the difference on [row]**. Auto-fill reports how its total compares with the target.
+- **Director sees teams only;** a team opens read-only.
+- **Act as (D-73):** for a team with no manager / Team Leader, the nearest responsible superior presses "Act as manager (or Team Leader) for this team". A banner then shows "You are acting as …", with Back and Stop.
+  - It is audited and ends when the slot is filled.
+  - It is approved with the superior's own submission (D-43), so nobody approves their own work.
+- **Database:** migration 019 (additive, reversible) applied after backup `STAP-main-2026-11-29T12-45-37-809Z.dump`. No saved plan values were changed.
+- **Checks:** lint OK · build OK · `npm test` **191 / 191** · checked in Chrome (Admin, read-only).
+
+---
+
 # Status report: Target allocation redesign (29 Nov 2026)
 
 - **New screen (D-71):**

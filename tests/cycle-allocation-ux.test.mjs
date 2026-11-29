@@ -64,10 +64,36 @@ test('a volume is saved at the scope ASP; the audit says it was typed as volume'
 test('a team whose people hold more than its target shows as over-allocated on the parent page', async()=>{
  const dir=await W.director(42),cell=W.cell('TIKA','B2C'),team=await W.team('TK-TRI-BC-01');
  await W.allocate(dir.id,cell,[{child:team.id,value:'10000',justification:'test'}],S.Mohamed);
+ await ok(W.post(`scopes/${team.id}/acting`,{action:'start'},S.Mohamed),'act as manager');
  const tt=await W.table(team.id,cell,S.Mohamed),person=tt.rows.find(r=>r.type==='EMPLOYEE_ASSIGNMENT');
  await W.allocate(team.id,cell,[{child:person.id,value:'12000',justification:'test'}],S.Mohamed);
  const row=(await W.table(dir.id,cell,S.Mohamed)).rows.find(r=>r.id===team.id);
  assert.equal(row.childBalance.status,'OVER_ALLOCATED');assert.equal(row.childBalance.remaining,'-2000.000000');assert.equal(row.people,1);
  const p=(await W.table(team.id,cell,S.Mohamed)).rows.find(r=>r.id===person.id);
  assert.ok(Array.isArray(p.warnings));
+});
+test('act as manager (D-73): only for an empty slot, only by the nearest responsible superior, audited, and it can be stopped', async()=>{
+ const cell=W.cell('TIKA','B2C'),team=await W.team('TK-TRI-BC-01'),tl=await W.team('MJ-BEN-BC-01');
+ let t=await W.table(team.id,cell,S.Mohamed);assert.equal(t.node.slot.empty,true);assert.equal(t.node.slot.actingAs,'MANAGER');assert.ok(t.node.slot.acting,'still acting from the previous test');
+ assert.equal((await W.post(`scopes/${tl.id}/acting`,{action:'start'},S.Mohamed)).status,409,'a team with a Team Leader cannot be taken over');
+ assert.equal((await W.post(`scopes/${team.id}/acting`,{action:'start'},S.Samar)).status,403,'outside her scope');
+ const dirRows=(await W.table((await W.director(42)).id,cell,S.Mohamed)).rows;assert.ok(dirRows.every(r=>r.type!=='EMPLOYEE_ASSIGNMENT'),'the director page lists teams only');
+ await ok(W.post(`scopes/${team.id}/acting`,{action:'stop'},S.Mohamed),'stop');
+ t=await W.table(team.id,cell,S.Mohamed);assert.equal(t.editable,false);assert.equal(t.node.slot.acting,null);assert.equal(t.node.slot.canAct,true);
+ assert.equal((await W.post(`scopes/${team.id}/allocations`,{cell,version:t.scope.version,rows:[]},S.Mohamed)).status,403,'read-only again');
+ assert.equal(t.rows[0].plan.value,'12000.000000','stopping keeps the saved figures');
+ const audit=(await query("SELECT action,acting_role,after FROM audit_event WHERE cycle_id=$1 AND entity_id=$2 AND action LIKE 'ACTING_%' ORDER BY created_at",[W.id,team.id])).rows;
+ assert.deepEqual(audit.map(a=>a.action),['ACTING_STARTED','ACTING_ENDED']);assert.equal(audit[0].acting_role,'Director');
+ // a filled slot ends acting: once the team has a responsible person, the open period is ignored
+ await ok(W.post(`scopes/${team.id}/acting`,{action:'start'},S.Mohamed),'again');
+ await query('UPDATE org_node SET responsible_employee_key=7 WHERE id=$1',[team.id]);
+ const t2=await W.table(team.id,cell,S.Mohamed);assert.equal(t2.node.slot.empty,false);assert.equal(t2.editable,false);
+ await query('UPDATE org_node SET responsible_employee_key=NULL WHERE id=$1',[team.id]);
+});
+test('approvers see flagged rows; a difference from the forecast never blocks a save (D-72)', async()=>{
+ const dir=await W.director(42),cell=W.cell('MAJAAL','B2C'),t=await W.table(dir.id,cell,S.Mohamed),team=t.rows.find(r=>r.isScope&&r.columns.forecast.value);
+ const huge=String(Math.round(Number(team.columns.forecast.value)*3));
+ await W.allocate(dir.id,cell,[{child:team.id,value:huge}],S.Mohamed);
+ const row=(await W.table(dir.id,cell,S.Mohamed)).rows.find(r=>r.id===team.id);assert.equal(row.warnings[0].code,'ABOVE');
+ const box=await ok(W.get('approvals',S.Admin),'inbox');assert.ok(box.flags.some(f=>f.node===team.id&&f.code==='ABOVE'));
 });

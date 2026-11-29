@@ -61,7 +61,9 @@ export async function allocateAll(W,{only=null}={}){
   if(only&&!only.includes(n.id))continue;
   const s=ownerOf(n),first=await W.table(n.id,null,s);
   for(const cell of first.cells){
-   const t=await W.table(n.id,cell.id,s);if(!t.balance?.assigned||!t.editable)continue;
+   let t=await W.table(n.id,cell.id,s);
+   if(!t.editable&&t.node.slot?.canAct&&!t.node.slot.acting){await ok(W.post(`scopes/${n.id}/acting`,{action:'start'},s),'act');t=await W.table(n.id,cell.id,s);}   // empty level: act for it (D-73)
+   if(!t.balance?.assigned||!t.editable)continue;
    const kids=t.rows.filter(r=>r.type==='EMPLOYEE_ASSIGNMENT'||r.hasChildren);if(!kids.length)continue;
    const cents=BigInt(Math.round(Number(t.balance.assigned)*100)),base=cents/BigInt(kids.length);
    const rows=kids.map((k,i)=>({child:k.id,value:((i===kids.length-1?cents-base*BigInt(kids.length-1):base)/100n).toString()+'.'+String((i===kids.length-1?cents-base*BigInt(kids.length-1):base)%100n).padStart(2,'0'),justification:'Test split'}));

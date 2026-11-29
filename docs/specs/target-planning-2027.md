@@ -330,7 +330,7 @@ The owner of a scope allocates to direct subordinate entities; the next level is
 
 **Assist actions** (preview, then confirm; never silently overwrite): use forecasts, proportional to forecasts, proportional to history, equal split, reset unsaved, clear.
 
-**Variance**: `Plan − Forecast`, `(Plan − Forecast) / Forecast × 100`, and growth vs Closed 2026; zero denominators → `N/A`. Configurable thresholds require a written justification.
+**Variance**: `Plan − Forecast`, `(Plan − Forecast) / Forecast × 100`, and growth vs Closed 2026; zero denominators → `N/A`. ~~Configurable thresholds require a written justification.~~ **Changed 2026-11-29 (DECISIONS D-72):** a difference from the forecast or history never blocks Save or Submit; rows beyond the configured warning thresholds (+50 % / −30 %) are flagged for the approvers, and a comment is optional. The only hard allocation rule is that each scope reconciles to its assigned target (Remaining = 0 within the tolerance).
 
 ---
 
@@ -340,7 +340,7 @@ Driven by the workflow engine: explicit states, approval records, plan versions,
 
 **Routing** follows the actual hierarchy and skips missing levels (TL → Manager → Director → Admin; TL → Director → Admin; Manager → Director → Admin; Director → Admin). TL-less teams create no fictional approval step.
 
-**Submit requires:** workforce complete, all mandatory allocations present, balances reconciled, required justifications, no blocking errors, submitter has authority, version is current. Submitted scope locks.
+**Submit requires:** workforce complete, all mandatory allocations present, balances reconciled, no blocking errors (justifications are optional since D-72), submitter has authority, version is current. Submitted scope locks.
 
 **Manager review:** see all subordinate plans, drill to employees, compare to history and forecasts, approve or return each, submit consolidated scope once all are complete.
 

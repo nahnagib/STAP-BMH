@@ -142,5 +142,12 @@ Layout approved by the user (mockups A/B/C): read-only inline children, scope AS
 - [x] Tests: `tests/cycle-allocation-ux.test.mjs` (7); full suite 189/189 (smoke timing re-run once: history/template 1,034 ms, then passed); lint, build; checked in Chrome EN + AR at 1920 px (Admin, read-only)
 - Data: Ahmed Alarfy's 1,700,000 is a VALUE (LYD; volume 26,977.82 derived at ASP 63.01), not volume. His team "مبيعات سوق مواد البناء" is assigned 1,541,383.76 → over-allocated by 158,616.24 (now flagged on screen). Not changed (user to fix).
 
+## Allocation follow-up: freedom to split, teams only, act as (2026-11-29) ✅ (D-72, D-73)
+- [x] D-72: justification rule dropped (save + submit); flags only (+50 %/−30 %), optional comment; approvers see flagged rows (inbox `flags`); spec §16/§17 updated
+- [x] Allocation page lists direct children only (no inline people); plain-words gap line + Scale all to fit / Take the difference from; Auto-fill says how its total compares; progress bar coloured (green full, amber over); Status column = scope status + who splits
+- [x] D-73: migration 019 `acting_assignment` (+ down, tested up→down→up on stap_test; applied to stap after backup `STAP-main-2026-11-29T12-45-37-809Z.dump`); POST `scopes/:id/acting` start/stop, audited; `canAllocate` requires an open acting period for an empty slot; ends on Team Leader assignment
+- [x] Tests: cycle-allocation-ux (9), updated cycle-allocation / cycle-workflow / cycle-world for the new rules; npm test 191/191
+- Note: B2B managers' teams have no Team Leader either: managers now press "Act as Team Leader" per team before splitting people.
+
 ## Next steps (open items)
 Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test plan → fix findings → December data after 11 Dec, or accept provisional → launch the cycle → `npm run test-accounts:disable` → merge to `main` and deploy. Still open from FINAL_REPORT §13: cycle notifications, filling a planned hire, server messages and legacy screens in Arabic.

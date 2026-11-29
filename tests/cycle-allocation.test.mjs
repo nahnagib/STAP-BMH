@@ -57,14 +57,11 @@ test('workforce: directors plan their own channel only; TLs come from the team; 
  const planned=wf2.channels[0].members.find(m=>m.kind==='PLANNED');
  assert.deepEqual([planned.effectiveMonths,planned.targetStart,planned.strengthScore,planned.category],[6,'2027-07-01','0.625000','C']);
 });
-test('allocation authority follows the hierarchy: director → teams; TL → team members; TL-less team by the director', async()=>{
+test('allocation authority follows the hierarchy: director → teams; TL → team members; TL-less team only while the director acts for it', async()=>{
  const d=await W.director(42),cell=W.cell('MAJAAL','B2C'),team=await W.team('MJ-BEN-BC-01'),own=await W.team('MJ-BEN-BC-05');
  assert.equal((await W.post(`scopes/${d.id}/allocations`,{cell,version:1,rows:[]},S.Samar)).status,403);
- // a large deviation from the forecast needs a written justification
- const t=await W.table(d.id,cell,S.Mohamed);
- const r1=await W.post(`scopes/${d.id}/allocations`,{cell,version:t.scope.version,rows:[{child:team.id,value:'250000'},{child:own.id,value:'50000'}]},S.Mohamed);
- assert.equal(r1.status,422);assert.equal(r1.body.details.code,'JUSTIFICATION_REQUIRED');
- const saved=await W.allocate(d.id,cell,[{child:team.id,value:'250000',justification:'New showroom traffic'},{child:own.id,value:'50000',justification:'Director quota'}],S.Mohamed);
+ // D-72: a large deviation from the forecast never blocks; a comment is optional and the row is flagged
+ const saved=await W.allocate(d.id,cell,[{child:team.id,value:'250000'},{child:own.id,value:'50000',justification:'Director quota'}],S.Mohamed);
  assert.equal(saved.balance.status,'FULLY_ALLOCATED');assert.equal(saved.balance.remaining,'0.000000');
  assert.equal(saved.status,'IN_PROGRESS');   // the TIKA-B2C cell is not allocated yet
  const tt=await W.table(d.id,cell,S.Mohamed);
@@ -75,9 +72,11 @@ test('allocation authority follows the hierarchy: director → teams; TL → tea
  assert.equal(st.balance.assigned,'250000.000000');assert.equal(st.editable,true);
  assert.equal((await W.post(`scopes/${team.id}/allocations`,{cell,version:st.scope.version,rows:[]},S.Mohamed)).status,403);   // the director does not allocate inside a TL's team
  assert.deepEqual(st.rows.map(r=>r.type).sort(),['EMPLOYEE_ASSIGNMENT','EMPLOYEE_ASSIGNMENT','EMPLOYEE_ASSIGNMENT']);
- // TL-less team TK-TRI-BC-01: the director allocates its members as the nearest responsible superior
+ // TL-less team TK-TRI-BC-01: read-only for the director until they act as its manager (D-73)
  const tk=await W.team('TK-TRI-BC-01'),tc=W.cell('TIKA','B2C');
- const tt2=await W.table(tk.id,tc,S.Mohamed);assert.equal(tt2.node.owner.delegated,true);assert.equal(tt2.editable,true);
+ const tt2=await W.table(tk.id,tc,S.Mohamed);assert.equal(tt2.node.owner.delegated,true);assert.equal(tt2.editable,false);assert.equal(tt2.node.slot.canAct,true);
+ await ok(W.post(`scopes/${tk.id}/acting`,{action:'start'},S.Mohamed),'act');
+ assert.equal((await W.table(tk.id,tc,S.Mohamed)).editable,true);
 });
 test('Balance Bar: under / over allocation, weighted planned ASP, negative and stale writes rejected', async()=>{
  const team=await W.team('MJ-BEN-BC-01'),cell=W.cell('MAJAAL','B2C'),t=await W.table(team.id,cell,S.Samar);

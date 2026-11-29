@@ -87,7 +87,7 @@ test('revision, re-approval in order, Admin resubmits, CCO approves the revision
  const [a,b]=t.rows.filter(r=>r.hasChildren);
  await W.allocate(N.muhaned.id,cell,[{child:a.id,value:String(Number(a.plan.value)-1000),justification:'Revised'},{child:b.id,value:String(Number(b.plan.value)+1000),justification:'Revised'}],S.Muhaned);
  // the delegated team whose target changed is re-split by Muhaned before he resubmits
- for(const team of [a,b]){const tt=await W.table(team.id,cell,S.Muhaned);await W.allocate(team.id,cell,[{child:tt.rows[0].id,value:tt.balance.assigned,justification:'Revised'}],S.Muhaned);}
+ for(const team of [a,b]){await ok(W.post(`scopes/${team.id}/acting`,{action:'start'},S.Muhaned),'act');const tt=await W.table(team.id,cell,S.Muhaned);await W.allocate(team.id,cell,[{child:tt.rows[0].id,value:tt.balance.assigned,justification:'Revised'}],S.Muhaned);}
  await ok(submit(N.muhaned.id,S.Muhaned),'resubmit');
  await ok(approve(N.muhaned.id,S.Mustapha),'mustapha re-approves');
  await ok(submit(N.b2b.id,S.Mustapha),'b2b back to admin');
