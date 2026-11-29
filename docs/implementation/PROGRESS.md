@@ -124,5 +124,9 @@ Walked through on the test instance (http://127.0.0.1:4315) as Admin, B2C Direct
 - [x] lint OK, build OK, `npm test` 178/178; Planning cycle page checked in EN and AR on both instances
 - [x] `PROJECT_SUMMARY.md` (management summary EN + AR); STATUS_REPORT.md updated
 
+## Clean start (2026-11-29) ✅
+- [x] D-68: every plan (2027 cycle + versions, legacy cascade + 12 revisions, legacy prognosis), the audit trail and the activity log deleted; sales history, organisation, logins and 2025/2026 targets kept; test instance stopped and `stap_uat` dropped. Backup `STAP-main-2026-11-29T09-11-28-734Z.dump`.
+- Next: Admin creates the 2027 cycle in the app (Planning cycle → Create planning cycle). To recreate the test instance later: `npm run uat:copy`, `npm run test-accounts:create`, `npm run uat:start`.
+
 ## Next steps (open items)
 Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test plan → fix findings → December data after 11 Dec, or accept provisional → launch the cycle → `npm run test-accounts:disable` → merge to `main` and deploy. Still open from FINAL_REPORT §13: cycle notifications, filling a planned hire, server messages and legacy screens in Arabic.

@@ -1,3 +1,14 @@
+# Status report: clean start (29 Nov 2026)
+
+At your request (D-68), all planning data was deleted so the real 2027 plan can start from zero. Backup before: `C:\Users\Lenovo\AppData\Local\BMH\STAP\backups\STAP-main-2026-11-29T09-11-28-734Z.dump`.
+
+- **Deleted:** the 2027 cycle and all its versions, the legacy 2027 cascade (12 revisions), the legacy prognosis, the audit trail and activity log. The test instance (http://127.0.0.1:4315, `stap_uat`) is stopped and its database dropped.
+- **Kept:** the sales history (1 Jan 2024 – 1 Nov 2026, 29 salespeople, 271,457,649.70 LYD), the organisation (companies, channels, 22 teams, 42 employees, 40 seats, managers), the 8 logins and the historical 2025/2026 targets.
+- **Now:** http://127.0.0.1:4310 → Planning cycle shows "No planning cycle exists yet" → **Create planning cycle**. Health: schema 018, newest build.
+- The sections below describe the state before the clean start and are kept for history.
+
+---
+
 # Status report: final local run (29 Nov 2026)
 
 Branch `feature/stap-2027` · management summary: `PROJECT_SUMMARY.md` (EN + AR) · decisions D-65…D-67.
