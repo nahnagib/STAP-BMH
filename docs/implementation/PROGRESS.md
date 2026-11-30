@@ -163,5 +163,13 @@ Layout approved by the user (mockups A/B/C): read-only inline children, scope AS
 - Data: no data changed (no migration; no plan value touched, Ahmed Alarfy's 1,700,000 unchanged)
 - Waiting for the user: mockup of the Director and Team pages (item 4 of the 2026-11-30 feedback) before the UI simplification is coded. The accounts screen strings are English-only like the rest of that panel (rule 13 gap, open).
 
+## Simpler allocation page, bilingual Accounts, audit never deleted (2026-11-30) ✅ (D-78, D-79)
+- [x] D-78: one back link + scope selector, one title/chip/what-to-do line, default columns + Flag column with reasons on hover, row status + "Act as" button, "Approved automatically (acted by Director)" (page, row, Reviews timeline), Scale all to fit previews first, other-script names isolated in every translation; Accounts EN/AR (`acc.*`)
+- [x] Checked in Chrome on the test instance (stap_uat copy, test logins): Director, team, acting, flag hover, Scale preview, auto-approval, Accounts + Replace dialog, Arabic; fixes applied (name alignment, step wording/count, duplicate back link, read-only/approved texts, unsaved gap listed as blocker, Accounts padding)
+- [x] D-79 recorded: audit never deleted from now on
+- [x] npm test 200/200 (smoke after rebuild); build OK
+- Before go-live (not done, user to decide): reset test entries in the real 2027 cycle — 51 allocations, 20 scope states, 12 open acting periods (no approvals, no revisions); audit (84 events) stays (D-79). The test instance (stap_uat, port 4315, test logins) is running; `npm run test-accounts:disable` / `uat:stop` when done.
+- Open: Admin setup page chrome and server messages (account scope texts, Admin setup tabs) are still English only.
+
 ## Next steps (open items)
 Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test plan → fix findings → December data after 11 Dec, or accept provisional → launch the cycle → `npm run test-accounts:disable` → merge to `main` and deploy. Still open from FINAL_REPORT §13: cycle notifications, filling a planned hire, server messages and legacy screens in Arabic.

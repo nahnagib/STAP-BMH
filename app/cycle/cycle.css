@@ -168,3 +168,25 @@ button.link.small{font-size:12px}
 .alloc .flags-check{margin-top:var(--ps-space-3);padding:var(--ps-space-2) var(--ps-space-3);border-radius:8px;background:var(--ps-color-muted-bg)}
 .alloc .flags-check summary{cursor:pointer;font-weight:600}
 .alloc .flags-check ul{margin:var(--ps-space-2) 0 0;padding-inline-start:1.2em}
+
+/* D-78: simpler allocation page — one nav line, one title, one "what to do" line, roomier spacing */
+.alloc{display:grid;gap:var(--ps-space-4)}
+.alloc .alloc-head{display:grid;gap:var(--ps-space-2)}
+.alloc .alloc-nav{display:flex;align-items:center;gap:var(--ps-space-3);flex-wrap:wrap}
+.alloc .alloc-nav .scope-pick{display:flex;align-items:center;gap:var(--ps-space-2)}
+.alloc .alloc-nav select{max-width:min(420px,70vw)}
+.alloc .alloc-title{display:flex;align-items:center;gap:var(--ps-space-3);flex-wrap:wrap}
+.alloc .alloc-title h2{margin:0}
+.alloc .todo{margin:0;display:flex;align-items:center;gap:var(--ps-space-3);flex-wrap:wrap}
+.alloc .act-btn{margin-inline-start:var(--ps-space-2)}
+.alloc .row-status{display:block;margin-top:2px;color:var(--ps-color-muted-text)}
+.alloc .row-status.ok{color:var(--ps-color-success)}
+.alloc .alloc-table td,.alloc .alloc-table th{padding-top:var(--ps-space-2);padding-bottom:var(--ps-space-2)}
+.alloc .col-flag{white-space:nowrap;text-align:center}
+.alloc [data-tip]{position:relative;cursor:help}
+.alloc [data-tip]:hover::after,.alloc [data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;inset-inline-end:0;top:calc(100% + 4px);z-index:20;min-width:max-content;max-width:320px;white-space:normal;padding:6px 10px;border-radius:6px;background:var(--ps-color-text);color:var(--ps-color-surface);font-size:var(--ps-text-caption);font-weight:400;text-align:start}
+.alloc-table .name-text{align-items:flex-start}
+.alloc .comment-btn,.alloc .comment-btn:hover{text-decoration:none}
+.accounts-panel>form,.accounts-panel>h3,.accounts-panel>.notice{margin-inline:var(--ps-space-4)}
+.accounts-panel>form:last-of-type{margin-bottom:var(--ps-space-4)}
+.accounts-panel dialog .dialog-body{display:grid;gap:var(--ps-space-3)}
