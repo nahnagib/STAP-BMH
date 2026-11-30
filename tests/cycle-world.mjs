@@ -50,6 +50,16 @@ export async function completeWorkforce(W){
 }
 // Sessions by employee key (the owners in the fixture).
 export const OWNER={54:'Mustapha',42:'Mohamed',53:'Muhaned',37:'Marwan',34:'Ibrahim',63:'Samar'};
+// D-76: a level without a manager / Team Leader is submitted on its own by the superior acting for it (it is approved
+// with that submission). allocateAll has already started acting for those levels.
+export async function submitLeaderless(W){
+ const {S}=W,org=await W.org(),byId=new Map(org.map(n=>[n.id,n]));
+ const ownerOf=n=>{let x=byId.get(n.parent);while(x&&!x.responsible)x=byId.get(x.parent);return x?S[OWNER[x.responsible]]:null;};
+ for(const t of org.filter(n=>n.type!=='EMPLOYEE_ASSIGNMENT'&&n.type!=='DIRECTOR'&&!n.responsible&&org.some(x=>x.parent===n.id))){
+  const tb=await W.table(t.id,null,S.Admin);if(['SUBMITTED','APPROVED'].includes(tb.scope?.status))continue;
+  await ok(W.post(`scopes/${t.id}/submit`,{},ownerOf(t)),'leaderless level '+t.name);
+ }
+}
 // Allocate every scope top-down, splitting each assigned target equally (to the cent) across the children that
 // have workforce in the cell. `adjust(nodeName, rows)` may change a split before it is saved.
 export async function allocateAll(W,{only=null}={}){

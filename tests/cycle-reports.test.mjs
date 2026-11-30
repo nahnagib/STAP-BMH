@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {query} from '../lib/db.mjs';
 import {passwordHash} from '../lib/auth.mjs';
 import {D,fixed,sum} from '../lib/engine/decimal.mjs';
-import {cycleWorld,completeWorkforce,allocateAll,ok,call} from './cycle-world.mjs';
+import {cycleWorld,completeWorkforce,allocateAll,submitLeaderless,ok,call} from './cycle-world.mjs';
 
 let W,S;
 // Bottom-up approvals and the executive chain, quickly.
@@ -13,7 +13,7 @@ async function finalize(){
  const sub=(id,s)=>ok(W.post(`scopes/${id}/submit`,{},s),'submit'),app=(id,s)=>ok(W.post(`scopes/${id}/approve`,{},s),'approve');
  const team=await W.team('MJ-BEN-BC-01');await sub(team.id,S.Samar);await app(team.id,S.Mohamed);
  for(const [k,s] of [[53,S.Muhaned],[37,S.Marwan],[34,S.Ibrahim]]){const m=await W.node(n=>n.type==='MANAGER'&&n.responsible===k);await sub(m.id,s);await app(m.id,S.Mustapha);}
- await sub((await W.director(54)).id,S.Mustapha);await sub((await W.director(42)).id,S.Mohamed);
+ await submitLeaderless(W);await sub((await W.director(54)).id,S.Mustapha);await sub((await W.director(42)).id,S.Mohamed);
  await ok(W.post('gate',{},S.Admin),'gate');for(const r of ['CCO','CFO','CEO'])await ok(W.post('executive/approve',{},S[r]),r);
 }
 test.before(async()=>{

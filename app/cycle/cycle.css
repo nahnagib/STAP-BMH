@@ -158,3 +158,13 @@ button.link.small{font-size:12px}
 .submit-check h3{margin:0 0 6px;font-size:14px}.submit-check p{margin:0}
 .submit-check ul{margin:0;padding-inline-start:18px;display:flex;flex-direction:column;gap:4px;font-size:13px}
 .submit-check li span{margin-inline-end:8px}
+
+/* D-76: top-down steps; D-75: non-blocking "Things to check" */
+.alloc .steps{display:flex;flex-wrap:wrap;gap:var(--ps-space-2);list-style:none;margin:var(--ps-space-2) 0 0;padding:0;align-items:center}
+.alloc .steps li{padding:2px 10px;border-radius:999px;border:1px solid var(--ps-color-border);font-size:.9rem}
+.alloc .steps li[aria-hidden]{border:0;padding:0}
+.alloc .steps li.done{background:var(--ps-color-success-bg);border-color:transparent}
+.alloc .steps li.current{font-weight:600;border-color:currentColor}
+.alloc .flags-check{margin-top:var(--ps-space-3);padding:var(--ps-space-2) var(--ps-space-3);border-radius:8px;background:var(--ps-color-muted-bg)}
+.alloc .flags-check summary{cursor:pointer;font-weight:600}
+.alloc .flags-check ul{margin:var(--ps-space-2) 0 0;padding-inline-start:1.2em}

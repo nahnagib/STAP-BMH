@@ -3,7 +3,9 @@
 // per row (Value by default, Volume on request, always at the scope's ASP), a sticky live summary and Total row,
 // amber sanity warnings, Auto-fill with a preview and a sticky action bar. Rows are the scope's direct children only
 // (a Director sees teams, D-72); a level with an empty manager / Team Leader slot is edited only while acting for it
-// (D-73). The target total is the only hard rule; differences from the forecast are flags, never blocks (D-72).
+// (D-73). The Value total is the only hard rule (D-75): a rounding leftover up to the cycle's absorb limit goes to the
+// largest row on save; volume, variance and empty slots are flags. Top-down (D-76): a scope never waits for the
+// levels below it.
 // Every figure shown while typing is a preview from the same engine functions the server uses (lib/engine); saved
 // and submitted values are always recomputed on the server.
 import {Fragment,useEffect,useRef,useState} from 'react';
@@ -87,7 +89,8 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[]}
    if(r.raw===undefined)return {child,value:row.plan?.value??null,justification:j};
    if(r.raw==='')return {child,value:null};
    return r.typed==='volume'?{child,volume:r.raw,justification:j}:{child,value:r.raw,justification:j};});
-  await api(`cycles/${cycleId}/scopes/${nodeId}/allocations`,{method:'POST',data:{cell,version:d.scope?.version??1,rows}});await load();},t('common.saved'));
+  const r=await api(`cycles/${cycleId}/scopes/${nodeId}/allocations`,{method:'POST',data:{cell,version:d.scope?.version??1,rows}});await load();
+  if(r?.absorbed)act.setMessage(t('alloc.rounding.done',{amount:fmt(r.absorbed.amount),cur,name:r.absorbed.name}));},t('common.saved'));
  const submit=()=>act.run(async()=>{await api(`cycles/${cycleId}/scopes/${nodeId}/submit`,{method:'POST',data:{version:d.scope?.version}});await load();},t('rev.submitted'));
  const acting=(id,action,name,role)=>act.run(async()=>{await api(`cycles/${cycleId}/scopes/${id}/acting`,{method:'POST',data:{action}});
   if(action==='start'&&id!==nodeId)onOpen?.(id);else await load();},action==='start'?t('alloc.acting.started',{role,name}):t('alloc.acting.stopped',{name}));
@@ -112,7 +115,9 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[]}
  const metric=x=>mode==='volume'?x?.volume:x?.value,mp=mode==='volume'?vdp:0;
  const slot=d.node.slot||{},roleName=s=>t('alloc.role.'+s.actingAs);
  const hint=!d.editable?(slot.empty&&!slot.acting?t('alloc.acting.readOnly',{slot:t('alloc.slot.'+slot.actingAs)}):t('alloc.hint.readOnly')):t(leafScope?'alloc.hint.leaf':'alloc.hint.teams',{cell:cellLabel});
- const separate=!slot.empty;   // a level someone acts for is approved with the superior's submission (D-43)
+ const absorbLimit=dec(cy.tolerance?.absorb??'1');
+ // D-75: nothing to split → no gap line; a leftover within the absorb limit is rounding, put on the largest row on save
+ const rounding=bal&&bal.remaining!==null&&!bal.ok&&cmp(absD(bal.remaining),absorbLimit)<=0,gap=bal&&!bal.ok&&!rounding;
  const over=bal&&bal.status==='OVER_ALLOCATED',pctNum=bal?.completion===null||bal?.completion===undefined?0:Number(fixed(bal.completion,2));
  const anyPlan=d.rows.some(x=>live(x).value!==null),totalPlan=bal&&anyPlan?bal.distributed:null,totalVar=variance(totalPlan,dec(d.node.columns.forecast.value)).pct,totalGrowth=variance(totalPlan,dec(d.node.columns.closed.value)).pct;
  const gapPct=bal&&bal.assigned?fixed(absD(mul(div(bal.remaining,bal.assigned),D('100'))),1):null;
@@ -129,22 +134,24 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[]}
   case 'NOT_RECONCILED':return t('block.'+b.direction,{cell:cellName(b),amount:fmt(b.amount),cur,pct:pctOf(b)});
   case 'NO_ASSIGNED_TARGET':return t('block.NO_ASSIGNED_TARGET',{cell:cellName(b),parent:b.parent?.name||''});
   case 'MISSING_ALLOCATION':return t('block.MISSING_ALLOCATION',{cell:cellName(b),name:b.name||''});
-  case 'CHILD_NOT_APPROVED':return t('block.CHILD.'+(b.waitingFor||'SUBMIT'),{name:b.name||''});
-  case 'SUBMITTED_WITH_PARENT':return t('block.SUBMITTED_WITH_PARENT',{name:b.parent?.name||''});
+  case 'ACT_AS_FIRST':return t('block.ACT_AS_FIRST',{name:b.name||''});
   case 'STAGE':return t('block.STAGE',{status:t('status.'+b.status)});
   case 'ALREADY_SUBMITTED':return t('block.ALREADY_SUBMITTED',{status:t('scope.'+b.status)});
   default:return t('block.'+b.code)!=='block.'+b.code?t('block.'+b.code):b.message;}};
  const fixBtn=(label,fn)=><button className="ghost small" disabled={act.busy} onClick={fn}>{label}</button>;
  const fixOf=b=>{
-  if(b.code==='NOT_RECONCILED'&&b.cell===cell&&b.direction!=='VOLUME'&&d.editable&&anyPlan)return fixBtn(t('block.fix.scale'),scaleToFit);
-  if(b.cell&&b.cell!==cell&&['NOT_RECONCILED','MISSING_ALLOCATION'].includes(b.code))return fixBtn(t('block.fix.openCell',{cell:cellName(b)}),()=>act.run(()=>load(b.cell)));
-  if((b.code==='NO_ASSIGNED_TARGET'||b.code==='SUBMITTED_WITH_PARENT')&&b.parent?.id)return fixBtn(t('alloc.openName',{name:b.parent.name}),()=>onOpen?.(b.parent.id));
-  if(b.code==='CHILD_NOT_APPROVED')return b.waitingFor==='YOUR_APPROVAL'?fixBtn(t('block.fix.reviews'),()=>onTab?.('reviews')):fixBtn(t('block.fix.open'),()=>onOpen?.(b.node));
+  if(b.code==='NOT_RECONCILED'&&b.cell===cell&&d.editable&&anyPlan)return fixBtn(t('block.fix.scale'),scaleToFit);
+  if(b.cell&&b.cell!==cell&&b.code==='NOT_RECONCILED')return fixBtn(t('block.fix.openCell',{cell:cellName(b)}),()=>act.run(()=>load(b.cell)));
+  if(b.code==='NO_ASSIGNED_TARGET'&&b.parent?.id)return fixBtn(t('alloc.openName',{name:b.parent.name}),()=>onOpen?.(b.parent.id));
+  if(b.code==='ACT_AS_FIRST'&&slot.canAct)return fixBtn(t('alloc.slot.act.'+slot.actingAs),()=>acting(nodeId,'start',d.node.name,roleName(slot)));
   return null;};
+ // Things to check (D-75): never blocking, shown apart from the blockers.
+ const flagList=d.submit?.flags||[];
+ const flagText=f=>t('flag2.'+f.code,{name:f.name||'',cell:cellName(f),amount:f.code==='VOLUME_DIFFERS'?fmt(f.amount,vdp):fmt(f.amount),cur,pct:f.pct===null||f.pct===undefined?'—':pctTxt(D(f.pct)).replace('%',''),basis:f.basis?t('flag2.basis.'+f.basis):''});
  const groups=new Map(),top=[];
  for(const b of blockersRaw){if(b.within){if(!groups.has(b.within.id))groups.set(b.within.id,{id:b.within.id,name:b.within.name,items:[]});groups.get(b.within.id).items.push(b);}else top.push(b);}
  const groupText=g=>{const p=[],miss=g.items.filter(b=>b.code==='MISSING_ALLOCATION').length;if(miss)p.push(t('block.g.missing',{n:miss}));
-  for(const b of g.items.filter(b=>b.code==='NOT_RECONCILED'))p.push(b.direction==='VOLUME'?t('block.g.volume'):t(b.direction==='OVER'?'block.g.over':'block.g.under',{amount:fmt(b.amount),cur}));
+  for(const b of g.items.filter(b=>b.code==='NOT_RECONCILED'))p.push(t(b.direction==='OVER'?'block.g.over':'block.g.under',{amount:fmt(b.amount),cur}));
   if(g.items.some(b=>b.code==='NO_ASSIGNED_TARGET'))p.push(t('block.g.noTarget'));
   return t('block.group',{name:g.name,items:p.join(' · ')});};
  const groupFix=g=>{const s=d.rows.find(r=>r.id===g.id)?.slot;
@@ -153,7 +160,8 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[]}
   return fixBtn(t('block.fix.open'),()=>onOpen?.(g.id));};
  const items=[...(dirty?[{code:'UNSAVED'}]:[]),...top],nBlock=items.length+groups.size;
  const showCheck=!!d.submit&&!(blockersRaw.length===1&&blockersRaw[0].code==='NOT_OWNER');
- const canSubmit=separate&&d.editable&&nBlock===0;
+ const canSubmit=d.editable&&nBlock===0;
+ const steps=d.steps&&d.steps.below.total>0?d.steps:null;
  const statusCell=x=>{const s=x.slot;if(!x.isScope)return null;
   return <div className="status-cell"><Chip kind="scope" value={x.scopeStatus||'NOT_STARTED'}/>
    {x.childBalance?.status==='OVER_ALLOCATED'?<span className="chip chip-warn">{t('balance.OVER_ALLOCATED')}</span>:null}
@@ -210,7 +218,12 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[]}
     {d.summary.scopes?<span className="sub">{t('alloc.submittedOf',{n:d.summary.submitted,total:d.summary.scopes,kind:t('alloc.kind.'+kind)})}</span>:null}</div>
    <p className="sub">{t('alloc.titleRole',{role:t('alloc.rowKind.'+d.node.type),cell:cellLabel})}{slot.holder?` · ${slot.holder}`:''}</p>
    <p className="hint">{hint}{slot.empty&&!slot.acting&&slot.canAct?<> <button className="link" disabled={act.busy} onClick={()=>acting(nodeId,'start',d.node.name,roleName(slot))}>{t('alloc.slot.act.'+slot.actingAs)}</button></>:null}</p>
-   {slot.empty&&slot.acting?<p className="sub">{t('alloc.acting.submitWith',{name:slot.submittedWith||''})}</p>:null}
+   {slot.empty&&slot.acting?<p className="sub">{t('alloc.acting.submitSelf')}</p>:null}
+   {steps?<ol className="steps" aria-label={t('alloc.scopePath')}>
+    <li className={steps.own.done?'done':'current'}>{t('steps.split',{kind:t('alloc.kind.'+kind)})}{steps.own.done?' ✓':''}</li>
+    <li aria-hidden="true">→</li>
+    <li className={steps.below.done===steps.below.total?'done':steps.own.done?'current':''}>{t('steps.below',{kind:t('alloc.kind.'+(steps.below.childType||kind)),done:steps.below.done,total:steps.below.total})}{steps.below.done===steps.below.total?' ✓':''}</li>
+   </ol>:null}
   </header>
   <Notice error={act.error} message={act.message}/>
   {cy.provisional?<div className="notice warn">{t('common.provisional')}: {t('col.ytdThrough',{date:date(cy.effectiveCutoff)})}</div>:null}
@@ -225,13 +238,14 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[]}
      <div className="fig"><span>{t('balance.completion')}</span><strong className="n">{bal.completion===null?'—':`${num(fixed(bal.completion,1),1)}%`}</strong></div>
      <div className={'alloc-progress'+(over?' over':bal.ok?' full':'')} role="img" aria-label={`${num(pctNum,1)}%`}><span style={{width:Math.min(100,pctNum)+'%'}}/></div>
     </div>
-    <div className={'gap-line '+(bal.ok?'ok':over?'over':'under')}>
-     <span>{bal.ok?'✓ '+t('alloc.sum.ok'):`${over?'⚠':'ⓘ'} ${t(over?'alloc.sum.over':'alloc.sum.under',{amount:fmt(absD(bal.remaining)),cur,pct:gapPct===null?'—':num(gapPct,1)})}`}</span>
-     {d.editable&&!bal.ok&&anyPlan?<span className="fixes">
+    {bal.ok||rounding?<div className="gap-line ok"><span>✓ {t('alloc.sum.ok')}</span>{rounding?<small className="sub">{t('alloc.rounding.pending',{amount:fmt(bal.remaining),cur})}</small>:null}</div>:null}
+    {gap?<div className={'gap-line '+(over?'over':'under')}>
+     <span>{`${over?'⚠':'ⓘ'} ${t(over?'alloc.sum.over':'alloc.sum.under',{amount:fmt(absD(bal.remaining)),cur,pct:gapPct===null?'—':num(gapPct,1)})}`}</span>
+     {d.editable&&anyPlan?<span className="fixes">
       <button className="ghost" disabled={act.busy} onClick={scaleToFit}>{t('alloc.fix.scale')}</button>
       <label className="take">{over?t('alloc.fix.takeFrom'):t('alloc.fix.putOn')} <select value={take} onChange={e=>{const v=e.target.value;setTake(v);if(v)takeFrom(v);}}><option value="">{t('alloc.fix.choose')}</option>{d.rows.filter(x=>live(x).value!==null||!over).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
      </span>:null}
-    </div></>:null}
+    </div>:null}</>:null}
    <div className="summary-controls">
     <div className="segmented" role="radiogroup" aria-label={t('alloc.enter')}><span className="sub">{t('alloc.enter')}:</span>
      {['value','volume'].map(m=><button key={m} role="radio" aria-checked={mode===m} className={mode===m?'active':''} disabled={m==='volume'&&asp===null} onClick={()=>setMode(m)}>{m==='value'?t('alloc.enterValue',{cur}):t('alloc.enterVolume',{unit})}</button>)}</div>
@@ -271,11 +285,13 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[]}
     {[...groups.values()].map(g=><li key={g.id}><span><bdi>{groupText(g)}</bdi></span>{groupFix(g)}</li>)}
    </ul></>:<p>✓ {t('block.ready')}</p>}
   </section>:null}
+  {flagList.length?<details className="flags-check"><summary>ⓘ {t('flags.title',{n:flagList.length})}</summary><p className="sub">{t('flags.note')}</p>
+   <ul>{flagList.map((f,i)=><li key={i}><bdi>{flagText(f)}</bdi></li>)}</ul></details>:null}
   {d.editable?<div className="alloc-actions">
-   <span className="grow">{dirty?<span className="chip chip-warn">{t('alloc.unsavedN',{n:changed})}</span>:<span className="sub">{t('alloc.allSaved')}</span>}{!separate?<small className="sub"> · {t('alloc.acting.submitWith',{name:slot.submittedWith||''})}</small>:nBlock?<small className="sub"> · {t('block.tooltip',{n:nBlock})}</small>:null}</span>
+   <span className="grow">{dirty?<span className="chip chip-warn">{t('alloc.unsavedN',{n:changed})}</span>:<span className="sub">{t('alloc.allSaved')}</span>}{nBlock?<small className="sub"> · {t('block.tooltip',{n:nBlock})}</small>:null}</span>
    <button className="ghost" disabled={!dirty||act.busy} onClick={()=>setDraft({})}>{t('common.cancel')}</button>
    <button disabled={!dirty||act.busy} onClick={save}>{t('alloc.saveDraft')}</button>
-   {separate?<span title={nBlock?t('block.tooltip',{n:nBlock}):undefined}><ConfirmButton label={t('rev.submit')} confirm={t('rev.confirmSubmit',{name:d.node.name})} disabled={!canSubmit||act.busy} onConfirm={submit}/></span>:null}
+   <span title={nBlock?t('block.tooltip',{n:nBlock}):undefined}><ConfirmButton label={t('rev.submit')} confirm={t('rev.confirmSubmit',{name:d.node.name})} disabled={!canSubmit||act.busy} onConfirm={submit}/></span>
   </div>:null}
   {explain?<Explain api={api} cycleId={cycleId} member={explain} onClose={()=>setExplain(null)}/>:null}
  </section>;

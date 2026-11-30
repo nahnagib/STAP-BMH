@@ -97,18 +97,19 @@ test('approvers see flagged rows; a difference from the forecast never blocks a 
  const row=(await W.table(dir.id,cell,S.Mohamed)).rows.find(r=>r.id===team.id);assert.equal(row.warnings[0].code,'ABOVE');
  const box=await ok(W.get('approvals',S.Admin),'inbox');assert.ok(box.flags.some(f=>f.node===team.id&&f.code==='ABOVE'));
 });
-test('the page lists every reason Submit is not possible yet, and a refused Submit gives the same reasons (D-74)', async()=>{
+test('the page lists every reason Submit is not possible yet, and a refused Submit gives the same reasons (D-74, D-75, D-76)', async()=>{
  const dir=await W.director(42),cell=W.cell('TIKA','B2C'),t=await W.table(dir.id,cell,S.Mohamed);
- const b=t.submit.blockers,codes=new Set(b.map(x=>x.code));
- assert.ok(b.length>1,'all reasons at once');
- const nr=b.find(x=>x.code==='NOT_RECONCILED'&&!x.within);
- if(nr){assert.ok(['OVER','UNDER','VOLUME'].includes(nr.direction));assert.ok(nr.amount&&nr.company&&nr.channel);}
- assert.ok(b.some(x=>x.within),'reasons inside a team worked while acting are named by team');
- assert.ok(codes.has('CHILD_NOT_APPROVED'));assert.ok(b.filter(x=>x.code==='CHILD_NOT_APPROVED').every(x=>['SUBMIT','YOUR_APPROVAL'].includes(x.waitingFor)&&x.name));
+ const b=t.submit.blockers;
+ assert.ok(b.length>=1);
+ assert.ok(b.every(x=>['NOT_RECONCILED','NO_ASSIGNED_TARGET'].includes(x.code)),'only the value rule blocks: '+b.map(x=>x.code));
+ const nr=b.find(x=>x.code==='NOT_RECONCILED');
+ if(nr){assert.ok(['OVER','UNDER'].includes(nr.direction));assert.ok(nr.amount&&nr.company&&nr.channel);}
+ assert.ok(!b.some(x=>x.within||x.code==='CHILD_NOT_APPROVED'),'never waits for the teams below');
+ assert.ok(Array.isArray(t.submit.flags),'flags are listed apart');
  const r=await W.post(`scopes/${dir.id}/submit`,{version:t.scope.version},S.Mohamed);
  assert.equal(r.status,422);assert.notEqual(r.body.error,'The scope cannot be submitted yet.','no generic message');
  assert.deepEqual(r.body.details.problems.map(x=>x.code).sort(),b.map(x=>x.code).sort(),'same list as the page');
  const team=await W.team('TK-TRI-BC-01'),tt=await W.table(team.id,cell,S.Mohamed);
- assert.deepEqual(tt.submit.blockers.map(x=>x.code),['SUBMITTED_WITH_PARENT']);assert.equal(tt.submit.blockers[0].parent.id,dir.id);
+ assert.ok(!tt.submit.blockers.some(x=>x.code==='SUBMITTED_WITH_PARENT'),'a team worked while acting is submitted on its own');
  const other=await W.table(dir.id,cell,S.Admin);assert.deepEqual(other.submit.blockers.map(x=>x.code),['NOT_OWNER']);
 });

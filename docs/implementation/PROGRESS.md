@@ -155,5 +155,13 @@ Layout approved by the user (mockups A/B/C): read-only inline children, scope AS
 - [x] Test added (cycle-allocation-ux, 10 tests); npm test 192/192
 - Live (B2C Director, 29 Nov): 19 reasons — people not split in 8 leaderless teams (act as manager), فريق معرض طبرق 43,275.76 over, Samar's team not submitted/approved
 
+## Value-only rule, top-down flow, Admin manages every account (2026-11-30) ✅ (D-75, D-76, D-77)
+- [x] D-75: `balance().ok` = value only (`volumeFlag`); `absorbLeftover` (engine) + `absorbInCell` on save and submit (limit `config.tolerance.absorb`, default 1 LYD, fallback for saved cycles); `submitFlags` ("Things to check"); gap bar hidden when nothing is left to split
+- [x] D-76: `scopeHash` = own split; no CHILD_NOT_APPROVED; acting levels submitted on their own (AUTO_APPROVE); returns and target changes do not reopen the split above (`invalidateAbove upward:false`); Admin review when every director submitted and every level approved; `steps` on the scope page ("1. Split to teams ✓ → 2. Teams split to people (n of m)")
+- [x] D-77: `lib/people-admin.mjs` (options, add role with scope, replace, change scope, remove role; open cycles follow; audited + activity log); Accounts screen forms and dialog
+- [x] Tests: new `tests/cycle-topdown.test.mjs` (7); cycle-workflow / cycle-reports / cycle-security / cycle-allocation-ux updated to the top-down flow (`submitLeaderless` helper)
+- Data: no data changed (no migration; no plan value touched, Ahmed Alarfy's 1,700,000 unchanged)
+- Waiting for the user: mockup of the Director and Team pages (item 4 of the 2026-11-30 feedback) before the UI simplification is coded. The accounts screen strings are English-only like the rest of that panel (rule 13 gap, open).
+
 ## Next steps (open items)
 Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test plan → fix findings → December data after 11 Dec, or accept provisional → launch the cycle → `npm run test-accounts:disable` → merge to `main` and deploy. Still open from FINAL_REPORT §13: cycle notifications, filling a planned hire, server messages and legacy screens in Arabic.

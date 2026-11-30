@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {query} from '../lib/db.mjs';
-import {cycleWorld,completeWorkforce,allocateAll,ok,call} from './cycle-world.mjs';
+import {cycleWorld,completeWorkforce,allocateAll,submitLeaderless,ok,call} from './cycle-world.mjs';
 
 let W,S,cell,b2c,team;
 test.before(async()=>{W=await cycleWorld();S=W.S;cell=W.cell('MAJAAL','B2C');b2c=await W.director(42);team=await W.team('MJ-BEN-BC-01');});
@@ -50,7 +50,7 @@ test('no skipped stages, no approval outside responsibility, no approving your o
  assert.equal((await W.post(`scopes/${team.id}/approve`,{},S.Admin)).status,403);
  await app(team.id,S.Mohamed);
  for(const [k,s] of [[53,S.Muhaned],[37,S.Marwan],[34,S.Ibrahim]]){const m=await W.node(n=>n.type==='MANAGER'&&n.responsible===k);await sub(m.id,s);await app(m.id,S.Mustapha);}
- await sub((await W.director(54)).id,S.Mustapha);await sub(b2c.id,S.Mohamed);
+ await submitLeaderless(W);await sub((await W.director(54)).id,S.Mustapha);await sub(b2c.id,S.Mohamed);
  await ok(W.post('gate',{},S.Admin),'gate');
  // one person holding CCO and CFO (not allowed by the configuration): approves CCO, then cannot approve CFO
  const cco=(await query("SELECT user_id FROM role_assignment WHERE role='CCO' AND active")).rows[0].user_id;
