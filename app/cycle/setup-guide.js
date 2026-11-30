@@ -4,7 +4,7 @@
 // readiness checks as the launch gate; this screen only words them.
 import {useEffect,useState} from 'react';
 import {useT} from '../i18n.js';
-import {Notice,useAction} from './common.js';
+import {Notice,useAction,py} from './common.js';
 
 const TONE={DONE:'good',TODO:'warn',BLOCKED:'bad',OPTIONAL:'info',NOT_NEEDED:'muted'};
 const MARK={DONE:'✓',BLOCKED:'✗',NOT_NEEDED:'–'};
@@ -19,13 +19,13 @@ export default function SetupGuide({api,data,onOpen,onAccounts,onChange}){
  const text=s=>{switch(s.code){
   case 'HISTORY':{const h=s.history;if(s.status!=='DONE')return [t('guide.HISTORY.missing')];
    return [t('guide.HISTORY.done',{from:date(h.from),through:date(h.through),people:h.people,total:money(h.total,cur)}),
-    t('guide.HISTORY.years',{y1:y-3,v1:money(h.years[y-3],cur),y2:y-2,v2:money(h.years[y-2],cur),y3:y-1,v3:money(h.years[y-1],cur),through:date(h.through)})];}
+    t('guide.HISTORY.years',{y1:py(t,c.period,y-3),v1:money(h.years[y-3],cur),y2:py(t,c.period,y-2),v2:money(h.years[y-2],cur),y3:py(t,c.period,y-1),v3:money(h.years[y-1],cur),through:date(h.through)})];}
   case 'CONFIG':return [s.status==='DONE'?t('guide.CONFIG.done',{v:s.configVersion,cutoff:date(s.cutoff),effective:date(s.effectiveCutoff)}):t('guide.CONFIG.todo')];
   case 'MATRIX':return [s.status==='DONE'?t('guide.MATRIX.done'):s.missingTargets||s.missingAsps?t('guide.MATRIX.todo',{targets:s.missingTargets,asps:s.missingAsps,cells:s.cells}):t('guide.MATRIX.unreconciled')];
   case 'APPROVERS':if(s.status==='DONE')return [t('guide.APPROVERS.done')];
    return [s.missingExecutives.length?t('guide.APPROVERS.missingExec',{roles:s.missingExecutives.join(', ')}):null,s.dualExecutive?t('guide.APPROVERS.dual'):null,
     s.directorsWithoutLogin.length?t('guide.APPROVERS.directors',{names:s.directorsWithoutLogin.join(', ')}):null,s.organisationErrors?t('guide.APPROVERS.org',{n:s.organisationErrors}):null].filter(Boolean);
-  case 'FORECAST':return [s.run?t('guide.FORECAST.done',{date:date(s.run.createdAt)}):t('guide.FORECAST.todo',{y,y1:y-1})];
+  case 'FORECAST':return [s.run?t('guide.FORECAST.done',{date:date(s.run.createdAt)}):t('guide.FORECAST.todo',{y:py(t,c.period,y),y1:py(t,c.period,y-1)})];
   case 'PROVISIONAL':{const v={effective:date(s.effectiveCutoff),cutoff:date(s.cutoff),y1:y-1};
    return [s.status==='NOT_NEEDED'?t('guide.PROVISIONAL.notNeeded',v):s.status==='DONE'?t('guide.PROVISIONAL.done',{date:date(s.acceptedAt)}):t('guide.PROVISIONAL.todo',v)];}
   case 'LAUNCH':return [s.status==='BLOCKED'?t('guide.LAUNCH.blocked',{steps:s.blockers.map(b=>t('guide.step.'+b)).join(' · ')}):t('guide.LAUNCH.ready')];
@@ -38,7 +38,7 @@ export default function SetupGuide({api,data,onOpen,onAccounts,onChange}){
   return <button type="button" className={kind} onClick={()=>onOpen(s.open)}>{t('guide.open')}: {t('tab.'+s.open)}</button>;
  };
  return <section className="panel guide" aria-labelledby="guide-title">
-  <div className="panel-head"><h2 id="guide-title">{t('guide.title',{y})}</h2><span className="chip chip-info">{t('guide.progress',{done,total:g.steps.length})}</span></div>
+  <div className="panel-head"><h2 id="guide-title">{t('guide.title',{y:c.name||y})}</h2><span className="chip chip-info">{t('guide.progress',{done,total:g.steps.length})}</span></div>
   <div className="panel-body"><Notice error={act.error} message={act.message}/>
    <ol className="guide-steps">{g.steps.map((s,i)=><li key={s.code} className={'guide-step tone-'+TONE[s.status]} aria-current={i===first?'step':undefined}>
     <span className="guide-mark" aria-hidden="true">{MARK[s.status]||i+1}</span>

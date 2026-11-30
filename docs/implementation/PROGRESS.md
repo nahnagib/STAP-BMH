@@ -171,5 +171,13 @@ Layout approved by the user (mockups A/B/C): read-only inline children, scope AS
 - Before go-live (not done, user to decide): reset test entries in the real 2027 cycle — 51 allocations, 20 scope states, 12 open acting periods (no approvals, no revisions); audit (84 events) stays (D-79). The test instance (stap_uat, port 4315, test logins) is running; `npm run test-accounts:disable` / `uat:stop` when done.
 - Open: Admin setup page chrome and server messages (account scope texts, Admin setup tabs) are still English only.
 
+## Plans with a period, Admin plan management, go-live prep (2026-11-30) ✅ (D-80, D-81, D-82)
+- [x] D-81: Admin setup chrome and account scopes in Arabic
+- [x] D-82: migration 020; engine follows the plan period; Admin setup → Plans (list, new, cutoff/reference edit until submission, reset/archive/unarchive/delete with preview + confirm, delete with typed name + backup); archived = read-only + hidden; tests `tests/cycle-plans.test.mjs` (6); npm test 206/206; checked on 4315 (EN + AR): plans list, reset/delete previews, H1/H2 creation, overlap refused, "Actual H1 2026" labels
+- [x] Found and fixed: a reset removed the directors' assigned targets (REFERENCE allocations) — reset (app and script) keeps them; reference edits after launch update them
+- [x] Test accounts disabled on 4315 (13); main has none
+- [x] feature/stap-2027 merged into main (fast-forward, local)
+- Waiting for the user: "yes" to delete the test plan "2027" on 4310 (preview given); then the real plan(s): period(s), cutoff 11 Dec 2026, reference targets. Team Leaders: Directors/Managers use "Act as" for now.
+
 ## Next steps (open items)
 Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test plan → fix findings → December data after 11 Dec, or accept provisional → launch the cycle → `npm run test-accounts:disable` → merge to `main` and deploy. Still open from FINAL_REPORT §13: cycle notifications, filling a planned hire, server messages and legacy screens in Arabic.

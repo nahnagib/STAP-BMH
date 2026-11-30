@@ -28,7 +28,7 @@ export default function PlansPanel({api}){
  async function saveCutoff(p){setError('');setNote('');setBusy(true);
   try{const c=await api('cycles/'+p.id);await api(`cycles/${p.id}/cutoff`,{method:'POST',data:{historicalCutoffDate:cut[p.id],version:c.cycle.version}});setNote(t('plans.cutoffSaved',{name:p.name}));setCut(x=>({...x,[p.id]:undefined}));await load();}
   catch(err){setError(err.message);}finally{setBusy(false);}}
- const counts=c=>[['allocations',c.allocations],['scopeStatuses',c.scopeStatuses],['actingPeriods',c.actingPeriods],['approvals',c.approvals],['revisionRequests',c.revisionRequests],['referenceTargets',c.referenceTargets],['monthlyTargets',c.monthlyTargets]];
+ const counts=c=>[['allocations',c.allocations],['assignedTargets',c.assignedTargets],['scopeStatuses',c.scopeStatuses],['actingPeriods',c.actingPeriods],['approvals',c.approvals],['revisionRequests',c.revisionRequests],['referenceTargets',c.referenceTargets],['monthlyTargets',c.monthlyTargets]];
  const removes={reset:['allocations','scopeStatuses','actingPeriods','approvals','revisionRequests'],delete:['allocations','scopeStatuses','actingPeriods','approvals','revisionRequests','referenceTargets'],archive:[],unarchive:[]};
  return <section className="panel plans-panel"><div className="panel-head"><h2>{t('plans.title')}</h2></div>
   {error?<div className="notice error" role="alert">{error}</div>:null}{note?<div className="notice" role="status"><bdi>{note}</bdi></div>:null}
@@ -41,7 +41,7 @@ export default function PlansPanel({api}){
       {cut[p.id]&&cut[p.id]!==p.historicalCutoff?<button className="small" disabled={busy} onClick={()=>saveCutoff(p)}>{t('common.save')}</button>:null}</span>:date(p.historicalCutoff)}</td>
     <td className="nowrap">{date(p.createdAt)}{p.createdBy?<small className="cell-note"><bdi>{p.createdBy}</bdi></small>:null}</td>
     <td>{p.state==='DELETED'?<span className="muted">—</span>:<div className="actions">
-     {p.state==='ACTIVE'?<button className="small" onClick={()=>open(p,'reset')}>{t('plans.reset')}…</button>:null}
+     {p.state==='ACTIVE'&&!['DRAFT','ADMIN_SETUP','WORKFORCE_PLANNING','FINALIZING','FINALIZED'].includes(p.stage)?<button className="small" onClick={()=>open(p,'reset')}>{t('plans.reset')}…</button>:null}
      {p.state==='ACTIVE'?<button className="small" onClick={()=>open(p,'archive')}>{t('plans.archive')}…</button>:<button className="small" onClick={()=>open(p,'unarchive')}>{t('plans.unarchive')}…</button>}
      <button className="small danger" onClick={()=>open(p,'delete')}>{t('plans.delete')}…</button></div>}</td></tr>)}
    {rows&&!rows.length?<tr><td colSpan={7} className="empty">{t('plans.none')}</td></tr>:null}

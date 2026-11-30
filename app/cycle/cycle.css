@@ -190,3 +190,10 @@ button.link.small{font-size:12px}
 .accounts-panel>form,.accounts-panel>h3,.accounts-panel>.notice{margin-inline:var(--ps-space-4)}
 .accounts-panel>form:last-of-type{margin-bottom:var(--ps-space-4)}
 .accounts-panel dialog .dialog-body{display:grid;gap:var(--ps-space-3)}
+.plans-panel>form,.plans-panel>h3,.plans-panel>.notice{margin-inline:var(--ps-space-4)}
+.plans-panel>h3{margin-top:var(--ps-space-4)}
+.plans-panel>form{margin-bottom:var(--ps-space-4);flex-wrap:wrap;align-items:flex-end;gap:var(--ps-space-3)}
+.plans-panel .muted-row td{color:var(--ps-color-muted-text)}
+.plans-panel .inline-edit{display:inline-flex;gap:var(--ps-space-2);align-items:center}
+.plans-panel dialog .dialog-body{display:grid;gap:var(--ps-space-3)}
+.cycle .plan-pick{display:flex;align-items:center;gap:var(--ps-space-2)}
