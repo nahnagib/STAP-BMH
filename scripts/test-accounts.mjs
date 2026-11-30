@@ -34,7 +34,7 @@ async function create(){
  return withDb(db,async c=>{
   await c.query('BEGIN');
   try{
-   const cycle=(await c.query('SELECT id,historical_cutoff_date::text cutoff FROM planning_cycle ORDER BY planning_year DESC LIMIT 1')).rows[0];
+   const cycle=(await c.query('SELECT id,historical_cutoff_date::text cutoff FROM planning_cycle WHERE deleted_at IS NULL AND archived_at IS NULL ORDER BY planning_year DESC,forecast_start_date LIMIT 1')).rows[0];
    const asOf=cycle?.cutoff||new Date().toISOString().slice(0,10);
    const name=async k=>(await c.query('SELECT name FROM employee WHERE key=$1',[k])).rows[0]?.name;
    const want=[{role:'Admin',name:'Test Admin',email:'test.admin@stap.test'}];

@@ -33,7 +33,7 @@ export async function cycleWorld({launch=true}={}){
  W.references={MAJAAL:{B2B:['500000','100'],B2C:['300000','50']},TIKA:{B2B:['400000','80'],B2C:['100000','40']}};
  W.setReferences=async(refs=W.references,independent=null)=>ok(W.post('references',{version:await W.version(),independent,cells:Object.entries(refs).flatMap(([co,chs])=>Object.entries(chs).map(([ch,[value,asp]])=>({cell:W.cell(co,ch),value,asp})))},S.Admin),'references');
  W.table=(node,cell,s)=>ok(W.get(`scopes/${node}${cell?'?cell='+cell:''}`,s),'table');
- W.allocate=async(node,cell,rows,s,{expect=200}={})=>{const t=await W.table(node,cell,s);const r=await W.post(`scopes/${node}/allocations`,{cell,version:t.scope.version,rows},s);assert.equal(r.status,expect,JSON.stringify(r.body));return r.body;};
+ W.allocate=async(node,cell,rows,s,{expect=200}={})=>{const t=await W.table(node,cell,s);const r=await W.post(`scopes/${node}/allocations`,{cell,version:t.scope?.version??1,rows},s);assert.equal(r.status,expect,JSON.stringify(r.body));return r.body;};
  if(launch){
   await W.setReferences();
   await ok(W.post('accept-provisional',{version:await W.version(),comment:'December data arrives after the cutoff'},S.Admin),'accept');

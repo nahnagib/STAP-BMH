@@ -41,3 +41,13 @@ export function ConfirmButton({label,confirm,onConfirm,disabled,className='prima
   <button type="button" className={className} disabled={disabled} onClick={async()=>{setAsking(false);await onConfirm();}}>{confirmLabel||t('common.confirm')}</button>
   <button type="button" className="ghost" onClick={()=>setAsking(false)}>{t('common.cancel')}</button></span>;
 }
+
+// The plan period in labels (D-82): '' for the full year, H1 / H2 / Q1…Q4, else "Jan–Jun". py() puts it before a year:
+// "Actual H1 2026".
+export function periodTag(t,p){
+ if(!p||(p.from===1&&p.to===12))return '';
+ const named={'1-6':'H1','7-12':'H2','1-3':'Q1','4-6':'Q2','7-9':'Q3','10-12':'Q4'}[`${p.from}-${p.to}`];
+ return named?t('period.'+named):p.from===p.to?t('month.'+p.from):`${t('month.'+p.from)}–${t('month.'+p.to)}`;
+}
+export const py=(t,p,y)=>[periodTag(t,p),y].filter(x=>x!==''&&x!==null&&x!==undefined).join(' ');
+export const periodRange=(t,p)=>p?(p.from===1&&p.to===12?t('period.full'):`${t('month.'+p.from)}–${t('month.'+p.to)}`)+` ${p.year??''}`.trimEnd():'';

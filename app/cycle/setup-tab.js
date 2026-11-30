@@ -6,11 +6,14 @@ import {Notice,useAction} from './common.js';
 
 export function CreateCycle({api,onDone}){
  const {t}=useT(),act=useAction();
- const [f,setF]=useState({planningYear:new Date().getFullYear()+1,historicalCutoffDate:`${new Date().getFullYear()}-12-11`});
- const submit=e=>{e.preventDefault();act.run(async()=>{await api('cycles',{method:'POST',data:{planningYear:Number(f.planningYear),historicalCutoffDate:f.historicalCutoffDate}});onDone();});};
+ const [f,setF]=useState({name:'',planningYear:new Date().getFullYear()+1,fromMonth:1,toMonth:12,historicalCutoffDate:`${new Date().getFullYear()}-12-11`});
+ const submit=e=>{e.preventDefault();act.run(async()=>{await api('cycles',{method:'POST',data:{name:f.name,planningYear:Number(f.planningYear),fromMonth:Number(f.fromMonth),toMonth:Number(f.toMonth),historicalCutoffDate:f.historicalCutoffDate}});onDone();});};
  return <section className="panel"><div className="panel-head"><h2>{t('cycle.create')}</h2></div><form className="panel-body form-grid" onSubmit={submit}>
   <Notice error={act.error}/><p>{t('cycle.none')}</p>
   <div className="field"><label htmlFor="cy-year">{t('cycle.year')}</label><input id="cy-year" type="number" value={f.planningYear} onChange={e=>setF({...f,planningYear:e.target.value})}/></div>
+  <div className="field"><label htmlFor="cy-name">{t('plans.name')}</label><input id="cy-name" maxLength={60} placeholder={t('plans.namePh')} value={f.name} onChange={e=>setF({...f,name:e.target.value})}/></div>
+  <div className="field"><label htmlFor="cy-from">{t('plans.from')}</label><select id="cy-from" value={f.fromMonth} onChange={e=>setF({...f,fromMonth:e.target.value})}>{[1,2,3,4,5,6,7,8,9,10,11,12].map(m=><option key={m} value={m}>{t('month.'+m)}</option>)}</select></div>
+  <div className="field"><label htmlFor="cy-to">{t('plans.to')}</label><select id="cy-to" value={f.toMonth} onChange={e=>setF({...f,toMonth:e.target.value})}>{[1,2,3,4,5,6,7,8,9,10,11,12].map(m=><option key={m} value={m}>{t('month.'+m)}</option>)}</select></div>
   <div className="field"><label htmlFor="cy-cut">{t('cycle.cutoff')}</label><input id="cy-cut" type="date" value={f.historicalCutoffDate} onChange={e=>setF({...f,historicalCutoffDate:e.target.value})}/></div>
   <button className="primary" disabled={act.busy}>{t('cycle.create')}</button></form></section>;
 }

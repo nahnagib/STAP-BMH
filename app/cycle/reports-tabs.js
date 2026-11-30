@@ -3,7 +3,7 @@
 // targets (§23). Real data only: every series comes from the server's employee-level rows.
 import {useEffect,useState} from 'react';
 import {useT} from '../i18n.js';
-import {Notice,Num,useAction} from './common.js';
+import {Notice,Num,useAction,py} from './common.js';
 
 function Bars({title,rows,field='plan',label=r=>r.key}){
  const {num}=useT(),max=Math.max(1,...rows.map(r=>Number(r[field])||0));
@@ -25,16 +25,16 @@ export function DashboardTab({api,data,session,onOpen,onChange}){
   :r==='NO_REFERENCE'?<button type="button" className="ghost small" onClick={()=>onOpen?.('matrix')}>{t('guide.open')}: {t('tab.matrix')}</button>:null;
  const card=(label,v,kind='value',field)=><div className="kpi" key={label}><span>{label}</span><strong>{kind==='pct'?pct(v):kind==='int'?v:<Num v={v} cycle={cy}/>}</strong>
   {(v===null||v===undefined)&&why[field]?<small className="why">{t('why.'+why[field])} {fix(why[field])}</small>:null}</div>;
- const [cf,cl,co]=seriesOf([...d.charts.byCompany,...d.charts.byChannel]),seriesTitle=key=>`${t(key)} · ${t(cl,{y:y+co})}`;
+ const [cf,cl,co]=seriesOf([...d.charts.byCompany,...d.charts.byChannel]),seriesTitle=key=>`${t(key)} · ${t(cl,{y:py(t,c.period,y+co)})}`;
  const src=d.source;
  return <div className="stack">
   <Notice error={act.error} message={act.message}/>
   {src?<p className="sub source-note">{src.history==='SALES_HISTORY'?t('dash.sourceHistory',{date:date(src.effectiveCutoff),y,y1:y-1}):t('dash.sourceRun',{date:date(src.run.createdAt),cutoff:date(src.effectiveCutoff)})}{src.provisional?` (${t('dash.provisional')})`:''}</p>:null}
-  <div className="kpis">{[card(t('kpi.reference'),k.reference,'value','reference'),card(t('kpi.actual2024',{y:y-3}),k.actual2024,'value','actual2024'),card(t('kpi.actual2025',{y:y-2}),k.actual2025,'value','actual2025'),card(t('kpi.ytd',{y:y-1}),k.ytd,'value','ytd'),card(t('kpi.closed',{y:y-1}),k.closed,'value','closed'),
+  <div className="kpis">{[card(t('kpi.reference'),k.reference,'value','reference'),card(t('kpi.actual2024',{y:py(t,c.period,y-3)}),k.actual2024,'value','actual2024'),card(t('kpi.actual2025',{y:py(t,c.period,y-2)}),k.actual2025,'value','actual2025'),card(t('kpi.ytd',{y:py(t,c.period,y-1)}),k.ytd,'value','ytd'),card(t('kpi.closed',{y:py(t,c.period,y-1)}),k.closed,'value','closed'),
    card(t('kpi.forecast',{y}),k.forecast,'value','forecast'),card(t('kpi.plan',{y}),k.plan,'value','plan'),card(t('kpi.growth'),k.plannedGrowthPct,'pct','plannedGrowthPct'),card(t('kpi.variance'),k.forecastVariancePct,'pct','forecastVariancePct'),card(t('kpi.completion'),k.allocationCompletionPct,'pct','allocationCompletionPct'),
    card(t('kpi.headcount'),k.headcount,'int'),card(t('kpi.hires'),k.plannedHires,'int'),card(t('kpi.capacity'),k.effectiveCapacity===null?null:num(k.effectiveCapacity,2),'int'),card(t('kpi.approvals'),`${k.approvalProgress.approved} / ${k.approvalProgress.total}`,'int')]}</div>
   <div className="charts">
-   <section className="panel chart"><div className="panel-head"><h3>{t('chart.history')}</h3></div><div className="panel-body">{[['kpi.actual2024',k.actual2024,y-3,'actual2024'],['kpi.actual2025',k.actual2025,y-2,'actual2025'],['kpi.closed',k.closed,y-1,'closed'],['kpi.forecast',k.forecast,y,'forecast'],['kpi.plan',k.plan,y,'plan']].map(([key,v,yy,f])=>{const max=Math.max(1,...[k.actual2024,k.actual2025,k.closed,k.forecast,k.plan].map(x=>Number(x)||0));return <div key={key} className="bar-row" title={v===null&&why[f]?t('why.'+why[f]):undefined}><span className="bar-label">{t(key,{y:yy})}</span><span className="bar"><span style={{width:`${(Number(v)||0)/max*100}%`}}/></span><span className="num">{v===null?t('common.na'):num(v,0)}</span></div>;})}</div></section>
+   <section className="panel chart"><div className="panel-head"><h3>{t('chart.history')}</h3></div><div className="panel-body">{[['kpi.actual2024',k.actual2024,y-3,'actual2024'],['kpi.actual2025',k.actual2025,y-2,'actual2025'],['kpi.closed',k.closed,y-1,'closed'],['kpi.forecast',k.forecast,y,'forecast'],['kpi.plan',k.plan,y,'plan']].map(([key,v,yy,f])=>{const max=Math.max(1,...[k.actual2024,k.actual2025,k.closed,k.forecast,k.plan].map(x=>Number(x)||0));return <div key={key} className="bar-row" title={v===null&&why[f]?t('why.'+why[f]):undefined}><span className="bar-label">{t(key,{y:py(t,c.period,yy)})}</span><span className="bar"><span style={{width:`${(Number(v)||0)/max*100}%`}}/></span><span className="num">{v===null?t('common.na'):num(v,0)}</span></div>;})}</div></section>
    <Bars title={seriesTitle('chart.byCompany')} rows={d.charts.byCompany} field={cf} label={r=>company(r.key)}/>
    <Bars title={seriesTitle('chart.byChannel')} rows={d.charts.byChannel} field={cf}/>
    {d.charts.byCategory.some(r=>r.forecast!==null)?<Bars title={t('chart.byCategory')} rows={d.charts.byCategory} field="forecast" label={r=>r.key==='—'?'—':t('cat.'+r.key)}/>
@@ -79,9 +79,9 @@ export function MineTab({api,data}){
  if(!r)return <Notice error={act.error}/>;
  if(!r.rows.length)return <p>{t('mine.none')}</p>;
  return <div className="stack">{r.rows.map((x,i)=><section key={i} className="panel"><div className="panel-head"><h2>{x.name} · {t('company.'+x.company)} {x.channel}</h2></div><div className="panel-body stack">
-  <div className="kpis"><div className="kpi"><span>{t('kpi.actual2025',{y:r.year-2})}</span><strong><Num v={x.history.actual2025} cycle={c.config}/></strong></div>
-   <div className="kpi"><span>{t('kpi.closed',{y:r.year-1})}</span><strong><Num v={x.history.closed} cycle={c.config}/></strong></div>
-   {x.forecast!==undefined?<div className="kpi"><span>{t('kpi.forecast',{y:r.year})}</span><strong><Num v={x.forecast} cycle={c.config}/></strong></div>:null}
+  <div className="kpis"><div className="kpi"><span>{t('kpi.actual2025',{y:py(t,c.period,r.year-2)})}</span><strong><Num v={x.history.actual2025} cycle={c.config}/></strong></div>
+   <div className="kpi"><span>{t('kpi.closed',{y:py(t,c.period,r.year-1)})}</span><strong><Num v={x.history.closed} cycle={c.config}/></strong></div>
+   {x.forecast!==undefined?<div className="kpi"><span>{t('kpi.forecast',{y:py(t,c.period,r.year)})}</span><strong><Num v={x.forecast} cycle={c.config}/></strong></div>:null}
    <div className="kpi"><span>{t('mine.annual')}</span><strong>{x.annual?<Num v={x.annual.value} cycle={c.config}/>:t('monthly.notFinal')}</strong></div></div>
   {x.months.length?<div className="table-wrap"><table><thead><tr>{x.months.map(m=><th key={m.month}>{t('month.'+m.month)}</th>)}</tr></thead><tbody><tr>{x.months.map(m=><td key={m.month}><Num v={m.value} cycle={c.config}/></td>)}</tr></tbody></table></div>:null}
  </div></section>)}</div>;

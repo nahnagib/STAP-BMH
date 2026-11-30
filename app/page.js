@@ -6,6 +6,7 @@ import {Fragment,useCallback,useEffect,useState} from 'react';
 import ActivityPage from './activity-page.js';
 import ImportPanel from './import-panel.js';
 import AccountsPanel from './accounts-panel.js';
+import PlansPanel from './plans-panel.js';
 import TeamsPage from './teams-page.js';
 import PlanningPage from './planning-page.js';
 import InboxPage from './inbox-page.js';
@@ -23,7 +24,7 @@ const NAVS=['cycle','planning','inbox','teams','reports','setup','activity'].map
 const allowed=(id,role)=>['setup','activity','planning','inbox'].includes(id)?role==='Admin':role==='Salesperson'?id==='cycle':true;
 const home=()=>'cycle';
 const LEGACY=['planning','inbox'];
-const SETUP_TABS=['org','rules','accounts','import','history','email','legacy'].map(id=>[id,'setup.tab.'+id]);
+const SETUP_TABS=['plans','org','rules','accounts','import','history','email','legacy'].map(id=>[id,'setup.tab.'+id]);
 function Field({name,label,form,setForm,type='text',required=false}){return <div className="field"><label htmlFor={'f-'+name}>{label}</label><input id={'f-'+name} type={type} value={form[name]??''} required={required} autoComplete={type==='password'?'new-password':'off'} onChange={e=>setForm(f=>({...f,[name]:e.target.value}))}/></div>;}
 function EmailStatus({api}){
  const {t}=useT();
@@ -77,6 +78,6 @@ function StapApp(){
   :v==='activity'?<ActivityPage api={api} role={session.role}/>
   :<><div className="pagehead"><div><h1>{t('nav.setup')}</h1><div className="sub">{t('setup.sub')}</div></div></div>
    <div className="tabs">{SETUP_TABS.map(([k,l])=><button key={k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t(l)}</button>)}</div>
-   {tab==='org'?<OrgPanel api={api}/>:tab==='rules'?<RulesPanel api={api}/>:tab==='accounts'?<AccountsPanel api={api} self={session.user.id}/>:tab==='import'?<ImportPanel api={api}/>:tab==='history'?<HistoryPanel api={api} role={session.role}/>:tab==='legacy'?<LegacyTools onOpen={setView}/>:<EmailStatus api={api}/>}</>}</Fragment>
+   {tab==='plans'?<PlansPanel api={api}/>:tab==='org'?<OrgPanel api={api}/>:tab==='rules'?<RulesPanel api={api}/>:tab==='accounts'?<AccountsPanel api={api} self={session.user.id}/>:tab==='import'?<ImportPanel api={api}/>:tab==='history'?<HistoryPanel api={api} role={session.role}/>:tab==='legacy'?<LegacyTools onOpen={setView}/>:<EmailStatus api={api}/>}</>}</Fragment>
  </AppShell>;
 }

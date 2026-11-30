@@ -29,7 +29,10 @@ test('launch: blocked until provisional data is accepted (D-09); then reference 
  const r=await ok(W.get('readiness',S.Admin),'readiness');assert.equal(r.ok,true,JSON.stringify(r.checks.filter(c=>!c.ok)));
  await ok(W.post('launch',{version:await W.version()},S.Admin),'launch');
  assert.equal((await W.read()).cycle.status,'WORKFORCE_PLANNING');
- assert.equal((await W.post('references',{version:await W.version(),cells:[]},S.Admin)).status,409);   // frozen
+ // D-82: still editable after launch while nothing is submitted; the directors' assigned targets follow
+ const changed=W.references.MAJAAL.B2C;await W.setReferences({...W.references,MAJAAL:{...W.references.MAJAAL,B2C:['310000','50']}});
+ assert.equal((await W.table((await W.director(42)).id,W.cell('MAJAAL','B2C'),S.Mohamed)).balance.assigned,'310000.000000');
+ await W.setReferences({...W.references,MAJAAL:{...W.references.MAJAAL,B2C:changed}});
  const d=await W.director(42),t=await W.table(d.id,W.cell('MAJAAL','B2C'),S.Mohamed);
  assert.equal(t.balance.assigned,'300000.000000');assert.equal(t.balance.referenceAsp,'50.000000');
  assert.equal((await query('SELECT bool_and(frozen) f FROM reference_target WHERE cycle_id=$1',[W.id])).rows[0].f,true);

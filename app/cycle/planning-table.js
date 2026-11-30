@@ -11,7 +11,7 @@
 import {Fragment,useEffect,useRef,useState} from 'react';
 import {useT} from '../i18n.js';
 import {useUnsavedChanges} from '../ux.js';
-import {Chip,Flags,Notice,useAction,download,ConfirmButton} from './common.js';
+import {Chip,Flags,Notice,useAction,download,ConfirmButton,py} from './common.js';
 import {D,fixed,cmp,absD,mul,div} from '../../lib/engine/decimal.mjs';
 import {variance,planFromInput,planWarnings} from '../../lib/engine/calc.mjs';
 import {balance,proportional} from '../../lib/engine/reconcile.mjs';
@@ -69,6 +69,7 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[]}
  if(!d)return <Notice error={act.error}/>;
  const cy=d.cycle,dp=cy.moneyDecimals??2,vdp=cy.volumeDecimals??2,asp=dec(d.scopeAsp),cur=cy.currency,unit=d.balance?.unit||d.cells.find(x=>x.id===cell)?.unit||'';
  const year=n=>Number((cy.effectiveCutoff||'2026').slice(0,4))+1+n;
+ const yl=n=>py(t,cy.period,year(n));   // labels carry the plan period (D-82)
  const cellRef=d.cells.find(x=>x.id===cell)||d.cells[0],cellLabel=`${company(cellRef.company)} ${cellRef.channel}`;
  const fmt=(x,p=dp)=>x===null||x===undefined?'—':num(fixed(dec(x),p),p);
  const pctTxt=x=>x===null||x===undefined?'—':`${cmp(x,0n)>0?'+':''}${num(fixed(x,1),1)}%`;
@@ -109,7 +110,7 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[]}
   setPreview({method:'SCALE',rows:filled.map((x,i)=>({child:x.id,name:x.name,value:p.values[i],current:live(x).value}))});};   // preview first (D-78)
  const takeFrom=id=>{const x=d.rows.find(r=>r.id===id),v=(live(x).value??0n)+bal.remaining;
   if(v<0n){act.setError(t('alloc.fix.negative',{name:x.name}));return;}applyValues({[id]:v},null);};
- const exportCsv=()=>download(`plan-${d.node.name}.csv`,[[t('col.name'),...COLS.flatMap(k=>[t('col.'+k,{y:year(colYear[k])})+' '+t('mode.value'),t('mode.volume')]),t('col.plan',{y:year(0)}),t('mode.volume'),t('mode.asp'),t('col.variance')],
+ const exportCsv=()=>download(`plan-${d.node.name}.csv`,[[t('col.name'),...COLS.flatMap(k=>[t('col.'+k,{y:yl(colYear[k])})+' '+t('mode.value'),t('mode.volume')]),t('col.plan',{y:yl(0)}),t('mode.volume'),t('mode.asp'),t('col.variance')],
   ...d.rows.map(x=>[x.name,...COLS.flatMap(k=>[x.columns[k].value,x.columns[k].volume]),x.plan?.value,x.plan?.volume,x.plan?.asp,x.variance.vsForecast])]);
  const shown=COLS.filter(k=>!hidden.includes(k)),showVc=!hidden.includes('vsClosed'),showSt=!hidden.includes('status'),span=1+shown.length+3+(showVc?1:0)+(showSt?1:0);
  const rows=d.rows.filter(x=>!q||x.name.toLowerCase().includes(q.toLowerCase()));
@@ -123,7 +124,7 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[]}
  const over=bal&&bal.status==='OVER_ALLOCATED',pctNum=bal?.completion===null||bal?.completion===undefined?0:Number(fixed(bal.completion,2));
  const anyPlan=d.rows.some(x=>live(x).value!==null),totalPlan=bal&&anyPlan?bal.distributed:null,totalVar=variance(totalPlan,dec(d.node.columns.forecast.value)).pct,totalGrowth=variance(totalPlan,dec(d.node.columns.closed.value)).pct;
  const gapPct=bal&&bal.assigned?fixed(absD(mul(div(bal.remaining,bal.assigned),D('100'))),1):null;
- const flagTip=x=>{const l=live(x);return t('alloc.flag.tip',{vsForecast:pctTxt(variance(l.value,dec(x.columns.forecast.value)).pct),vsClosed:pctTxt(variance(l.value,dec(x.columns.closed.value)).pct),y:year(-1)});};
+ const flagTip=x=>{const l=live(x);return t('alloc.flag.tip',{vsForecast:pctTxt(variance(l.value,dec(x.columns.forecast.value)).pct),vsClosed:pctTxt(variance(l.value,dec(x.columns.closed.value)).pct),y:yl(-1)});};
  const vlText=(w,x)=>t('warn.VOLUME_LOOKS_LIKE_VALUE',{volume:num(fixed(live(x).volume,0),0),unit,ratio:num(fixed(w.ratio,0),0),last:num(fixed(w.lastVolume,0),0)});
 
 
@@ -172,7 +173,7 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[]}
   if(s?.empty&&s.acting)return <small className="row-status">{t('alloc.slot.actingBy',{name:s.acting.name||'',role:roleName(s)})} · {t('scope.'+st)}</small>;
   if(s?.empty)return <small className="row-status">{t('alloc.slot.'+s.actingAs)}{s.canAct?<button className="small act-btn" disabled={act.busy} onClick={()=>acting(x.id,'start',x.name,roleName(s))}>{t('alloc.slot.act.'+s.actingAs)}</button>:null}</small>;
   return <small className="row-status">{s?.holder?<bdi>{s.holder}</bdi>:null}{s?.holder?' · ':''}{t('scope.'+st)}{['SUBMITTED','APPROVED'].includes(st)?' ✓':''}</small>;};
- const flagReason=w=>w.basis==='FORECAST'?t('flag.reasonForecast',{pct:pctTxt(w.pct),y:year(0)}):t('flag.reasonClosed',{pct:pctTxt(w.pct),y:year(-1)});
+ const flagReason=w=>w.basis==='FORECAST'?t('flag.reasonForecast',{pct:pctTxt(w.pct),y:yl(0)}):t('flag.reasonClosed',{pct:pctTxt(w.pct),y:yl(-1)});
  const statusCell=x=>{const s=x.slot;if(!x.isScope)return null;
   return <div className="status-cell"><Chip kind="scope" value={x.scopeStatus||'NOT_STARTED'}/>
    {x.childBalance?.status==='OVER_ALLOCATED'?<span className="chip chip-warn">{t('balance.OVER_ALLOCATED')}</span>:null}
@@ -193,7 +194,7 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[]}
     </div></th>
     {shown.map(k=><td key={k} className={'n col-'+k} title={x.columns[k]?.value??''}>{fmt(metric(x.columns[k]),mp)}</td>)}
     <td className="col-plan">{d.editable?<>
-      <NumberInput value={inputOf(x)} dp={mode==='volume'?vdp:dp} changed={l.changed} warn={!!vlike} label={`${t('alloc.planCol',{y:year(0),unit:mode==='volume'?unit:cur})} · ${x.name}`} onChange={v=>edit(x.id,{raw:v,typed:mode})}/>
+      <NumberInput value={inputOf(x)} dp={mode==='volume'?vdp:dp} changed={l.changed} warn={!!vlike} label={`${t('alloc.planCol',{y:yl(0),unit:mode==='volume'?unit:cur})} · ${x.name}`} onChange={v=>edit(x.id,{raw:v,typed:mode})}/>
       <small className="derived">{mode==='volume'?t('alloc.derivedValue',{v:fmt(l.value),cur}):t('alloc.derivedVolume',{v:fmt(l.volume,vdp),unit})}</small></>
      :<><span className="n">{fmt(mode==='volume'?l.volume:l.value,mode==='volume'?vdp:dp)}</span>{l.value!==null?<small className="derived">{mode==='volume'?t('alloc.derivedValue',{v:fmt(l.value),cur}):t('alloc.derivedVolume',{v:fmt(l.volume,vdp),unit})}</small>:null}</>}</td>
     <td className="n">{pctTxt(vf)}</td>
@@ -268,8 +269,8 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[]}
      {['value','volume'].map(m=><button key={m} role="radio" aria-checked={mode===m} className={mode===m?'active':''} disabled={m==='volume'&&asp===null} title={m==='volume'&&asp!==null?t('alloc.asp',{asp:num(fixed(asp,2),2),cur,unit}):undefined} onClick={()=>setMode(m)}>{m==='value'?t('alloc.enterValue',{cur}):t('alloc.enterVolume',{unit})}</button>)}</div>
     <span className="grow"/>
     {d.editable?<Menu label={t('alloc.autofill')}><p className="sub">{t('alloc.autofillFor',{n:d.rows.length})}</p>
-     {AUTOFILL.map(m=><button key={m} data-close className="menu-item" disabled={act.busy} onClick={()=>runAssist(m)}><strong>{t('assist.'+m)}</strong><small>{t('autofill.'+m,{y:year(-1)})}</small></button>)}</Menu>:null}
-    <Menu label={t('alloc.columns')}>{OPTIONAL.map(k=><label key={k} className="menu-check"><input type="checkbox" checked={!hidden.includes(k)} onChange={e=>setHidden(h=>e.target.checked?h.filter(x=>x!==k):[...h,k])}/> {k==='vsClosed'?t('alloc.vsClosed',{y:year(-1)}):k==='status'?t('col.status'):t('col.'+k,{y:year(colYear[k])})}</label>)}</Menu>
+     {AUTOFILL.map(m=><button key={m} data-close className="menu-item" disabled={act.busy} onClick={()=>runAssist(m)}><strong>{t('assist.'+m)}</strong><small>{t('autofill.'+m,{y:yl(-1)})}</small></button>)}</Menu>:null}
+    <Menu label={t('alloc.columns')}>{OPTIONAL.map(k=><label key={k} className="menu-check"><input type="checkbox" checked={!hidden.includes(k)} onChange={e=>setHidden(h=>e.target.checked?h.filter(x=>x!==k):[...h,k])}/> {k==='vsClosed'?t('alloc.vsClosed',{y:yl(-1)}):k==='status'?t('col.status'):t('col.'+k,{y:yl(colYear[k])})}</label>)}</Menu>
     <input type="search" className="search" aria-label={t('common.search')} placeholder={t('common.search')} value={q} onChange={e=>setQ(e.target.value)}/>
     <button className="ghost" onClick={exportCsv}>{t('common.export')}</button>
    </div>
@@ -284,8 +285,8 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[]}
 
   <div className="alloc-table-wrap"><table className="alloc-table">
    <thead><tr><th scope="col" className="name-col">{t('alloc.rowKind.'+kind)}</th>
-    {shown.map(k=><th key={k} scope="col" className="n">{t('col.'+k,{y:year(colYear[k])})}{k==='ytd'?<small className="sub"> {t('col.ytdThrough',{date:date(cy.effectiveCutoff)})}</small>:null}</th>)}
-    <th scope="col" className="col-plan">{t('alloc.planCol',{y:year(0),unit:mode==='volume'?unit:cur})}</th><th scope="col" className="n">{t('alloc.vsForecast')}</th>{showVc?<th scope="col" className="n">{t('alloc.vsClosed',{y:year(-1)})}</th>:null}<th scope="col" className="col-flag">{t('col.flag')}</th>{showSt?<th scope="col">{t('col.status')}</th>:null}</tr></thead>
+    {shown.map(k=><th key={k} scope="col" className="n">{t('col.'+k,{y:yl(colYear[k])})}{k==='ytd'?<small className="sub"> {t('col.ytdThrough',{date:date(cy.effectiveCutoff)})}</small>:null}</th>)}
+    <th scope="col" className="col-plan">{t('alloc.planCol',{y:yl(0),unit:mode==='volume'?unit:cur})}</th><th scope="col" className="n">{t('alloc.vsForecast')}</th>{showVc?<th scope="col" className="n">{t('alloc.vsClosed',{y:yl(-1)})}</th>:null}<th scope="col" className="col-flag">{t('col.flag')}</th>{showSt?<th scope="col">{t('col.status')}</th>:null}</tr></thead>
    <tbody>
     <tr className="total-row"><th scope="row" className="name-col">{t('alloc.total')} · {d.rows.length}</th>
      {shown.map(k=><td key={k} className="n">{fmt(metric(d.node.columns[k]),mp)}</td>)}

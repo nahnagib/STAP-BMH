@@ -19,8 +19,9 @@ const db=decodeURIComponent(base.pathname.slice(1));
 async function counts(c,cy){
  const n=async(sql,p=[cy.id])=>(await c.query(sql,p)).rows[0].n;
  return {
-  allocations:await n('SELECT count(*)::int n FROM allocation WHERE cycle_id=$1'),
-  allocationTotal:(await c.query('SELECT coalesce(sum(value),0)::text v FROM allocation WHERE cycle_id=$1',[cy.id])).rows[0].v,
+  allocations:await n("SELECT count(*)::int n FROM allocation WHERE cycle_id=$1 AND source<>'REFERENCE'"),
+  assignedTargetsKept:await n("SELECT count(*)::int n FROM allocation WHERE cycle_id=$1 AND source='REFERENCE'"),
+  allocationTotal:(await c.query("SELECT coalesce(sum(value),0)::text v FROM allocation WHERE cycle_id=$1 AND source<>'REFERENCE'",[cy.id])).rows[0].v,
   scopeStatuses:await n('SELECT count(*)::int n FROM scope_state WHERE cycle_id=$1'),
   actingPeriods:await n('SELECT count(*)::int n FROM acting_assignment WHERE cycle_id=$1'),
   actingOpen:await n('SELECT count(*)::int n FROM acting_assignment WHERE cycle_id=$1 AND ended_at IS NULL'),
@@ -40,7 +41,7 @@ try{
  const cy=(await c.query('SELECT * FROM planning_cycle WHERE id::text=$1',[id])).rows[0];if(!cy)throw Error('Cycle not found.');
  if(cy.status==='FINALIZED')throw Error('A finalized cycle is never reset.');
  const before=await counts(c,cy);
- console.log(JSON.stringify({database:db,cycle:{id:cy.id,year:cy.planning_year,status:cy.status,version:cy.current_version},willRemove:{allocations:before.allocations,allocationTotal:before.allocationTotal,scopeStatuses:before.scopeStatuses,actingPeriods:before.actingPeriods,actingOpen:before.actingOpen,approvals:before.approvals,approvalActions:before.approvalActions,revisionRequests:before.revisionRequests},statusAfter:'TARGET_ALLOCATION',keeps:before.kept},null,1));
+ console.log(JSON.stringify({database:db,cycle:{id:cy.id,year:cy.planning_year,status:cy.status,version:cy.current_version},willRemove:{allocations:before.allocations,assignedTargetsKept:before.assignedTargetsKept,allocationTotal:before.allocationTotal,scopeStatuses:before.scopeStatuses,actingPeriods:before.actingPeriods,actingOpen:before.actingOpen,approvals:before.approvals,approvalActions:before.approvalActions,revisionRequests:before.revisionRequests},statusAfter:'TARGET_ALLOCATION',keeps:before.kept},null,1));
  if(mode==='preview'){console.log('Preview only: nothing changed.');process.exit(0);}
  if(mode!=='commit')throw Error('Use preview or commit.');
  if(opt('--confirm')!==cy.id)throw Error('Commit needs --confirm <cycle id> of the cycle shown in the preview.');
@@ -50,14 +51,14 @@ try{
  try{
   const admin=(await c.query("SELECT u.id,u.display_name FROM app_user u JOIN role_assignment r ON r.user_id=u.id AND r.role='Admin' AND r.active WHERE u.active AND NOT u.test_account ORDER BY u.display_name LIMIT 1")).rows[0];
   const actor={id:admin?.id||null,role:'Admin',display_name:admin?admin.display_name+' (reset script)':'Reset script',correlationId:crypto.randomUUID()};
-  const removed={allocations:(await c.query('SELECT org_node_id,company_channel_id,plan_version,value::text,volume::text,planned_asp::text,input_mode,justification,updated_by,updated_at FROM allocation WHERE cycle_id=$1 ORDER BY org_node_id,company_channel_id',[cy.id])).rows,
+  const removed={allocations:(await c.query("SELECT org_node_id,company_channel_id,plan_version,value::text,volume::text,planned_asp::text,input_mode,justification,updated_by,updated_at FROM allocation WHERE cycle_id=$1 AND source<>'REFERENCE' ORDER BY org_node_id,company_channel_id",[cy.id])).rows,
    scopeStatuses:(await c.query('SELECT org_node_id,plan_version,status,owner_employee_key,submitted_at FROM scope_state WHERE cycle_id=$1',[cy.id])).rows,
    actingPeriods:(await c.query('SELECT org_node_id,employee_key,acting_as,started_at,ended_at,ended_reason FROM acting_assignment WHERE cycle_id=$1',[cy.id])).rows};
   await c.query('DELETE FROM revision_request WHERE cycle_id=$1',[cy.id]);
   // approval actions are immutable by trigger; approvals are kept when they have actions (none in this cycle today)
   if(before.approvalActions)throw Error('This cycle has approval actions (immutable history); reset refused — create a new plan version instead.');
   await c.query('DELETE FROM approval WHERE cycle_id=$1',[cy.id]);
-  await c.query('DELETE FROM allocation WHERE cycle_id=$1',[cy.id]);
+  await c.query("DELETE FROM allocation WHERE cycle_id=$1 AND source<>'REFERENCE'",[cy.id]);   // the directors' assigned targets stay
   await c.query('DELETE FROM scope_state WHERE cycle_id=$1',[cy.id]);
   await c.query('DELETE FROM acting_assignment WHERE cycle_id=$1',[cy.id]);
   if(cy.status!=='TARGET_ALLOCATION')await c.query("UPDATE planning_cycle SET status='TARGET_ALLOCATION',row_version=row_version+1 WHERE id=$1",[cy.id]);

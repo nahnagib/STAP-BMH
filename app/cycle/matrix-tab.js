@@ -14,7 +14,7 @@ const same=(a,b)=>{const x=String(a??'').trim(),y=String(b??'').trim();return x=
 export default function MatrixTab({api,data,session,onChange}){
  const {t,company,num}=useT(),act=useAction(),c=data.cycle;
  const [m,setM]=useState(null),[edit,setEdit]=useState({}),[ind,setInd]=useState({}),[sug,setSug]=useState(null),[growth,setGrowth]=useState(c.config.referenceGrowthPct??'10');
- const editable=session.role==='Admin'&&['DRAFT','ADMIN_SETUP'].includes(c.status);
+ const editable=session.role==='Admin'&&!!c.basicsEditable;   // also after launch while nothing is submitted (D-82)
  const sugOf=s=>Object.fromEntries(s.cells.map(x=>[x.cell,{value:trim(x.value),asp:trim(x.asp)}]));
  const load=()=>act.run(async()=>{const r=await api(`cycles/${c.id}/matrix`);setM(r);
   let e=Object.fromEntries(r.cells.map(x=>[x.id,{value:trim(x.value),asp:trim(x.asp)}]));

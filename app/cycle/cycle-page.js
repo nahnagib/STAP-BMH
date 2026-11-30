@@ -3,7 +3,7 @@
 // The server enforces the same role and scope on every call; tabs only decide what is shown.
 import {useCallback,useEffect,useState} from 'react';
 import {useT,LanguageToggle} from '../i18n.js';
-import {Chip,Notice,useAction} from './common.js';
+import {Chip,Notice,useAction,periodRange} from './common.js';
 import SetupTab,{CreateCycle} from './setup-tab.js';
 import MatrixTab from './matrix-tab.js';
 import WorkforceTab from './workforce-tab.js';
@@ -33,20 +33,25 @@ function nextStep(t,role,status){
 export default function CyclePage({api,session,onAdminSetup}){
  const {t}=useT(),act=useAction();
  const [cycles,setCycles]=useState(null),[data,setData]=useState(null),[tab,setTab]=useState(null),[nonce,setNonce]=useState(0);
+ const [sel,setSel]=useState(()=>{try{return localStorage.getItem('stap.plan');}catch{return null;}});   // the chosen plan (D-82)
  const tabs=TABS_BY_ROLE[session.role]||[];
  const load=useCallback(async()=>{
   const list=await api('cycles');setCycles(list);
-  if(list.length)setData(await api('cycles/'+list[0].id));else setData(null);
- },[api]);
+  const pick=list.find(x=>x.id===sel)||list.find(x=>x.state==='ACTIVE')||list[0];
+  if(pick)setData(await api('cycles/'+pick.id));else setData(null);
+ },[api,sel]);
+ const choose=id=>{try{localStorage.setItem('stap.plan',id);}catch{}setSel(id);};
  useEffect(()=>{act.run(load);},[load,nonce]);
  useEffect(()=>{if(!tab||!tabs.includes(tab))setTab(tabs[0]||null);},[session.role]);
  const refresh=()=>setNonce(n=>n+1);
  if(!cycles)return <div className="cycle"><Notice error={act.error}/>{t('common.loading')}</div>;
  const c=data?.cycle,idx=c?STEPS.indexOf(c.status):-1;
  return <div className="cycle">
-  <div className="pagehead"><div><h1>{t('app.cycle')}{c?` ${c.planningYear}`:''}</h1>
-   {c?<div className="sub"><Chip kind="status" value={c.status}/> · {t('common.version',{v:c.currentVersion})}</div>:null}</div><LanguageToggle/></div>
+  <div className="pagehead"><div><h1>{t('app.cycle')}{c?<> · <bdi>{c.name}</bdi></>:''}</h1>
+   {c?<div className="sub"><Chip kind="status" value={c.status}/> · {periodRange(t,c.period)} · {t('common.version',{v:c.currentVersion})}</div>:null}</div>
+   <div className="actions">{cycles.length>1?<label className="plan-pick">{t('plans.choose')} <select value={c?.id||''} onChange={e=>choose(e.target.value)}>{cycles.map(x=><option key={x.id} value={x.id}>{x.name}{x.state==='ARCHIVED'?' · '+t('plans.st.ARCHIVED'):''}</option>)}</select></label>:null}<LanguageToggle/></div></div>
   <Notice error={act.error}/>
+  {c?.state==='ARCHIVED'?<div className="notice warn" role="status">{t('plans.archivedNote')}</div>:null}
   {!c?(session.role==='Admin'?<CreateCycle api={api} onDone={refresh}/>:<p>{t('cycle.none')}</p>):<>
    <ol className="stepper" aria-label={t('app.cycle')}>{STEPS.map((s,i)=><li key={s} className={i<idx?'done':i===idx?'current':''} aria-current={i===idx?'step':undefined}>{t('status.'+s)}</li>)}</ol>
    {session.role==='Admin'&&c.status==='ADMIN_SETUP'&&['dashboard','setup'].includes(tab)
