@@ -4,6 +4,7 @@
 import {useEffect,useState} from 'react';
 import Brand from './brand.js';
 import {useConfirm} from './ux.js';
+import {useT} from './i18n.js';
 import {Settings,Target,Inbox,History,TrendingUp,Building2,Archive,Sun,Moon,LogOut,Menu,X,CalendarRange} from 'lucide-react';
 // "mark-dark" = dark ink for light backgrounds; "mark-light" = light ink for dark backgrounds.
 const LOGOS={bmh:{alt:'Ben Moussa Holding',light:'/brand/bmh/BenMussa%20White%20-%20small.png',dark:'/brand/bmh/BenMussa%20%20Black%20-%20small.png'},
@@ -32,6 +33,7 @@ export function useTheme(userId){
 const ICONS={cycle:CalendarRange,teams:Building2,reports:TrendingUp,setup:Settings,planning:Archive,inbox:Inbox,activity:History,performance:TrendingUp,holding:Building2,legacy:Archive};
 function NavItems({items,view,onNav}){return items.map(([id,label])=>{const Icon=ICONS[id]||Target;return <button key={id} type="button" className={'rail-item'+(view===id?' active':'')} aria-current={view===id?'page':undefined} title={label} aria-label={label} onClick={()=>onNav(id)}><Icon size={20} aria-hidden="true"/><span className="rail-label">{label}</span></button>;});}
 export function AppShell({session,items,view,onNav,title,tools,theme,onTheme,onLogout,busy,children}){
+ const {t}=useT();
  const [drawer,setDrawer]=useState(false);
  const [confirmUi,confirm]=useConfirm();
  const leave=async action=>{if(!window.dispatchEvent(new Event('stap-before-leave',{cancelable:true}))&&!(await confirm({title:'Leave with unsaved changes?',message:'Save your plan before leaving to keep your changes.',confirmLabel:'Leave without saving',danger:true})))return;action();};
@@ -39,26 +41,26 @@ export function AppShell({session,items,view,onNav,title,tools,theme,onTheme,onL
  useEffect(()=>{document.title=title?`${title} | STAP · Sales Target Planning`:'STAP · Sales Target Planning';},[title]);
  const initials=String(session.user.name||'U').replace(/\(.*\)/,'').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
  return <>
-  <a className="skip" href="#main">Skip to content</a>
+  <a className="skip" href="#main">{t('shell.skip')}</a>
   <div className="app">
-   <aside className="sidebar"><Brand inverse/><div className="nav-section-label">WORKSPACE</div><nav className="nav" aria-label="Application views"><NavItems items={items} view={view} onNav={navigate}/></nav><div className="sidebar-foot"><span className="connection-dot"/> Local workspace<p>BenMussa Holding<br/>Sales planning &amp; approvals</p></div></aside>
+   <aside className="sidebar"><Brand inverse/><div className="nav-section-label">{t('shell.workspace')}</div><nav className="nav" aria-label="Application views"><NavItems items={items} view={view} onNav={navigate}/></nav><div className="sidebar-foot"><span className="connection-dot"/> Local workspace<p>{t('shell.company')}<br/>{t('shell.tagline')}</p></div></aside>
    <div className="app-main">
     <header className="app-header">
-     <button type="button" className="icon-button menu-button" aria-label="Open navigation" onClick={()=>setDrawer(true)}><Menu size={18} aria-hidden="true"/></button>
+     <button type="button" className="icon-button menu-button" aria-label={t('shell.openNav')} onClick={()=>setDrawer(true)}><Menu size={18} aria-hidden="true"/></button>
      <div className="header-mobile-logo"><Logo brand="bmh"/></div><div className="header-crumb">STAP <span>/</span></div>
      <div className="header-title">{title}</div>
      <div className="header-tools">
       {tools}
-      <button type="button" className="icon-button" onClick={onTheme} aria-label={theme==='light'?'Switch to dark mode':'Switch to light mode'} title={theme==='light'?'Switch to dark mode':'Switch to light mode'}>{theme==='light'?<Moon size={16} aria-hidden="true"/>:<Sun size={16} aria-hidden="true"/>}</button>
+      <button type="button" className="icon-button" onClick={onTheme} aria-label={theme==='light'?t('shell.dark'):t('shell.light')} title={theme==='light'?t('shell.dark'):t('shell.light')}>{theme==='light'?<Moon size={16} aria-hidden="true"/>:<Sun size={16} aria-hidden="true"/>}</button>
       <div className="user-chip" title={`Signed in as ${session.user.name} · ${session.role}`}><span className="avatar" aria-hidden="true">{initials}</span><span className="who">{session.user.name}<small>{session.role}</small></span>
-       <button type="button" className="icon-button" onClick={()=>leave(()=>{window.history.replaceState(null,'',window.location.pathname);onLogout();})} disabled={busy} aria-label="Sign out" title="Sign out"><LogOut size={17} aria-hidden="true"/></button></div>
+       <button type="button" className="icon-button" onClick={()=>leave(()=>{window.history.replaceState(null,'',window.location.pathname);onLogout();})} disabled={busy} aria-label={t('shell.signOut')} title={t('shell.signOut')}><LogOut size={17} aria-hidden="true"/></button></div>
      </div>
     </header>
     <main className="content" id="main">{children}</main>
    </div>
   </div>
   {confirmUi}
-  {drawer?<><div className="drawer-scrim" onClick={()=>setDrawer(false)}/><nav className="drawer" aria-label="Application views"><button type="button" className="rail-item" onClick={()=>setDrawer(false)} aria-label="Close navigation"><X size={20} aria-hidden="true"/><span className="rail-label">Close</span></button><NavItems items={items} view={view} onNav={id=>{setDrawer(false);navigate(id);}}/></nav></>:null}
+  {drawer?<><div className="drawer-scrim" onClick={()=>setDrawer(false)}/><nav className="drawer" aria-label="Application views"><button type="button" className="rail-item" onClick={()=>setDrawer(false)} aria-label={t('shell.closeNav')}><X size={20} aria-hidden="true"/><span className="rail-label">Close</span></button><NavItems items={items} view={view} onNav={id=>{setDrawer(false);navigate(id);}}/></nav></>:null}
  </>;
 }
 // Sign-in scaffold (AuthLayout): BMH logo over one card.

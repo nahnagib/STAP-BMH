@@ -11,6 +11,21 @@ import './cycle/cycle.css';
 const STATUS={no_password:'neutral',must_change:'warm',active:'',deactivated:'red'};
 const SCOPED=['Director','Sales Manager','Team Leader'];
 const roleKey=r=>'acc.role.'+r.replace(/\s/g,'');
+// The scope and the result of an action, from structured server data (D-81).
+function scopeText(t,company,d){
+ if(!d)return '';
+ const co=x=>x?company(x):'';
+ if(d.kind==='SEGMENT')return t('acc.scope.SEGMENT',{segments:d.parts.join(', ')});
+ if(d.kind==='MANAGER')return d.parts.map(p=>`${co(p.company)} ${p.segment} · ${p.region||t('acc.anyRegion')}`).join('; ');
+ if(d.kind==='TEAM')return d.parts.map(p=>`${p.name} (${p.team})`).join(', ');
+ return t('acc.scope.'+d.kind);
+}
+function summaryText(t,roleName,company,s){
+ if(!s)return '';
+ const sc=s.scope?(s.scope.team?(s.scope.teamName||s.scope.team):s.scope.company?`${s.scope.companyCode?company(s.scope.companyCode):s.scope.company} ${s.scope.segment} · ${s.scope.region||t('acc.anyRegion')}`:s.scope.segment||''):'';
+ const extra=[s.created&&t('acc.sum.created'),s.keptStructure&&t('acc.sum.kept'),s.deactivated&&t('acc.sum.deactivated'),s.left&&t('acc.sum.left',{name:s.old||''})].filter(Boolean).join(' ');
+ return t('acc.sum.'+s.kind,{name:s.name,old:s.old||'',role:roleName(s.role),scope:sc,date:s.date||''})+(extra?' '+extra:'');
+}
 // Scope pickers for a role: segment (Director); company, segment and region (Sales Manager); team (Team Leader).
 function ScopeFields({role,opt,scope,set,id}){
  const {t,company}=useT();
@@ -37,7 +52,7 @@ function PersonField({opt,value,set,id,label,exclude=null}){
 }
 const personData=v=>v.mode==='new'?{newPerson:{name:v.name}}:{employeeKey:Number(v.key)};
 export default function AccountsPanel({api,self}){
- const {t,locale}=useT();
+ const {t,locale,company}=useT();
  const when=v=>v?new Date(v).toLocaleString(locale==='ar'?'ar-LY':'en-GB',{timeZone:'Africa/Tripoli',dateStyle:'medium',timeStyle:'short'}):t('acc.never');
  const roleName=r=>t(roleKey(r));
  const [rows,setRows]=useState(null),[error,setError]=useState(''),[issue,setIssue]=useState(null),[busy,setBusy]=useState(false),[copied,setCopied]=useState(false),[add,setAdd]=useState({name:'',role:'CCO'}),[sellers,setSellers]=useState([]),[seller,setSeller]=useState('');
@@ -47,13 +62,13 @@ export default function AccountsPanel({api,self}){
  const load=useCallback(async()=>{try{setRows(await api('accounts'));setSellers(await api('accounts/salesperson-candidates'));setOpt(await api('accounts/options'));}catch(e){setError(e.message);}},[api]);
  useEffect(()=>{if(act&&!actDialog.current?.open)actDialog.current?.showModal();if(!act&&actDialog.current?.open)actDialog.current.close();},[act]);
  async function addRole(e){e.preventDefault();setError('');setNote('');setBusy(true);
-  try{const r=await api('accounts/roles',{method:'POST',data:{role:role.role,...personData(role.person),scope:role.scope}});setNote(r.message);setRole(x=>({...x,person:{mode:'existing'},scope:{}}));await load();}catch(err){setError(err.message);}finally{setBusy(false);}}
+  try{const r=await api('accounts/roles',{method:'POST',data:{role:role.role,...personData(role.person),scope:role.scope}});setNote(summaryText(t,roleName,company,r.summary)||r.message);setRole(x=>({...x,person:{mode:'existing'},scope:{}}));await load();}catch(err){setError(err.message);}finally{setBusy(false);}}
  // Replace / change scope / remove role, in one dialog
  async function runAct(e){e.preventDefault();setBusy(true);
   try{const d=act.kind==='replace'?{role:act.role,from:act.key,...personData(act.person),date:act.date||undefined,leftCompany:!!act.left}
     :act.kind==='scope'?{role:act.role,employeeKey:act.key,scope:act.scope,from:act.date||undefined}:{role:act.role,employeeKey:act.key,from:act.date||undefined};
    const r=await api(act.kind==='replace'?'accounts/replace':act.kind==='scope'?'accounts/scope':'accounts/remove-role',{method:'POST',data:d});
-   setAct(null);setNote(r.message);await load();}catch(err){setAct(x=>({...x,error:err.message}));}finally{setBusy(false);}}
+   setAct(null);setNote(summaryText(t,roleName,company,r.summary)||r.message);await load();}catch(err){setAct(x=>({...x,error:err.message}));}finally{setBusy(false);}}
  useEffect(()=>{load();},[load]);
  useEffect(()=>{if(issue&&!dialog.current?.open)dialog.current?.showModal();if(!issue&&dialog.current?.open)dialog.current.close();},[issue]);
  // The password lives only in this dialog's state; closing it forgets it.
@@ -68,7 +83,7 @@ export default function AccountsPanel({api,self}){
   <div className="table-wrap"><table><thead><tr><th>{t('acc.person')}</th><th>{t('acc.roleScope')}</th><th>{t('acc.email')}</th><th>{t('acc.status')}</th><th>{t('acc.lastSignIn')}</th><th>{t('acc.actions')}</th></tr></thead><tbody>
    {(rows||[]).map(u=>{const tone=STATUS[u.status];const isAdmin=u.roles.some(r=>r.role==='Admin');return <tr key={u.id}>
     <td><strong><bdi>{u.display_name}</bdi></strong></td>
-    <td>{u.roles.map(r=><div key={r.role}>{roleName(r.role)}<small className="cell-note"><bdi>{r.scope}</bdi></small>
+    <td>{u.roles.map(r=><div key={r.role}>{roleName(r.role)}<small className="cell-note"><bdi>{r.scopeData?scopeText(t,company,r.scopeData):r.scope}</bdi></small>
      {u.active&&r.employeeKey&&u.id!==self?<div className="actions" style={{marginTop:4}}>
       {SCOPED.includes(r.role)?<><button className="link small" onClick={()=>setAct({kind:'replace',role:r.role,key:r.employeeKey,name:u.display_name,person:{mode:'existing'}})}>{t('acc.replace')}…</button>
        <button className="link small" onClick={()=>setAct({kind:'scope',role:r.role,key:r.employeeKey,name:u.display_name,scope:{}})}>{t('acc.changeScope')}…</button></>:null}
