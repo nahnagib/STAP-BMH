@@ -25,3 +25,61 @@
 @media(min-width:1280px){.rail-item.locked{align-items:flex-start;padding-block:8px;height:auto}.rail-item .rail-text{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;text-align:start}.rail-item.locked .rail-reason{display:block}}
 .drawer .rail-item .rail-text{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start}.drawer .rail-item.locked .rail-reason{display:block}
 @media(max-width:700px){.flow-stepper{grid-template-columns:1fr}}
+/* UX redesign slice 2 (D-85): Home. One sentence, one big button, then cards (red = sent back). */
+[dir=rtl] .flip-rtl{transform:scaleX(-1)}
+.home-hero{padding:20px 22px;border:1px solid var(--ps-color-border);border-radius:12px;background:var(--ps-color-surface)}
+.home-hello{margin:0;color:var(--ps-color-muted-text);font-weight:600}
+.home-sentence{margin:6px 0 16px;font-size:20px;font-weight:700;line-height:1.4;color:var(--ps-color-text)}
+.home-go{font-size:16px;padding:12px 22px;display:inline-flex;align-items:center;gap:8px}
+.home-card{padding:16px 18px;border:1px solid var(--ps-color-border);border-radius:12px;background:var(--ps-color-surface)}
+.home-card h2{font-size:16px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.home-card ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.home-returned{border:2px solid var(--ps-color-alert-border);background:var(--ps-color-alert-bg)}
+.home-returned h2{color:var(--ps-color-alert)}
+.home-returned blockquote{margin:4px 0 0;padding:8px 12px;border-inline-start:3px solid var(--ps-color-alert);background:var(--ps-color-surface);white-space:pre-wrap;overflow-wrap:anywhere}
+.home-returned .hr-meta{margin:0;font-size:13px;color:var(--ps-color-muted-text)}
+.home-people li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--ps-color-border);border-radius:10px}
+.home-people .hp-who{display:flex;flex-direction:column;gap:2px;min-width:0}
+.home-people .hp-state{font-size:12px;color:var(--ps-color-watch-text)}
+.home-people .hp-state.bad{color:var(--ps-color-alert)}
+.home-ok{margin:0;display:flex;align-items:center;gap:6px;color:var(--ps-color-success)}
+.home-more{display:flex;justify-content:flex-start}
+.home-waiting{max-width:620px;margin:40px auto;padding:32px 28px;text-align:center;border:1px solid var(--ps-color-border);border-radius:14px;background:var(--ps-color-surface)}
+.home-waiting .hw-icon{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:var(--ps-color-muted-bg);color:var(--ps-color-muted-text)}
+.home-waiting h2{margin:14px 0 6px;font-size:22px}
+.home-waiting .hw-lead{font-size:16px;font-weight:600;margin:0 0 8px}
+/* UX redesign slice 3 (D-86): My Team — checklist, grouped people, badges, side panel. */
+.team-checklist .tc-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.team-checklist .tc-head h2{margin:0}
+.tc-go{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tc-why{display:inline-flex;align-items:center;gap:6px;color:var(--ps-color-alert);font-weight:600}
+.tc-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}
+.tc-list>li{padding:8px 10px;border-radius:10px;border:1px solid var(--ps-color-border)}
+.tc-list>li.ok{border-color:var(--ps-color-success-border);background:var(--ps-color-success-bg);color:var(--ps-color-success)}
+.tc-list>li.bad{border-color:var(--ps-color-alert-border);background:var(--ps-color-alert-bg);color:var(--ps-color-alert)}
+.tc-item{display:inline-flex;align-items:center;gap:6px;font-weight:600;text-align:start}
+.tc-item.link{background:none;border:0;padding:0;color:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.tc-item.link.on{text-decoration-thickness:2px}
+.tc-msgs{list-style:disc;margin:6px 0 0;padding-inline-start:20px;font-size:13px;color:var(--ps-color-text)}
+.tc-warn{margin-top:8px;color:var(--ps-color-watch-text)}
+.team-ready{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.team-ready span{flex:1}
+.team-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.team-group{padding:12px 14px;border:1px solid var(--ps-color-border);border-radius:12px;background:var(--ps-color-surface)}
+.team-group.bad{border:2px solid var(--ps-color-alert-border)}
+.team-group h3{margin:0 0 8px;font-size:15px}
+.team-people{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.team-people>li{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border-radius:8px;background:var(--ps-color-page-bg)}
+.tp-who{display:flex;flex-direction:column;gap:2px;min-width:0}
+.tp-badges{display:inline-flex;gap:4px;flex-wrap:wrap}
+.tp-calc{font-size:12px;color:var(--ps-color-muted-text)}
+.tp-acts{display:flex;gap:4px;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;border:1px solid var(--ps-color-border)}
+.badge.b-existing{background:var(--ps-color-muted-bg);color:var(--ps-color-neutral-text)}
+.badge.b-hire{background:var(--ps-color-watch-bg);color:var(--ps-color-watch-text);border-color:var(--ps-color-watch-border)}
+.badge.b-leader{background:var(--ps-color-accent-bg);color:var(--ps-color-accent);border-color:var(--ps-color-accent)}
+.side-panel-wrap{position:fixed;inset:0;background:var(--ps-color-translucent-bg);z-index:50;display:flex;justify-content:flex-end}
+.side-panel{width:min(420px,100%);height:100%;overflow:auto;background:var(--ps-color-surface);border-inline-start:1px solid var(--ps-color-border);box-shadow:0 0 24px rgba(0,0,0,.15)}
+.side-panel .sp-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--ps-color-border)}
+.side-panel .sp-head h2{margin:0;font-size:17px}
+.side-panel .sp-body{padding:16px}

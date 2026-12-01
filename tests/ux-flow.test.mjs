@@ -2,7 +2,7 @@
 // cycle summary fields the menu needs. Pure functions (no browser); one API check of the summary.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {menuFor,activeItem,stepperFor,currentStep} from '../lib/ux/flow.mjs';
+import {menuFor,activeItem,stepperFor,currentStep,homeFor,daysSince,menuTarget} from '../lib/ux/flow.mjs';
 import {lydPlain,lydShort} from '../lib/format.mjs';
 import {translate,MESSAGES} from '../lib/i18n/messages.mjs';
 import {cycleWorld,completeWorkforce,ok} from './cycle-world.mjs';
@@ -83,4 +83,25 @@ test('the cycle summary tells the menu whether the target is published, Reviews 
  assert.equal((await read(S.Mustapha)).hasReviews,true,'the managers submit to the B2B director');
  await completeWorkforce(W);
  assert.equal((await read(S.Mohamed)).workforceDone,true);
+});
+
+// slice 2 (D-85): Home — the one sentence and the one next action in every key state
+test('home — waiting, team, split, waiting on others, returned, review, submitted, executives, final', ()=>{
+ const H=(role,status,scopeStatus,home,extra={})=>homeFor(role,{status,steps:stepperFor(role,{status,published:home?.published!==false,scopeStatus,...extra}),home});
+ const base={published:true,mine:[{name:'B2C · Mohamed',channel:'B2C',reviewer:{role:'Admin',name:null}},{name:'B2C · other',channel:'B2C'}],returned:[],toReview:[],waiting:[]};
+ let h=H('Director','WORKFORCE_PLANNING',null,{published:false});assert.equal(h.waiting,true);assert.equal(h.primary,null);assert.equal(h.sentence.key,'home.s.waiting');
+ assert.equal(homeFor('Director',{status:'ADMIN_SETUP',home:null}).waiting,true,'no answer yet = waiting, never a guess');
+ h=H('Director','WORKFORCE_PLANNING','NOT_STARTED',base);assert.deepEqual([h.sentence.key,h.primary.to],['home.s.team','team']);assert.equal(h.sentence.params.ch,'B2C');
+ h=H('Director','WORKFORCE_PLANNING','NOT_STARTED',base,{workforceDone:true});assert.deepEqual([h.sentence.key,h.primary],['home.s.notOpen',null]);
+ h=H('Sales Manager','WORKFORCE_PLANNING',null,base);assert.deepEqual([h.sentence.key,h.primary],['home.s.notOpen',null]);
+ h=H('Sales Manager','TARGET_ALLOCATION','IN_PROGRESS',base);assert.deepEqual([h.sentence.key,h.primary.to],['home.s.split','split']);
+ h=H('Director','TARGET_ALLOCATION','IN_PROGRESS',{...base,waiting:[{},{}]});assert.deepEqual([h.sentence.key,h.sentence.params.n,h.primary.to],['home.s.splitWaiting',2,'split']);
+ h=H('Director','ORGANIZATIONAL_REVIEW','IN_PROGRESS',{...base,toReview:[{}]});assert.deepEqual([h.sentence.key,h.primary.to],['home.s.review','reviews']);
+ h=H('Team Leader','ORGANIZATIONAL_REVIEW','RETURNED_FOR_REVISION',{...base,returned:[{comment:'x'}],toReview:[{}]});assert.deepEqual([h.sentence.key,h.primary.to],['home.s.returned','split'],'sent back comes first');
+ h=H('Team Leader','ORGANIZATIONAL_REVIEW','SUBMITTED',{...base,mine:[{reviewer:{role:'Director',name:'Mohamed'}}]});assert.deepEqual([h.sentence.key,h.sentence.params.name,h.primary],['home.s.submittedTo','Mohamed',null]);
+ h=H('Sales Manager','PENDING_CFO','APPROVED',base);assert.deepEqual([h.sentence.key,h.primary],['home.s.executives',null]);
+ h=H('Director','FINALIZED','LOCKED',base);assert.deepEqual([h.sentence.key,h.primary.to],['home.s.final','monthly']);
+ for(const k of ['team','split','reviews','monthly'])assert.ok(menuTarget(k).tab,k);
+ assert.equal(daysSince(null),null);assert.equal(daysSince('2026-12-01T08:00:00Z',Date.parse('2026-12-04T09:00:00Z')),3);
+ for(const k of ['home.s.waiting','home.s.team','home.s.split','home.s.returned','home.act.split','home.remind','home.waitingOn.title'])assert.notEqual(translate('ar',k),translate('en',k),k);
 });

@@ -12,7 +12,8 @@ import ReviewsTab from './reviews-tab.js';
 import {DashboardTab,MonthlyTab,AuditTab,MineTab} from './reports-tabs.js';
 import SetupGuide from './setup-guide.js';
 import Stepper from '../stepper.js';
-import {stepperFor,FIELD_ROLES} from '../../lib/ux/flow.mjs';
+import HomeTab,{WaitingScreen} from './home-tab.js';
+import {stepperFor,menuTarget,FIELD_ROLES} from '../../lib/ux/flow.mjs';
 import './cycle.css';
 
 const STEPS=['ADMIN_SETUP','WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW','ADMIN_REVIEW','PENDING_CCO','PENDING_CFO','PENDING_CEO','FINALIZED'];
@@ -54,18 +55,21 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
  const refresh=()=>setNonce(n=>n+1);
  if(!cycles)return <div className="cycle"><Notice error={act.error}/>{t('common.loading')}</div>;
  const c=data?.cycle,idx=c?STEPS.indexOf(c.status):-1;
+ const steps=c&&field?stepperFor(session.role,{status:c.status,published:c.targetPublished,scopeStatus:own?.status??null,workforceDone:c.workforceDone}):[];
  return <div className="cycle">
   <div className="pagehead"><div><h1>{t('app.cycle')}{c?<> · <bdi>{c.name}</bdi></>:''}</h1>
    {c?<div className="sub"><Chip kind="status" value={c.status}/> · {periodRange(t,c.period)} · {t('common.version',{v:c.currentVersion})}</div>:null}</div>
    <div className="actions">{cycles.length>1?<label className="plan-pick">{t('plans.choose')} <select value={c?.id||''} onChange={e=>choose(e.target.value)}>{cycles.map(x=><option key={x.id} value={x.id}>{x.name}{x.state==='ARCHIVED'?' · '+t('plans.st.ARCHIVED'):''}</option>)}</select></label>:null}<LanguageToggle/></div></div>
   <Notice error={act.error}/>
   {c?.state==='ARCHIVED'?<div className="notice warn" role="status">{t('plans.archivedNote')}</div>:null}
-  {!c?(session.role==='Admin'?<CreateCycle api={api} onDone={refresh}/>:<p>{t('cycle.none')}</p>):<>
-   {field?<Stepper steps={stepperFor(session.role,{status:c.status,published:c.targetPublished,scopeStatus:own?.status??null,workforceDone:c.workforceDone})}/>
+  {!c?(session.role==='Admin'?<CreateCycle api={api} onDone={refresh}/>:<p>{t('cycle.none')}</p>)
+  // D-85: before a field user's target is published, the waiting screen and nothing else
+  :field&&!c.targetPublished?<WaitingScreen/>:<>
+   {field?<Stepper steps={steps}/>
     :<ol className="stepper" aria-label={t('app.cycle')}>{STEPS.map((s,i)=><li key={s} className={i<idx?'done':i===idx?'current':''} aria-current={i===idx?'step':undefined}>{t('status.'+s)}</li>)}</ol>}
    {session.role==='Admin'&&c.status==='ADMIN_SETUP'&&['dashboard','setup'].includes(tab)
     ?<SetupGuide api={api} data={data} onOpen={setTab} onAccounts={()=>onAdminSetup?.('accounts')} onChange={refresh}/>
-    :<div className="notice next-step" role="status"><strong>{t('next.title')}:</strong> {nextStep(t,session.role,c.status)}</div>}
+    :field&&tab==='dashboard'?null:<div className="notice next-step" role="status"><strong>{t('next.title')}:</strong> {nextStep(t,session.role,c.status)}</div>}
    {/* field roles move with the sidebar menu; the Admin keeps the old tabs as "Advanced" and the executives as secondary views until slices 7–8 */}
    {tabs.length>1&&!field?<div className="tabs" role="tablist" aria-label={session.role==='Admin'?t('menu.advanced'):undefined}>{session.role==='Admin'?<span className="tabs-label">{t('menu.advanced')}:</span>:null}{tabs.map(k=><button key={k} role="tab" aria-selected={tab===k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t('tab.'+k)}</button>)}</div>:null}
    {tab==='setup'?<SetupTab api={api} data={data} onChange={refresh}/>
@@ -73,6 +77,7 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
    :tab==='workforce'?<WorkforceTab api={api} data={data} session={session} onChange={refresh}/>
    :tab==='allocation'?<AllocationTab api={api} data={data} session={session} onTab={setTab}/>
    :tab==='reviews'?<ReviewsTab api={api} data={data} session={session} onChange={refresh}/>
+   :tab==='dashboard'&&field?<HomeTab api={api} data={data} session={session} steps={steps} onGo={id=>setTab(menuTarget(id).tab)} onChange={refresh}/>
    :tab==='dashboard'?<DashboardTab api={api} data={data} session={session} onOpen={setTab} onChange={refresh}/>
    :tab==='monthly'?<MonthlyTab api={api} data={data} session={session}/>
    :tab==='audit'?<AuditTab api={api} data={data}/>

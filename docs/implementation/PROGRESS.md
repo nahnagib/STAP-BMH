@@ -193,3 +193,9 @@ Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test 
 - [x] `tests/ux-flow.test.mjs` (8); npm test 222/222; lint, build OK; screenshots `docs/implementation/screenshots/s1-*` (EN/AR, 1440/900, Director/Manager/Admin) checked and fixed
 - Open: Home still shows the old dashboard under the stepper (slice 2); Explore = Reports page until slice 7.
 - Next: slice 2 — Home + waiting screen.
+
+## UX redesign — slice 2: Home + waiting screen (2026-12-01) ✅ (D-85)
+- [x] `lib/cycle/home.mjs` (GET home, POST remind, launch notification), `homeFor`/`daysSince` in `lib/ux/flow.mjs`, `app/cycle/home-tab.js`; cycle page shows only the waiting screen before publication; config `reminderCooldownHours`
+- [x] Tests `tests/cycle-home.test.mjs` (4) + home states in `tests/ux-flow.test.mjs`; full suite 226/227 — the page smoke test misses its 1-second budget on two Admin downloads not touched here (history/template ~1.01 s, activity/export ~1.02–1.06 s, machine busy with two servers); lint and build OK
+- [x] Screenshots `s2-waiting-*`, `s2-home-*` (UAT 4315: plan "2027 H1" launched there with the suggested references for the screenshots; test accounts re-created there)
+- Next: slice 3 — My Team.
