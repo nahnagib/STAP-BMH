@@ -132,3 +132,31 @@ test('a reference change after submission returns the director with a system com
  const r=await W.post(`scopes/${N.b2c.id}/submit`,{version:after.scope.version,planVersion:before.cycle.planVersion,referenceVersion:refBefore},S.Mohamed);
  assert.deepEqual(codes(r),['STALE_VERSION']);
 });
+
+test('D-83 / D-75: an empty target blocks, an explicit 0 is allowed; a hire with no eligible month gets 0 automatically and never blocks', async()=>{
+ const X=await cycleWorld(),T=X.S;await completeWorkforce(X);
+ const team=await X.team('MJ-BEN-BC-01'),dir=await X.director(42),mc=X.cell('MAJAAL','B2C');
+ // the planned hire of Samar's team now joins too late to work any month (probation 3)
+ const hire=(await query("SELECT id FROM workforce_member WHERE cycle_id=$1 AND kind='PLANNED'",[X.id])).rows[0];
+ await query("UPDATE workforce_member SET expected_joining_date='2027-11-20' WHERE id=$1",[hire.id]);
+ await allocateAll(X,{only:[dir.id]});
+ let t=await X.table(team.id,mc,T.Samar);
+ const people=t.rows.filter(r=>r.member?.kind==='EXISTING'),hireRow=t.rows.find(r=>r.member?.id===hire.id);
+ assert.ok(people.length>=2&&hireRow,'two people and the hire');
+ // first person takes the whole target, the second an explicit 0, the hire is left empty → 0 automatically
+ const save=await X.allocate(team.id,mc,[{child:people[0].id,value:t.balance.assigned},...people.slice(1).map(p=>({child:p.id,value:'0'})),{child:hireRow.id,value:null}],T.Samar);
+ assert.deepEqual(save.zeroed.map(z=>z.child),[hireRow.id],'the response says which hire got 0');
+ const stored=(await query('SELECT value::text v FROM allocation WHERE cycle_id=$1 AND org_node_id=$2 AND company_channel_id=$3',[X.id,hireRow.id,mc])).rows[0];
+ assert.equal(stored.v,'0.000000','the hire gets 0 automatically');
+ t=await X.table(team.id,mc,T.Samar);
+ assert.deepEqual(t.submit.blockers,[],'explicit 0 and the no-month hire never block');
+ // a value typed for the hire is still stored as 0
+ await X.allocate(team.id,mc,[{child:hireRow.id,value:'5000'}],T.Samar);
+ assert.equal((await query('SELECT value::text v FROM allocation WHERE cycle_id=$1 AND org_node_id=$2 AND company_channel_id=$3',[X.id,hireRow.id,mc])).rows[0].v,'0.000000');
+ // clearing the second person's target (empty, not 0) blocks
+ await X.allocate(team.id,mc,[{child:people[1].id,value:null}],T.Samar);
+ const r=await X.submit(team.id,T.Samar);assert.equal(r.status,422);
+ assert.deepEqual(r.body.details.problems.map(p=>[p.code,p.name]),[['MISSING_TARGET',people[1].name]]);
+ await X.allocate(team.id,mc,[{child:people[1].id,value:'0'}],T.Samar);
+ await ok(X.submit(team.id,T.Samar),'submits with an explicit 0');
+});
