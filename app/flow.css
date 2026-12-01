@@ -1,0 +1,27 @@
+/* UX redesign slice 1 (D-84): flow stepper and greyed menu items. Colours: green = done, accent = you are here,
+   red = sent back (blocking), grey = locked. Logical properties so RTL and LTR both work. */
+.flow-stepper{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin:0 0 16px;padding:0}
+.flow-stepper li{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border:1px solid var(--ps-color-border);border-radius:10px;background:var(--ps-color-surface);min-width:0}
+.flow-stepper .fs-mark{flex:0 0 28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--ps-color-muted-bg);color:var(--ps-color-muted-text)}
+.flow-stepper .fs-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.flow-stepper .fs-label{font-weight:700;color:var(--ps-color-text)}
+.flow-stepper .fs-num{color:var(--ps-color-muted-text);font-weight:600}
+.flow-stepper .fs-state{font-size:12px;color:var(--ps-color-muted-text)}
+.flow-stepper .fs-why{font-size:12px;color:var(--ps-color-muted-text);overflow-wrap:anywhere}
+.flow-stepper .fs-done{border-color:var(--ps-color-success-border);background:var(--ps-color-success-bg)}
+.flow-stepper .fs-done .fs-mark{background:var(--ps-color-success);color:#fff}
+.flow-stepper .fs-done .fs-state{color:var(--ps-color-success)}
+.flow-stepper .fs-current{border:2px solid var(--ps-color-accent);background:var(--ps-color-accent-bg)}
+.flow-stepper .fs-current .fs-mark{background:var(--ps-color-accent);color:var(--ps-color-on-accent)}
+.flow-stepper .fs-current .fs-state{color:var(--ps-color-accent);font-weight:700}
+.flow-stepper .fs-returned{border-color:var(--ps-color-alert-border);background:var(--ps-color-alert-bg)}
+.flow-stepper .fs-returned .fs-mark{background:var(--ps-color-alert);color:#fff}
+.flow-stepper .fs-returned .fs-state,.flow-stepper .fs-returned .fs-why{color:var(--ps-color-alert)}
+.flow-stepper .fs-locked{opacity:.85}
+.flow-stepper .fs-locked .fs-label{color:var(--ps-color-muted-text)}
+/* menu items for steps that are not open yet: greyed with the reason, never hidden */
+.rail-item.locked{opacity:.55;cursor:not-allowed}
+.rail-item .rail-reason{display:none;font-size:11px;font-weight:500;white-space:normal;line-height:1.3;text-align:start}
+@media(min-width:1280px){.rail-item.locked{align-items:flex-start;padding-block:8px;height:auto}.rail-item .rail-text{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;text-align:start}.rail-item.locked .rail-reason{display:block}}
+.drawer .rail-item .rail-text{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start}.drawer .rail-item.locked .rail-reason{display:block}
+@media(max-width:700px){.flow-stepper{grid-template-columns:1fr}}

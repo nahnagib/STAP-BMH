@@ -1,12 +1,12 @@
 'use client';
 // CR-05 shared presentation components: every planning screen uses these, so they look and behave the same.
 import {useEffect,useRef,useState} from 'react';
-import {lydShort,lydTable,lydExact,toMilli,unitsText} from '../lib/format.mjs';
+import {lydShort,lydTable,lydExact,lydPlain,toMilli,unitsText} from '../lib/format.mjs';
 // A money figure: short or table form, the exact amount on hover and focus.
 export function Money({v,short=false,unit=false}){
  const exact=lydExact(v);
  if(!exact)return <span className="muted" title="Unavailable">—</span>;
- return <span className="money" title={exact} tabIndex={-1}>{short?lydShort(v):lydTable(v)}{unit?<small> LYD</small>:null}</span>;
+ return <span className="money" title={lydPlain(v)+' LYD'} tabIndex={-1}>{short?lydShort(v):lydTable(v)}{unit?<small> LYD</small>:null}</span>;
 }
 // Status pill: colour plus icon plus words, never colour alone.
 export function Pill({tone='neutral',icon,text,title}){

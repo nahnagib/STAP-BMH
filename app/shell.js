@@ -5,7 +5,8 @@ import {useEffect,useState} from 'react';
 import Brand from './brand.js';
 import {useConfirm} from './ux.js';
 import {useT} from './i18n.js';
-import {Settings,Target,Inbox,History,TrendingUp,Building2,Archive,Sun,Moon,LogOut,Menu,X,CalendarRange} from 'lucide-react';
+import {Settings,Target,Inbox,History,TrendingUp,Building2,Archive,Sun,Moon,LogOut,Menu,X,CalendarRange,Home,Users,CheckCircle2,Gauge,Database,UserCog} from 'lucide-react';
+import './flow.css';
 // "mark-dark" = dark ink for light backgrounds; "mark-light" = light ink for dark backgrounds.
 const LOGOS={bmh:{alt:'Ben Moussa Holding',light:'/brand/bmh/BenMussa%20White%20-%20small.png',dark:'/brand/bmh/BenMussa%20%20Black%20-%20small.png'},
  majaal:{alt:'Majaal',light:'/brand/majaal/majaal-mark-dark.png',dark:'/brand/majaal/majaal-mark-light.png'},
@@ -30,8 +31,9 @@ export function useTheme(userId){
  const toggle=()=>setTheme(t=>{const n=t==='light'?'dark':'light';try{localStorage.setItem('stap.theme',n);if(userId)localStorage.setItem('stap.theme.'+userId,n);}catch{}return n;});
  return [theme,toggle];
 }
-const ICONS={cycle:CalendarRange,teams:Building2,reports:TrendingUp,setup:Settings,planning:Archive,inbox:Inbox,activity:History,performance:TrendingUp,holding:Building2,legacy:Archive};
-function NavItems({items,view,onNav}){return items.map(([id,label])=>{const Icon=ICONS[id]||Target;return <button key={id} type="button" className={'rail-item'+(view===id?' active':'')} aria-current={view===id?'page':undefined} title={label} aria-label={label} onClick={()=>onNav(id)}><Icon size={20} aria-hidden="true"/><span className="rail-label">{label}</span></button>;});}
+const ICONS={home:Home,team:Users,split:Target,reviews:Inbox,monthly:CalendarRange,mytarget:Target,approve:CheckCircle2,explore:TrendingUp,tower:Gauge,data:Database,users:UserCog,audit:History,cycle:CalendarRange,teams:Building2,reports:TrendingUp,setup:Settings,planning:Archive,inbox:Inbox,activity:History,performance:TrendingUp,holding:Building2,legacy:Archive};
+// An item is [id, label] or [id, label, {locked, reason}]: a step that is not open yet stays visible, greyed, with why (D-84).
+function NavItems({items,view,onNav}){return items.map(([id,label,x={}])=>{const Icon=ICONS[id]||Target,locked=!!x.locked;return <button key={id} type="button" className={'rail-item'+(view===id?' active':'')+(locked?' locked':'')} aria-current={view===id?'page':undefined} aria-disabled={locked||undefined} title={locked?`${label}: ${x.reason}`:label} aria-label={locked?`${label}. ${x.reason}`:label} onClick={()=>{if(!locked)onNav(id);}}><Icon size={20} aria-hidden="true"/><span className="rail-label rail-text"><span>{label}</span>{locked?<small className="rail-reason">{x.reason}</small>:null}</span></button>;});}
 export function AppShell({session,items,view,onNav,title,tools,theme,onTheme,onLogout,busy,children}){
  const {t}=useT();
  const [drawer,setDrawer]=useState(false);

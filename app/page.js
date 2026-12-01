@@ -17,14 +17,14 @@ import {request,errorOf,onOffline,reachable} from './net.js';
 import {AppShell,AuthLayout,useTheme} from './shell.js';
 import CyclePage from './cycle/cycle-page.js';
 import {LocaleProvider,useT} from './i18n.js';
+import {menuFor,activeItem} from '../lib/ux/flow.mjs';
 // The planning cycle is the planning workspace for every role. The earlier 2027 cascade (planning, inbox) is
 // deprecated (DECISIONS.md D-21) and stays reachable for the Admin only, from Admin setup → Legacy tools; it is not in
 // the sidebar, so nobody mistakes it for the planning cycle (D-69).
-const NAVS=['cycle','planning','inbox','teams','reports','setup','activity'].map(id=>[id,'nav.'+id]);   // labels from the EN/AR messages (D-81)
 const allowed=(id,role)=>['setup','activity','planning','inbox'].includes(id)?role==='Admin':role==='Salesperson'?id==='cycle':true;
 const home=()=>'cycle';
-const LEGACY=['planning','inbox'];
-const SETUP_TABS=['plans','org','rules','accounts','import','history','email','legacy'].map(id=>[id,'setup.tab.'+id]);
+// D-84: the Admin's "Advanced" pages (kept until the new flow is verified, slice 10) include Teams and Reports
+const SETUP_TABS=[...['plans','org','rules','accounts','import','history','email','legacy'].map(id=>[id,'setup.tab.'+id]),['teams','nav.teams'],['reports','nav.reports']];
 function Field({name,label,form,setForm,type='text',required=false}){return <div className="field"><label htmlFor={'f-'+name}>{label}</label><input id={'f-'+name} type={type} value={form[name]??''} required={required} autoComplete={type==='password'?'new-password':'off'} onChange={e=>setForm(f=>({...f,[name]:e.target.value}))}/></div>;}
 function EmailStatus({api}){
  const {t}=useT();
@@ -43,7 +43,7 @@ function LegacyTools({onOpen}){
 export default function App(){return <LocaleProvider><StapApp/></LocaleProvider>;}
 function StapApp(){
  const {t}=useT();
- const [ready,setReady]=useState(false),[needsSetup,setNeedsSetup]=useState(false),[session,setSession]=useState(null),[view,setView]=useState('cycle'),[tab,setTab]=useState('plans');
+ const [ready,setReady]=useState(false),[needsSetup,setNeedsSetup]=useState(false),[session,setSession]=useState(null),[view,setView]=useState('cycle'),[tab,setTab]=useState('plans'),[cycleTab,setCycleTab]=useState(null),[info,setInfo]=useState(null);
  const [error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[focus,setFocus]=useState(null),[offline,setOffline]=useState(false),[reload,setReload]=useState(0);
  const [auth,setAuth]=useState({name:'',email:'',password:''}),[pw,setPw]=useState({current:'',password:'',repeat:''});
  const [theme,toggleTheme]=useTheme(session?.user?.id);
@@ -61,16 +61,20 @@ function StapApp(){
  const signIn=e=>{e.preventDefault();run(async()=>{await api(needsSetup?'setup':'login',{method:'POST',data:auth});const s=await (await request('/api/session')).json();setNeedsSetup(false);setSession(s);setAuth({name:'',email:'',password:''});setView(home(s.role));});};
  const choosePassword=e=>{e.preventDefault();run(async()=>{if(pw.password!==pw.repeat)throw Error('The two new passwords are not the same.');await api('password',{method:'POST',data:{current:pw.current,password:pw.password}});setPw({current:'',password:'',repeat:''});setSession(await api('session'));setMessage('Your password is set. Use it from now on.');});};
  const logout=()=>run(async()=>{await api('logout',{method:'POST',data:{}});setSession(null);setFocus(null);});
- const changeRole=role=>run(async()=>{const s=await api('session',{role});setSession(s);setView(home(role));setFocus(null);});
+ const changeRole=role=>run(async()=>{const s=await api('session',{role});setSession(s);setView(home(role));setCycleTab(null);setInfo(null);setFocus(null);});
  const openNode=id=>{setFocus(id);setView('planning');};
  if(!ready)return <main className="auth"><div className="auth-inner"><div className="skeleton-stack"><div className="ps-skeleton" role="status" aria-label="Starting STAP" style={{height:220}}/></div></div></main>;
  if(!session)return <AuthLayout title={needsSetup?'Set up the local Admin':'Sign in to STAP'} subtitle={needsSetup?'Create your own administrator account. No default password is provided.':'Sales Target Planning · Ben Moussa Holding'} foot="People STAP · Sales Target Planning">{banner}{error?<div className="notice error" role="alert">{error}</div>:null}<form onSubmit={signIn}>{needsSetup?<Field name="name" label="Your name" form={auth} setForm={setAuth} required/>:null}<Field name="email" label="Email" form={auth} setForm={setAuth} type="email" required/><Field name="password" label={needsSetup?'Password (at least 12 characters)':'Password'} form={auth} setForm={setAuth} type="password" required/><button className="primary" disabled={busy} type="submit">{busy?'Please wait…':needsSetup?'Create the Admin':'Sign in'}</button></form></AuthLayout>;
  if(session.mustChangePassword)return <AuthLayout title="Choose your own password" subtitle={`Signed in as ${session.user.name}. The one-time password you were given only lets you set a new one.`} foot="People STAP · Sales Target Planning">{banner}{error?<div className="notice error" role="alert">{error}</div>:null}<form onSubmit={choosePassword}><Field name="current" label="One-time password" form={pw} setForm={setPw} type="password" required/><Field name="password" label="New password (at least 12 characters)" form={pw} setForm={setPw} type="password" required/><Field name="repeat" label="New password again" form={pw} setForm={setPw} type="password" required/><button className="primary" disabled={busy} type="submit">{busy?'Please wait…':'Set my password'}</button></form><button className="ghost" type="button" onClick={logout}>Sign out</button></AuthLayout>;
- const items=NAVS.filter(([id])=>allowed(id,session.role)&&!LEGACY.includes(id)).map(([id,k])=>[id,t(k)]),v=allowed(view,session.role)?view:home(session.role),title=t('nav.'+v);
+ // D-84: one menu per role (max 5); steps not open yet are greyed with the reason (the server still enforces it)
+ const menu=menuFor(session.role,{status:info?.status??null,published:info?.targetPublished??true,hasReviews:info?.hasReviews??true});
+ const items=menu.map(m=>[m.id,t(m.label),{locked:m.locked,reason:m.reason?t(m.reason):''}]),v=allowed(view,session.role)?view:home(session.role);
+ const current=activeItem(menu,{view:v,tab:cycleTab,setupTab:tab}),title=current?t('menu.'+current):t('nav.'+v);
+ const go=id=>{const m=menu.find(x=>x.id===id);if(!m||m.locked)return;setView(m.view);if(m.tab)setCycleTab(m.tab);if(m.setupTab)setTab(m.setupTab);setError('');setFocus(null);};
  const tools=session.roles.length>1?<select aria-label="Acting business role" value={session.role} onChange={e=>changeRole(e.target.value)}>{session.roles.map(r=><option key={r}>{r}</option>)}</select>:null;
- return <AppShell session={session} items={items} view={v} onNav={id=>{setView(id);setError('');if(id!=='planning')setFocus(null);}} title={title} tools={tools} theme={theme} onTheme={toggleTheme} onLogout={logout} busy={busy}>
+ return <AppShell session={session} items={items} view={current} onNav={go} title={title} tools={tools} theme={theme} onTheme={toggleTheme} onLogout={logout} busy={busy}>
   {banner}{error?<div className="notice error" role="alert">{error}</div>:null}{message?<div className="notice" role="status">{message}</div>:null}
-  <Fragment key={reload}>{v==='cycle'?<CyclePage key={session.role} api={api} session={session} onAdminSetup={t=>{setView('setup');setTab(t);}}/>
+  <Fragment key={reload}>{v==='cycle'?<CyclePage key={session.role} api={api} session={session} tab={cycleTab} onTab={setCycleTab} onInfo={setInfo} onAdminSetup={t=>{setView('setup');setTab(t);}}/>
   :v==='planning'?<PlanningPage key={session.role} api={api} session={session} focus={focus} onFocus={setFocus}/>
   :v==='inbox'?<InboxPage key={session.role} api={api} session={session} onOpen={openNode} onPlan={()=>openNode(null)}/>
   :v==='teams'?<TeamsPage key={session.role} api={api} scope={session.scope}/>
@@ -78,6 +82,6 @@ function StapApp(){
   :v==='activity'?<ActivityPage api={api} role={session.role}/>
   :<><div className="pagehead"><div><h1>{t('nav.setup')}</h1><div className="sub">{t('setup.sub')}</div></div></div>
    <div className="tabs">{SETUP_TABS.map(([k,l])=><button key={k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t(l)}</button>)}</div>
-   {tab==='plans'?<PlansPanel api={api}/>:tab==='org'?<OrgPanel api={api}/>:tab==='rules'?<RulesPanel api={api}/>:tab==='accounts'?<AccountsPanel api={api} self={session.user.id}/>:tab==='import'?<ImportPanel api={api}/>:tab==='history'?<HistoryPanel api={api} role={session.role}/>:tab==='legacy'?<LegacyTools onOpen={setView}/>:<EmailStatus api={api}/>}</>}</Fragment>
+   {tab==='plans'?<PlansPanel api={api}/>:tab==='org'?<OrgPanel api={api}/>:tab==='rules'?<RulesPanel api={api}/>:tab==='accounts'?<AccountsPanel api={api} self={session.user.id}/>:tab==='import'?<ImportPanel api={api}/>:tab==='history'?<HistoryPanel api={api} role={session.role}/>:tab==='legacy'?<LegacyTools onOpen={setView}/>:tab==='teams'?<TeamsPage api={api} scope={session.scope}/>:tab==='reports'?<ReportsPage api={api} role={session.role}/>:<EmailStatus api={api}/>}</>}</Fragment>
  </AppShell>;
 }

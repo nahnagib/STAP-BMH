@@ -187,3 +187,9 @@ Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test 
 - [x] `tests/cycle-submit-gate.test.mjs` (7, all fail on the old code); older tests moved to the new order (teams → managers → director); npm test 213/213, lint, build OK
 - Not yet done: the UI shows the new reasons as text in the existing allocation page only (new pages come in Part B). Production DB untouched (no migration).
 - Next: Part B slice 1 — shared layout, role navigation, number formatting, Stepper component (`docs/specs/ux-redesign.md` §Part B).
+
+## UX redesign — slice 1: layout, role menus, numbers, stepper (2026-12-01) ✅ (D-84)
+- [x] `lib/ux/flow.mjs` (menuFor, stepperFor), `app/stepper.js` + `app/flow.css`, greyed menu items with reasons (shell), page.js driven by the role menu, cycle page controlled by it; `lydPlain` one formatter; summary `hasReviews`, `workforceDone`
+- [x] `tests/ux-flow.test.mjs` (8); npm test 222/222; lint, build OK; screenshots `docs/implementation/screenshots/s1-*` (EN/AR, 1440/900, Director/Manager/Admin) checked and fixed
+- Open: Home still shows the old dashboard under the stepper (slice 2); Explore = Reports page until slice 7.
+- Next: slice 2 — Home + waiting screen.

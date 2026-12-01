@@ -11,6 +11,8 @@ import AllocationTab from './allocation-tab.js';
 import ReviewsTab from './reviews-tab.js';
 import {DashboardTab,MonthlyTab,AuditTab,MineTab} from './reports-tabs.js';
 import SetupGuide from './setup-guide.js';
+import Stepper from '../stepper.js';
+import {stepperFor,FIELD_ROLES} from '../../lib/ux/flow.mjs';
 import './cycle.css';
 
 const STEPS=['ADMIN_SETUP','WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW','ADMIN_REVIEW','PENDING_CCO','PENDING_CFO','PENDING_CEO','FINALIZED'];
@@ -30,19 +32,25 @@ function nextStep(t,role,status){
   :['Director','Sales Manager','Team Leader'].includes(role)?`next.owner.${status}`:['CCO','CFO','CEO'].includes(role)&&status==='PENDING_'+role?'next.exec.mine':null;
  return k&&has(k)?t(k):t('next.wait',{status:t('status.'+status)});
 }
-export default function CyclePage({api,session,onAdminSetup}){
+export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAdminSetup}){
  const {t}=useT(),act=useAction();
- const [cycles,setCycles]=useState(null),[data,setData]=useState(null),[tab,setTab]=useState(null),[nonce,setNonce]=useState(0);
+ const [cycles,setCycles]=useState(null),[data,setData]=useState(null),[own,setOwn]=useState(null),[tabState,setTabState]=useState(null),[nonce,setNonce]=useState(0);
+ // the sidebar menu chooses the tab (D-84); without it the page keeps its own
+ const tab=navTab??tabState,setTab=x=>{setTabState(x);onTab?.(x);};
+ const field=FIELD_ROLES.includes(session.role);
  const [sel,setSel]=useState(()=>{try{return localStorage.getItem('stap.plan');}catch{return null;}});   // the chosen plan (D-82)
  const tabs=TABS_BY_ROLE[session.role]||[];
  const load=useCallback(async()=>{
   const list=await api('cycles');setCycles(list);
   const pick=list.find(x=>x.id===sel)||list.find(x=>x.state==='ACTIVE')||list[0];
-  if(pick)setData(await api('cycles/'+pick.id));else setData(null);
+  const d=pick?await api('cycles/'+pick.id):null;setData(d);
+  // the person's own plan status for the stepper (only once their target is published: the server locks it before)
+  if(d&&field&&d.cycle.targetPublished){const mine=await api(`cycles/${d.cycle.id}/scopes`);setOwn(mine.find(x=>x.allocates&&x.status)||mine.find(x=>x.allocates)||null);}else setOwn(null);
  },[api,sel]);
  const choose=id=>{try{localStorage.setItem('stap.plan',id);}catch{}setSel(id);};
  useEffect(()=>{act.run(load);},[load,nonce]);
  useEffect(()=>{if(!tab||!tabs.includes(tab))setTab(tabs[0]||null);},[session.role]);
+ useEffect(()=>{if(data?.cycle)onInfo?.({status:data.cycle.status,targetPublished:data.cycle.targetPublished,hasReviews:data.cycle.hasReviews,workforceDone:data.cycle.workforceDone});},[data]);
  const refresh=()=>setNonce(n=>n+1);
  if(!cycles)return <div className="cycle"><Notice error={act.error}/>{t('common.loading')}</div>;
  const c=data?.cycle,idx=c?STEPS.indexOf(c.status):-1;
@@ -53,11 +61,13 @@ export default function CyclePage({api,session,onAdminSetup}){
   <Notice error={act.error}/>
   {c?.state==='ARCHIVED'?<div className="notice warn" role="status">{t('plans.archivedNote')}</div>:null}
   {!c?(session.role==='Admin'?<CreateCycle api={api} onDone={refresh}/>:<p>{t('cycle.none')}</p>):<>
-   <ol className="stepper" aria-label={t('app.cycle')}>{STEPS.map((s,i)=><li key={s} className={i<idx?'done':i===idx?'current':''} aria-current={i===idx?'step':undefined}>{t('status.'+s)}</li>)}</ol>
+   {field?<Stepper steps={stepperFor(session.role,{status:c.status,published:c.targetPublished,scopeStatus:own?.status??null,workforceDone:c.workforceDone})}/>
+    :<ol className="stepper" aria-label={t('app.cycle')}>{STEPS.map((s,i)=><li key={s} className={i<idx?'done':i===idx?'current':''} aria-current={i===idx?'step':undefined}>{t('status.'+s)}</li>)}</ol>}
    {session.role==='Admin'&&c.status==='ADMIN_SETUP'&&['dashboard','setup'].includes(tab)
     ?<SetupGuide api={api} data={data} onOpen={setTab} onAccounts={()=>onAdminSetup?.('accounts')} onChange={refresh}/>
     :<div className="notice next-step" role="status"><strong>{t('next.title')}:</strong> {nextStep(t,session.role,c.status)}</div>}
-   {tabs.length>1?<div className="tabs" role="tablist">{tabs.map(k=><button key={k} role="tab" aria-selected={tab===k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t('tab.'+k)}</button>)}</div>:null}
+   {/* field roles move with the sidebar menu; the Admin keeps the old tabs as "Advanced" and the executives as secondary views until slices 7–8 */}
+   {tabs.length>1&&!field?<div className="tabs" role="tablist" aria-label={session.role==='Admin'?t('menu.advanced'):undefined}>{session.role==='Admin'?<span className="tabs-label">{t('menu.advanced')}:</span>:null}{tabs.map(k=><button key={k} role="tab" aria-selected={tab===k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t('tab.'+k)}</button>)}</div>:null}
    {tab==='setup'?<SetupTab api={api} data={data} onChange={refresh}/>
    :tab==='matrix'?<MatrixTab api={api} data={data} session={session} onChange={refresh}/>
    :tab==='workforce'?<WorkforceTab api={api} data={data} session={session} onChange={refresh}/>
