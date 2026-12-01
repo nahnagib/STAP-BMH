@@ -213,3 +213,9 @@ Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test 
 ## Review fixes + download speed (2026-12-01) ✅ (D-87)
 - [x] History template and activity export sped up (budget stays 1 s); Home target figures, step 1 done only with figures, "waiting for <name>", manager Reviews greyed; compact My Team rows with "⋯" menu, collapsible groups, strength in the edit panel; no "What to do next" bar for field roles
 - [x] npm test 232/232 (smoke included); build OK; s2/s3 screenshots retaken (waiting-screen shots still show the older title)
+
+## finish-stap Step 2 — Rename the ranks ✅ (commit d962de2, D-89)
+- Done: labels only — Mid → Executive Sales, Senior → Senior / Assistant, Team Leader → Manager, Sales Manager → Senior Manager (EN + AR); one map (grade.* / acc.role.* + gradeLabel/roleLabel) in menus, badges, user chip, accounts, audit/activity (incl. Excel), legacy Admin pages, server messages. No migration.
+- Verified: lint OK · `npm test` 236/236 (incl. new tests/rank-labels.test.mjs) · build OK.
+- Next: slice 4 Split Target in Excel style (finish-stap Step 3); the WIP is back as uncommitted changes.
+- Open: business to confirm the Arabic labels (تنفيذي مبيعات · أول / مساعد · مدير · مدير أول); legacy Lead grade keeps "Lead"/"قيادي".
