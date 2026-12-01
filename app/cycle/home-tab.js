@@ -3,11 +3,12 @@
 // one big button for the next action, what was sent back (comment in full), and who we are still waiting on with
 // "Send reminder". Before the target is published: the waiting screen and nothing else. Decisions come from
 // lib/ux/flow.mjs (homeFor); the data from GET /cycles/:id/home; the server enforces everything.
-import {useEffect,useState} from 'react';
+import {useState} from 'react';
 import {Clock,CornerUpLeft,Hourglass,ArrowRight,Bell,CheckCircle2} from 'lucide-react';
 import {useT} from '../i18n.js';
 import {Notice,useAction} from './common.js';
 import {homeFor,daysSince} from '../../lib/ux/flow.mjs';
+import {lydPlain,lydShort} from '../../lib/format.mjs';
 import {DashboardTab} from './reports-tabs.js';
 import '../flow.css';
 
@@ -20,20 +21,27 @@ export function WaitingScreen(){
 }
 const since=(t,at)=>{const d=daysSince(at);return d===null?'':d===0?t('home.waitingOn.today'):t('home.waitingOn.days',{n:d});};
 
-export default function HomeTab({api,data,session,steps,onGo,onChange}){
- const {t,date}=useT(),act=useAction(),c=data.cycle,[h,setH]=useState(null),[figures,setFigures]=useState(false),[nonce,setNonce]=useState(0);
- useEffect(()=>{act.run(async()=>setH(await api(`cycles/${c.id}/home`)));},[c.id,data,nonce]);
+// The target given to me, per company-channel and in total: short form, full value on hover (D-87).
+function Targets({h,cur}){
+ const {t,company}=useT(),full=v=>v===null?t('home.target.none'):`${lydPlain(v)} ${cur}`,short=v=>v===null?t('home.target.none'):`${lydShort(v)} ${cur}`;
+ const rows=h.targets.filter(x=>x.value!==null);if(!rows.length)return null;
+ return <div className="home-targets" aria-label={t('home.target.title')}>{rows.map(x=><div key={x.node+x.cell} className="ht-cell" title={full(x.value)}><span>{company(x.company)} · {x.channel}</span><strong>{short(x.value)}</strong></div>)}
+  {rows.length>1?<div className="ht-cell ht-total" title={full(h.targetTotal)}><span>{t('home.target.total')}</span><strong>{short(h.targetTotal)}</strong></div>:null}</div>;
+}
+export default function HomeTab({api,data,session,steps,home:h,onGo,onChange}){
+ const {t,date}=useT(),act=useAction(),c=data.cycle,[figures,setFigures]=useState(false);
  if(!h)return <Notice error={act.error}/>;
  const chan=id=>data.cells.find(x=>x.channelId===id)?.channel??null;
  const plan=homeFor(session.role,{status:c.status,steps,home:h.mine?{...h,mine:h.mine.map(m=>({...m,channel:chan(m.channelId)}))}:h});
  if(plan.waiting)return <WaitingScreen/>;
  const first=(session.user?.name||'').split(' ')[0];
  const cooling=w=>!!w.lastReminder&&Date.now()-new Date(w.lastReminder).getTime()<h.reminderCooldownHours*3600e3;
- const remind=w=>act.run(async()=>{await api(`cycles/${c.id}/remind`,{method:'POST',data:{node:w.node}});setNonce(n=>n+1);},t('home.remind.done',{name:w.owner||w.name}));
+ const remind=w=>act.run(async()=>{await api(`cycles/${c.id}/remind`,{method:'POST',data:{node:w.node}});onChange?.();},t('home.remind.done',{name:w.owner||w.name}));
  return <div className="home stack">
   <section className="home-hero">
    <p className="home-hello">{t('home.hello',{name:first})}</p>
    <p className="home-sentence">{t(plan.sentence.key,plan.sentence.params)}</p>
+   <Targets h={h} cur={c.config?.currency||'LYD'}/>
    {plan.primary?<button type="button" className="primary home-go" onClick={()=>onGo(plan.primary.to)}>{t(plan.primary.label)} <ArrowRight size={18} className="flip-rtl" aria-hidden="true"/></button>:null}
   </section>
   <Notice error={act.error} message={act.message}/>

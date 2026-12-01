@@ -2,7 +2,7 @@
 // cycle summary fields the menu needs. Pure functions (no browser); one API check of the summary.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {menuFor,activeItem,stepperFor,currentStep,homeFor,daysSince,menuTarget} from '../lib/ux/flow.mjs';
+import {menuFor,activeItem,stepperFor,currentStep,homeFor,daysSince,menuTarget,targetShownOf} from '../lib/ux/flow.mjs';
 import {lydPlain,lydShort} from '../lib/format.mjs';
 import {translate,MESSAGES} from '../lib/i18n/messages.mjs';
 import {cycleWorld,completeWorkforce,ok} from './cycle-world.mjs';
@@ -14,7 +14,9 @@ test('menus follow the spec table, at most 5 items, Reviews only for people with
  const open={status:'TARGET_ALLOCATION',published:true};
  assert.deepEqual(ids(menuFor('Director',open)),['home','team','split','reviews','monthly']);
  assert.deepEqual(ids(menuFor('Sales Manager',open)),['home','split','reviews','monthly']);
- assert.deepEqual(ids(menuFor('Sales Manager',{...open,hasReviews:false})),['home','split','monthly']);
+ // D-87: a manager always sees Reviews — greyed, with the reason, when nobody sends them a plan
+ const mr=menuFor('Sales Manager',{...open,hasReviews:false});
+ assert.deepEqual(ids(mr),['home','split','reviews','monthly']);assert.deepEqual([mr[2].locked,mr[2].reason],[true,'lock.noReviews']);
  assert.deepEqual(ids(menuFor('Team Leader',{...open,hasReviews:false})),['home','split','monthly']);
  assert.deepEqual(ids(menuFor('Salesperson',open)),['mytarget']);
  for(const r of ['CCO','CFO','CEO'])assert.deepEqual(ids(menuFor(r,open)),['approve','explore']);
@@ -104,4 +106,20 @@ test('home — waiting, team, split, waiting on others, returned, review, submit
  for(const k of ['team','split','reviews','monthly'])assert.ok(menuTarget(k).tab,k);
  assert.equal(daysSince(null),null);assert.equal(daysSince('2026-12-01T08:00:00Z',Date.parse('2026-12-04T09:00:00Z')),3);
  for(const k of ['home.s.waiting','home.s.team','home.s.split','home.s.returned','home.act.split','home.remind','home.waitingOn.title'])assert.notEqual(translate('ar',k),translate('en',k),k);
+});
+
+// D-87: step 1 is done only once the target figures are shown; until then Home names whom we wait for
+test('home — a manager without a target yet waits for the named director; step 1 stays current', ()=>{
+ const home={published:true,mine:[{name:'Majaal B2B',channel:'B2B'}],targets:[{value:null}],upstream:{role:'Director',name:'Mohamed Eljhawi'},returned:[],toReview:[],waiting:[]};
+ assert.equal(targetShownOf(home),false);
+ let steps=stepperFor('Sales Manager',{status:'WORKFORCE_PLANNING',published:true,scopeStatus:null,targetShown:false});
+ assert.deepEqual(states(steps).slice(0,2),['target:current','split:locked']);
+ let h=homeFor('Sales Manager',{status:'WORKFORCE_PLANNING',steps,home});
+ assert.deepEqual([h.sentence.key,h.sentence.params.name,h.primary],['home.s.waitFor.team.name','Mohamed Eljhawi',null]);
+ assert.match(translate('en',h.sentence.key,h.sentence.params),/Waiting for Mohamed Eljhawi to finish team planning/);
+ steps=stepperFor('Team Leader',{status:'TARGET_ALLOCATION',published:true,scopeStatus:'NOT_STARTED',targetShown:false});
+ h=homeFor('Team Leader',{status:'TARGET_ALLOCATION',steps,home});assert.equal(h.sentence.key,'home.s.waitFor.split.name');
+ const given={...home,targets:[{value:'100.000000'}]};assert.equal(targetShownOf(given),true);
+ steps=stepperFor('Team Leader',{status:'TARGET_ALLOCATION',published:true,scopeStatus:'NOT_STARTED',targetShown:true});
+ assert.deepEqual(states(steps).slice(0,2),['target:done','split:current']);
 });

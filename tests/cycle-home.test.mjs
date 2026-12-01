@@ -31,6 +31,13 @@ test('during team planning: my own plan is listed, nobody is waited on yet, remi
  assert.equal(h.mine[0].reviewer.role,'Admin');
  assert.deepEqual(h.waiting,[]);assert.deepEqual(h.returned,[]);
  assert.equal((await W.post('remind',{node:N.samar.id},S.Mohamed)).status,409);
+ // D-87: the director's target figures per company-channel (the published references) and their total
+ assert.deepEqual(h.targets.map(x=>[x.company,x.channel,x.value]).sort(),[['MAJAAL','B2C','300000.000000'],['TIKA','B2C','100000.000000']]);
+ assert.equal(h.targetTotal,'400000.000000');
+ // a team leader has no figure yet and waits for the named director
+ const s=await home(S.Samar);
+ assert.ok(s.targets.length&&s.targets.every(x=>x.value===null));assert.equal(s.targetTotal,null);
+ assert.equal(s.upstream.role,'Director');assert.ok(s.upstream.name);
 });
 
 test('while splitting: the director waits on the team leader and can remind her once per cooldown', async()=>{
