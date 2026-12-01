@@ -1,5 +1,9 @@
 # Progress
 
+> **Resume after power loss (2026-12-01):** lint OK (120 modules) · `npm test` 236/236 pass (incl. the uncommitted slice-4 WIP) · build OK.
+> Docker Desktop had to be restarted; the suite was slow (47 min) because each DB test file waited 30 s for the idle pool — `allowExitOnIdle` added (lib/db.mjs).
+> Step 1 of `docs/specs/finish-stap.md` was already done (D-87, f429907); slice 4 WIP (send-to-team, balance bars) kept and continued.
+
 Resume: read `CLAUDE.md`, this file and `DECISIONS.md`; run `npm test` first; continue from the first unchecked item.
 
 ## Phase 0 — Analysis ✅
