@@ -10,7 +10,6 @@ import {useT} from './i18n.js';
 import './cycle/cycle.css';
 const STATUS={no_password:'neutral',must_change:'warm',active:'',deactivated:'red'};
 const SCOPED=['Director','Sales Manager','Team Leader'];
-const roleKey=r=>'acc.role.'+r.replace(/\s/g,'');
 // The scope and the result of an action, from structured server data (D-81).
 function scopeText(t,company,d){
  if(!d)return '';
@@ -52,9 +51,8 @@ function PersonField({opt,value,set,id,label,exclude=null}){
 }
 const personData=v=>v.mode==='new'?{newPerson:{name:v.name}}:{employeeKey:Number(v.key)};
 export default function AccountsPanel({api,self}){
- const {t,locale,company}=useT();
+ const {t,locale,company,role:roleName}=useT();   // D-89: one rank-label map
  const when=v=>v?new Date(v).toLocaleString(locale==='ar'?'ar-LY':'en-GB',{timeZone:'Africa/Tripoli',dateStyle:'medium',timeStyle:'short'}):t('acc.never');
- const roleName=r=>t(roleKey(r));
  const [rows,setRows]=useState(null),[error,setError]=useState(''),[issue,setIssue]=useState(null),[busy,setBusy]=useState(false),[copied,setCopied]=useState(false),[add,setAdd]=useState({name:'',role:'CCO'}),[sellers,setSellers]=useState([]),[seller,setSeller]=useState('');
  const [opt,setOpt]=useState(null),[role,setRole]=useState({role:'Team Leader',person:{mode:'existing'},scope:{}}),[act,setAct]=useState(null),[note,setNote]=useState('');
  const actDialog=useRef();

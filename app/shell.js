@@ -35,7 +35,7 @@ const ICONS={home:Home,team:Users,split:Target,reviews:Inbox,monthly:CalendarRan
 // An item is [id, label] or [id, label, {locked, reason}]: a step that is not open yet stays visible, greyed, with why (D-84).
 function NavItems({items,view,onNav}){return items.map(([id,label,x={}])=>{const Icon=ICONS[id]||Target,locked=!!x.locked;return <button key={id} type="button" className={'rail-item'+(view===id?' active':'')+(locked?' locked':'')} aria-current={view===id?'page':undefined} aria-disabled={locked||undefined} title={locked?`${label}: ${x.reason}`:label} aria-label={locked?`${label}. ${x.reason}`:label} onClick={()=>{if(!locked)onNav(id);}}><Icon size={20} aria-hidden="true"/><span className="rail-label rail-text"><span>{label}</span>{locked?<small className="rail-reason">{x.reason}</small>:null}</span></button>;});}
 export function AppShell({session,items,view,onNav,title,tools,theme,onTheme,onLogout,busy,children}){
- const {t}=useT();
+ const {t,role:roleName}=useT();
  const [drawer,setDrawer]=useState(false);
  const [confirmUi,confirm]=useConfirm();
  const leave=async action=>{if(!window.dispatchEvent(new Event('stap-before-leave',{cancelable:true}))&&!(await confirm({title:'Leave with unsaved changes?',message:'Save your plan before leaving to keep your changes.',confirmLabel:'Leave without saving',danger:true})))return;action();};
@@ -54,7 +54,7 @@ export function AppShell({session,items,view,onNav,title,tools,theme,onTheme,onL
      <div className="header-tools">
       {tools}
       <button type="button" className="icon-button" onClick={onTheme} aria-label={theme==='light'?t('shell.dark'):t('shell.light')} title={theme==='light'?t('shell.dark'):t('shell.light')}>{theme==='light'?<Moon size={16} aria-hidden="true"/>:<Sun size={16} aria-hidden="true"/>}</button>
-      <div className="user-chip" title={`Signed in as ${session.user.name} · ${session.role}`}><span className="avatar" aria-hidden="true">{initials}</span><span className="who">{session.user.name}<small>{session.role}</small></span>
+      <div className="user-chip" title={`Signed in as ${session.user.name} · ${roleName(session.role)}`}><span className="avatar" aria-hidden="true">{initials}</span><span className="who">{session.user.name}<small>{roleName(session.role)}</small></span>
        <button type="button" className="icon-button" onClick={()=>leave(()=>{window.history.replaceState(null,'',window.location.pathname);onLogout();})} disabled={busy} aria-label={t('shell.signOut')} title={t('shell.signOut')}><LogOut size={17} aria-hidden="true"/></button></div>
      </div>
     </header>

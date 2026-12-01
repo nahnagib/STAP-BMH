@@ -23,26 +23,26 @@ export function OrgPanel({api}){
     <div className="field"><label htmlFor="t-seg">Segment</label><select id="t-seg" value={add.segment} onChange={e=>setAdd({...add,segment:e.target.value})}>{d.segments.map(s=><option key={s}>{s}</option>)}</select></div>
     <div className="field"><label htmlFor="t-reg">Region</label><select id="t-reg" value={add.region} onChange={e=>setAdd({...add,region:e.target.value})}>{d.regions.map(s=><option key={s}>{s}</option>)}</select></div>
     <div className="field"><label htmlFor="t-city">City (optional)</label><input id="t-city" value={add.city} onChange={e=>setAdd({...add,city:e.target.value})}/></div>
-    <div className="field"><label>&nbsp;</label><div className="actions"><button onClick={()=>setAdd(null)}>Cancel</button><button className="primary" onClick={()=>run(async()=>{await api('org/teams',{method:'POST',data:add});setAdd(null);},'Team added. It falls under its manager and director by the scope rules.')}>Add</button></div></div>
+    <div className="field"><label>&nbsp;</label><div className="actions"><button onClick={()=>setAdd(null)}>Cancel</button><button className="primary" onClick={()=>run(async()=>{await api('org/teams',{method:'POST',data:add});setAdd(null);},'Team added. It falls under its Senior Manager and Director by the scope rules.')}>Add</button></div></div>
     <p className="sub">The key's first part sets the company (MJ = Majaal, TK = Tika). Only selling B2B and B2C teams are part of STAP.</p></div>:null}
-   <div className="table-wrap"><table><thead><tr><th>Team</th><th>Company · segment</th><th>Region · city</th><th>Team leader</th><th>Sales manager (rule)</th><th>Director</th><th>Status</th><th/></tr></thead><tbody>
+   <div className="table-wrap"><table><thead><tr><th>Team</th><th>Company · segment</th><th>Region · city</th><th>{t('acc.role.TeamLeader')}</th><th>{t('acc.role.SalesManager')} (rule)</th><th>Director</th><th>Status</th><th/></tr></thead><tbody>
     {d.teams.map(t=>{const l=current(t);return <tr key={t.key}><td>{edit?.key===t.key?<input aria-label="Team name" value={edit.name} onChange={e=>setEdit({...edit,name:e.target.value})}/>:<strong>{t.display_name}</strong>}<small className="cell-note">{t.key}</small></td><td>{t.company} · {t.segment}</td>
      <td>{t.region} · {edit?.key===t.key?<input aria-label="City" value={edit.city||''} onChange={e=>setEdit({...edit,city:e.target.value})}/>:(t.city||'—')}</td>
      <td>{l?l.name:<span className="muted">None</span>}{t.leaders.length?<small className="cell-note">{t.leaders.map(x=>`${x.name} ${x.from.slice(0,10)} → ${x.to.slice(0,10)==='2099-12-31'?'open':x.to.slice(0,10)}`).join('; ')}</small>:null}</td>
      <td>{t.sales_manager||<span className="muted">{t.segment==='B2C'?'— (B2C)':'None'}</span>}</td><td>{t.director}</td><td>{t.active?<span className="badge">Active</span>:<span className="badge neutral">Inactive</span>}</td>
      <td><div className="actions">{edit?.key===t.key?<><button onClick={()=>setEdit(null)}>Cancel</button><button className="primary" onClick={()=>run(async()=>{await api('org/teams/'+t.key,{method:'POST',data:{name:edit.name,city:edit.city}});setEdit(null);},'Team saved.')}>Save</button></>
-      :<><button onClick={()=>setEdit({key:t.key,name:t.display_name,city:t.city})}>Edit</button><button onClick={()=>setLead({team:t.key,name:t.display_name,employee:l?.employee??'',from:today()})}>Team leader…</button>
+      :<><button onClick={()=>setEdit({key:t.key,name:t.display_name,city:t.city})}>Edit</button><button onClick={()=>setLead({team:t.key,name:t.display_name,employee:l?.employee??'',from:today()})}>Manager…</button>
       <button className={t.active?'danger':''} onClick={()=>run(()=>api('org/teams/'+t.key,{method:'POST',data:{active:!t.active}}),t.active?'Set inactive: it keeps its history and gets no new targets.':'Reactivated.')}>{t.active?'Set inactive':'Reactivate'}</button></>}</div></td></tr>;})}
    </tbody></table></div></section>
   {lead?<section className="panel"><div className="panel-head"><h2>{t('setup.h.leader',{name:lead.name})}</h2></div><div className="panel-body filter-grid">
-   <div className="field"><label htmlFor="l-emp">Person</label><select id="l-emp" value={lead.employee} onChange={e=>setLead({...lead,employee:e.target.value})}><option value="">No team leader</option>{d.people.filter(p=>p.status==='Active').map(p=><option key={p.key} value={p.key}>{p.name} ({p.key})</option>)}</select></div>
+   <div className="field"><label htmlFor="l-emp">Person</label><select id="l-emp" value={lead.employee} onChange={e=>setLead({...lead,employee:e.target.value})}><option value="">No Manager</option>{d.people.filter(p=>p.status==='Active').map(p=><option key={p.key} value={p.key}>{p.name} ({p.key})</option>)}</select></div>
    <div className="field"><label htmlFor="l-from">From (ValidFrom)</label><input id="l-from" type="date" value={lead.from} onChange={e=>setLead({...lead,from:e.target.value})}/></div>
-   <div className="field"><label>&nbsp;</label><div className="actions"><button onClick={()=>setLead(null)}>Cancel</button><button className="primary" onClick={()=>run(async()=>{await api('org/team-leaders',{method:'POST',data:{team:lead.team,employee:lead.employee===''?null:Number(lead.employee),from:lead.from}});setLead(null);},'Team leader saved. A new leader gets a login; issue the password under Accounts.')}>Save</button></div></div>
-   <p className="sub">The current leader's period ends the day before. Without a team leader, the next level up splits the team to seats.</p></div></section>:null}
+   <div className="field"><label>&nbsp;</label><div className="actions"><button onClick={()=>setLead(null)}>Cancel</button><button className="primary" onClick={()=>run(async()=>{await api('org/team-leaders',{method:'POST',data:{team:lead.team,employee:lead.employee===''?null:Number(lead.employee),from:lead.from}});setLead(null);},'Manager saved. A new Manager gets a login; issue the password under Accounts.')}>Save</button></div></div>
+   <p className="sub">The current Manager's period ends the day before. Without a Manager, the next level up splits the team to seats.</p></div></section>:null}
   <section className="panel"><div className="panel-head"><h2>{t('setup.h.scopeRules')}</h2></div><div className="table-wrap"><table><thead><tr><th>Person</th><th>Role</th><th>Covers</th><th>From</th></tr></thead><tbody>
    {d.directors.map((x,i)=><tr key={'d'+i}><td>{x.name}</td><td>Director</td><td>{x.segment}, both companies</td><td>{String(x.valid_from).slice(0,10)}</td></tr>)}
-   {d.rules.map((x,i)=><tr key={'m'+i}><td>{x.name}</td><td>Sales Manager</td><td>{x.company} {x.segment} · {x.region}</td><td>{String(x.valid_from).slice(0,10)}</td></tr>)}
-  </tbody></table></div><div className="footnote">Rule-based: a new team with the same company, segment and region falls under the manager automatically. B2C has no Sales Managers.</div></section>
+   {d.rules.map((x,i)=><tr key={'m'+i}><td>{x.name}</td><td>{t('acc.role.SalesManager')}</td><td>{x.company} {x.segment} · {x.region}</td><td>{String(x.valid_from).slice(0,10)}</td></tr>)}
+  </tbody></table></div><div className="footnote">Rule-based: a new team with the same company, segment and region falls under the Senior Manager automatically. B2C has no Senior Managers.</div></section>
  </>;
 }
 // Forecast and Prognosis coefficients (lib/projection.mjs). Each field: [key, label, hint].
@@ -51,17 +51,17 @@ const PROJ=[['seatGrowthWeight',"Weight of the seat's own growth",'0.5 = half se
  ['ramp1Months','Ramp-up step 1 · months',''],['ramp1','Ramp-up step 1 · factor','0.4 = 40%'],['ramp2Months','Ramp-up step 2 · months',''],['ramp2','Ramp-up step 2 · factor','0.7 = 70%'],
  ['blendForecast','Blended · Forecast weight','with Prognosis = 1'],['blendPrognosis','Blended · Prognosis weight',''],['indexMinPeople','People per rank for a data index','']];
 function ProjectionRules({p,set}){
- const f=(k,v)=>set({...p,[k]:v});
+ const {grade}=useT(),f=(k,v)=>set({...p,[k]:v});
  return <><h3>Forecast and Prognosis</h3><div className="filter-grid">
   {PROJ.map(([k,l,h])=><div className="field" key={k}><label htmlFor={'p-'+k}>{l}</label><input id={'p-'+k} inputMode="decimal" value={p[k]} onChange={e=>f(k,e.target.value)}/>{h?<small className="cell-note">{h}</small>:null}</div>)}
-  {['Junior','Mid','Senior','Lead'].map(k=><div className="field" key={k}><label htmlFor={'i-'+k}>Seniority index · {k}</label><input id={'i-'+k} inputMode="decimal" value={p.seniorityIndex[k]} onChange={e=>set({...p,seniorityIndex:{...p.seniorityIndex,[k]:e.target.value}})}/></div>)}
-  {['B2B','B2C'].map(k=><div className="field" key={k}><label htmlFor={'b-'+k}>Productivity basis · {k}</label><select id={'b-'+k} value={p.productivityBasis[k]} onChange={e=>set({...p,productivityBasis:{...p.productivityBasis,[k]:e.target.value}})}><option value="team">Branch / team</option><option value="manager">Sales manager</option><option value="segment">Segment</option></select></div>)}
+  {['Junior','Mid','Senior','Lead'].map(k=><div className="field" key={k}><label htmlFor={'i-'+k}>Seniority index · {grade(k)}</label><input id={'i-'+k} inputMode="decimal" value={p.seniorityIndex[k]} onChange={e=>set({...p,seniorityIndex:{...p.seniorityIndex,[k]:e.target.value}})}/></div>)}
+  {['B2B','B2C'].map(k=><div className="field" key={k}><label htmlFor={'b-'+k}>Productivity basis · {k}</label><select id={'b-'+k} value={p.productivityBasis[k]} onChange={e=>set({...p,productivityBasis:{...p.productivityBasis,[k]:e.target.value}})}><option value="team">Branch / team</option><option value="manager">Senior Manager</option><option value="segment">Segment</option></select></div>)}
  </div>
  <label className="checkrow"><input type="checkbox" checked={p.outliersOn} onChange={e=>f('outliersOn',e.target.checked)}/> Leave out outlier months (one-off deals) before annualising</label>
  <label className="checkrow"><input type="checkbox" checked={p.indexFromData} onChange={e=>f('indexFromData',e.target.checked)}/> Work the seniority index out from the 2025–2026 actuals, per segment, where a rank has enough people</label></>;
 }
 export function RulesPanel({api}){
- const {t}=useT();
+ const {t,grade}=useT();
  const [r,setR]=useState(null),[error,setError]=useState(''),[msg,setMsg]=useState('');
  useEffect(()=>{api('rules').then(setR).catch(e=>setError(e.message));},[api]);
  if(!r)return <div className="ps-skeleton" style={{height:160}}/>;
@@ -71,7 +71,7 @@ export function RulesPanel({api}){
   <div className="filter-grid">
    <div className="field"><label htmlFor="r-tol">Value tolerance · LYD</label><input id="r-tol" value={r.tolerance} onChange={e=>setR({...r,tolerance:e.target.value})}/></div>
    <div className="field"><label htmlFor="r-sug">Suggest split default</label><select id="r-sug" value={r.suggestDefault} onChange={e=>setR({...r,suggestDefault:e.target.value})}>{Object.entries(SUGGEST_TYPES).map(([k,l])=><option key={k} value={k}>{l[0].toUpperCase()+l.slice(1)}</option>)}</select></div>
-   {RANKS.map(k=><div className="field" key={k}><label htmlFor={'w-'+k}>Rank weight · {k}</label><input id={'w-'+k} value={r.rankWeights[k]??1} onChange={e=>setR({...r,rankWeights:{...r.rankWeights,[k]:e.target.value}})}/></div>)}
+   {RANKS.map(k=><div className="field" key={k}><label htmlFor={'w-'+k}>Rank weight · {grade(k)}</label><input id={'w-'+k} value={r.rankWeights[k]??1} onChange={e=>setR({...r,rankWeights:{...r.rankWeights,[k]:e.target.value}})}/></div>)}
   </div>
   <label className="checkrow"><input type="checkbox" checked={r.requireGroupSplit} onChange={e=>setR({...r,requireGroupSplit:e.target.checked})}/> Every send to the CCO also checks the Group split (B2B + B2C = Group target), so a sent segment's number cannot change later</label>
   <ProjectionRules p={r.projection} set={projection=>setR({...r,projection})}/>
@@ -88,8 +88,8 @@ export function RulesPanel({api}){
   <div className="actions"><button onClick={()=>setR({...r,patterns:[...r.patterns,{name:'',pct:evenBp().map(formatPct)}]})}>Add a pattern</button></div>
   <div className="actions"><button className="primary" onClick={async()=>{setError('');setMsg('');try{await api('rules',{method:'POST',data:r});setMsg('Planning rules saved.');}catch(e){setError(e.message);}}}>Save rules</button></div>
   <ul className="changes">
-   <li>Every split (Group → segments → managers → teams → seats) must be within ± the tolerance of its target in every month and for the year before it is released or submitted.</li>
+   <li>Every split (Group → segments → senior managers → teams → seats) must be within ± the tolerance of its target in every month and for the year before it is released or submitted.</li>
    <li>Suggest split shares a target by last year's plan of each line; a new seat without last year's plan gets the average, scaled by its rank weight. With "Rank weights" the shares follow the rank weights only.</li>
-   <li>Approval: Team Leader → Manager → Director → Admin (consistency check) → CCO → CFO → CEO. A rejection goes back one level with a comment. Changing an approved number reopens only its branch.</li>
+   <li>Approval: Manager → Senior Manager → Director → Admin (consistency check) → CCO → CFO → CEO. A rejection goes back one level with a comment. Changing an approved number reopens only its branch.</li>
   </ul></div></section>;
 }

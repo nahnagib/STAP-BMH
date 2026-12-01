@@ -25,7 +25,7 @@ function ReturnForm({api,c,scopes,fixed,onDone}){
    :<button disabled={act.busy||!f.comment.trim()||!f.node}>{t('rev.return')}</button>}<Notice message={act.message}/></form>;
 }
 export default function ReviewsTab({api,data,session,onChange}){
- const {t,date,locale}=useT(),act=useAction(),[ui,confirm]=useConfirm(),c=data.cycle;
+ const {t,date,locale,role:roleName}=useT(),act=useAction(),[ui,confirm]=useConfirm(),c=data.cycle;
  const [box,setBox]=useState(null),[gate,setGate]=useState(null),[nonce,setNonce]=useState(0);
  const refresh=()=>{setNonce(n=>n+1);onChange();};
  useEffect(()=>{act.run(async()=>{setBox(await api(`cycles/${c.id}/approvals`));if(session.role==='Admin'&&c.status==='ADMIN_REVIEW')setGate(await api(`cycles/${c.id}/gate`));else setGate(null);});},[c.id,c.version,nonce]);
@@ -57,9 +57,9 @@ export default function ReviewsTab({api,data,session,onChange}){
   <section className="panel"><div className="panel-head"><h2>{t('rev.executive')}</h2></div><div className="panel-body"><ol className="stepper">{box.executive.map(e=><li key={e.stage} className={e.status==='APPROVED'?'done':e.status==='PENDING'?'current':''}>{t('stage.'+e.stage)}{e.status?` · ${t('approval.'+e.status)}`:''}</li>)}</ol></div></section>
   {box.scopes.length?<section className="panel"><div className="panel-head"><h2>{t('rev.subordinates')}</h2></div><div className="panel-body"><ul className="team-list">{box.scopes.map(s=><li key={s.node}>{s.name} <small className="sub">{t('node.'+s.type)}</small> <Chip kind="scope" value={s.status}/></li>)}</ul></div></section>:null}
   {box.revisions.length?<section className="panel"><div className="panel-head"><h2>{t('rev.revisions')}</h2></div><div className="panel-body"><table><thead><tr><th>{t('rev.returnScope')}</th><th>{t('common.comment')}</th><th>{t('rev.by')}</th><th>{t('rev.when')}</th><th>{t('col.status')}</th></tr></thead>
-   <tbody>{box.revisions.map(r=><tr key={r.id}><td>{r.nodeName}</td><td>{r.comment}</td><td>{r.by} ({r.role})</td><td>{date(r.createdAt)}</td><td>{t('revision.'+r.status)!=='revision.'+r.status?t('revision.'+r.status):r.status}</td></tr>)}</tbody></table></div></section>:null}
+   <tbody>{box.revisions.map(r=><tr key={r.id}><td>{r.nodeName}</td><td>{r.comment}</td><td>{r.by} ({roleName(r.role)})</td><td>{date(r.createdAt)}</td><td>{t('revision.'+r.status)!=='revision.'+r.status?t('revision.'+r.status):r.status}</td></tr>)}</tbody></table></div></section>:null}
   <section className="panel"><div className="panel-head"><h2>{t('rev.versions')}</h2></div><div className="panel-body"><ul className="team-list">{box.versions.map(v=><li key={v.version}>{t('common.version',{v:v.version})} · {t('version.'+v.status)} · {v.reason} · {date(v.created_at)}</li>)}</ul></div></section>
   <section className="panel"><div className="panel-head"><h2>{t('rev.timeline')}</h2></div><div className="panel-body"><div className="table-wrap"><table><thead><tr><th>{t('rev.when')}</th><th>{t('rev.stage')}</th><th>{t('rev.returnScope')}</th><th>{t('col.status')}</th><th>{t('rev.by')}</th><th>{t('common.comment')}</th></tr></thead>
-   <tbody>{[...box.timeline].reverse().slice(0,200).map((x,i)=><tr key={i}><td>{date(x.at)}</td><td>{t('stage.'+x.stage)} · v{x.version}</td><td>{x.nodeName||t('group')}</td><td>{t('act.'+x.action,{role:x.role})}</td><td>{x.actor||'—'} ({x.role})</td><td>{x.comment||''}</td></tr>)}</tbody></table></div></div></section>
+   <tbody>{[...box.timeline].reverse().slice(0,200).map((x,i)=><tr key={i}><td>{date(x.at)}</td><td>{t('stage.'+x.stage)} · v{x.version}</td><td>{x.nodeName||t('group')}</td><td>{t('act.'+x.action,{role:roleName(x.role)})}</td><td>{x.actor||'—'} ({roleName(x.role)})</td><td>{x.comment||''}</td></tr>)}</tbody></table></div></div></section>
  </div>;
 }

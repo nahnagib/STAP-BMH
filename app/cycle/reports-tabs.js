@@ -59,7 +59,7 @@ export function MonthlyTab({api,data,session}){
    <tfoot><tr><th className="name-col">{t('matrix.total')}</th><td><Num v={r.total} cycle={c.config}/></td><td colSpan={12}/></tr></tfoot></table></div></div></section>;
 }
 export function AuditTab({api,data}){
- const {t,date}=useT(),act=useAction(),c=data.cycle,[f,setF]=useState({action:'',from:'',to:'',version:''}),[r,setR]=useState(null);
+ const {t,date,role:roleName}=useT(),act=useAction(),c=data.cycle,[f,setF]=useState({action:'',from:'',to:'',version:''}),[r,setR]=useState(null);
  const load=()=>act.run(async()=>{const q=new URLSearchParams(Object.entries(f).filter(([,v])=>v));setR(await api(`cycles/${c.id}/audit?${q}`));});
  useEffect(()=>{load();},[c.id]);
  return <section className="panel"><div className="panel-head"><h2>{t('tab.audit')}</h2></div><div className="panel-body stack"><Notice error={act.error}/>
@@ -69,7 +69,7 @@ export function AuditTab({api,data}){
    <input aria-label={t('audit.version')} placeholder={t('audit.version')} inputMode="numeric" value={f.version} onChange={e=>setF({...f,version:e.target.value})}/>
    <button>{t('audit.filter')}</button></form>
   {r?<div className="table-wrap"><table><thead><tr><th>{t('rev.when')}</th><th>{t('rev.by')}</th><th>{t('audit.action')}</th><th>{t('audit.entity')}</th><th>v</th><th>{t('common.comment')}</th><th>{t('audit.before')} / {t('audit.after')}</th></tr></thead>
-   <tbody>{r.rows.map(x=><tr key={x.id}><td>{date(x.created_at)}</td><td>{x.actor_name} ({x.acting_role})</td><td><code>{x.action}</code></td><td>{x.entity_type}</td><td>{x.plan_version??''}</td><td>{x.comment||''}</td>
+   <tbody>{r.rows.map(x=><tr key={x.id}><td>{date(x.created_at)}</td><td>{x.actor_name} ({roleName(x.acting_role)})</td><td><code>{x.action}</code></td><td>{x.entity_type}</td><td>{x.plan_version??''}</td><td>{x.comment||''}</td>
     <td><details><summary>JSON</summary><pre className="json">{JSON.stringify({before:x.before,after:x.after},null,1)}</pre></details></td></tr>)}</tbody></table></div>:null}
  </div></section>;
 }

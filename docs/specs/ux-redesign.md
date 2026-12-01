@@ -1,5 +1,7 @@
 # STAP — UX Redesign + Submission Gate Fix
 
+> **Rank names (D-89, 2026-12-01).** The screens now show new display names; codes are unchanged. Read this file with this mapping: Junior → Junior · Mid → **Executive Sales** (تنفيذي مبيعات) · Senior → **Senior / Assistant** (أول / مساعد) · Team Leader → **Manager** (مدير) · Manager / Sales Manager → **Senior Manager** (مدير أول) · Director → Director. Where this file says "Team Leader" the screen says "Manager"; where it says "Manager" or "Sales Manager" the screen says "Senior Manager".
+
 Read `CLAUDE.md`, `docs/specs/target-planning-2027.md`, `docs/implementation/PROGRESS.md` and `docs/implementation/DECISIONS.md` first.
 
 The calculations and workflow mostly work. The problem is that **a director was able to submit a channel plan whose employee targets do not add up to the reference target**, and the app is **too confusing for its real users**. Directors, managers and team leaders are sales people, not system people. They need to open the app and know straight away what to do next.

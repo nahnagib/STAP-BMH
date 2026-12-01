@@ -42,7 +42,7 @@ function LegacyTools({onOpen}){
 }
 export default function App(){return <LocaleProvider><StapApp/></LocaleProvider>;}
 function StapApp(){
- const {t}=useT();
+ const {t,role:roleName}=useT();
  const [ready,setReady]=useState(false),[needsSetup,setNeedsSetup]=useState(false),[session,setSession]=useState(null),[view,setView]=useState('cycle'),[tab,setTab]=useState('plans'),[cycleTab,setCycleTab]=useState(null),[info,setInfo]=useState(null);
  const [error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[focus,setFocus]=useState(null),[offline,setOffline]=useState(false),[reload,setReload]=useState(0);
  const [auth,setAuth]=useState({name:'',email:'',password:''}),[pw,setPw]=useState({current:'',password:'',repeat:''});
@@ -71,7 +71,7 @@ function StapApp(){
  const items=menu.map(m=>[m.id,t(m.label),{locked:m.locked,reason:m.reason?t(m.reason):''}]),v=allowed(view,session.role)?view:home(session.role);
  const current=activeItem(menu,{view:v,tab:cycleTab,setupTab:tab}),title=current?t('menu.'+current):t('nav.'+v);
  const go=id=>{const m=menu.find(x=>x.id===id);if(!m||m.locked)return;setView(m.view);if(m.tab)setCycleTab(m.tab);if(m.setupTab)setTab(m.setupTab);setError('');setFocus(null);};
- const tools=session.roles.length>1?<select aria-label="Acting business role" value={session.role} onChange={e=>changeRole(e.target.value)}>{session.roles.map(r=><option key={r}>{r}</option>)}</select>:null;
+ const tools=session.roles.length>1?<select aria-label="Acting business role" value={session.role} onChange={e=>changeRole(e.target.value)}>{session.roles.map(r=><option key={r} value={r}>{roleName(r)}</option>)}</select>:null;
  return <AppShell session={session} items={items} view={current} onNav={go} title={title} tools={tools} theme={theme} onTheme={toggleTheme} onLogout={logout} busy={busy}>
   {banner}{error?<div className="notice error" role="alert">{error}</div>:null}{message?<div className="notice" role="status">{message}</div>:null}
   <Fragment key={reload}>{v==='cycle'?<CyclePage key={session.role} api={api} session={session} tab={cycleTab} onTab={setCycleTab} onInfo={setInfo} onAdminSetup={t=>{setView('setup');setTab(t);}}/>

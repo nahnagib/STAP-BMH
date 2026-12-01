@@ -3,7 +3,7 @@
 // direction and language follow it. Numbers, money, percentages and dates are formatted for the locale.
 // Formatting is display only: every authoritative number comes from the server as a decimal string.
 import {createContext,useContext,useEffect,useMemo,useState} from 'react';
-import {translate} from '../lib/i18n/messages.mjs';
+import {translate,roleLabel,gradeLabel} from '../lib/i18n/messages.mjs';
 
 const Ctx=createContext(null);
 const read=()=>{try{return localStorage.getItem('stap.locale')==='ar'?'ar':'en';}catch{return 'en';}};
@@ -22,7 +22,8 @@ function makeT(locale,setLocale){
  const pct=(s,dp=1)=>s===null||s===undefined||s===''?t('common.na'):`${num(s,dp)}%`;
  const date=s=>{if(!s)return t('common.na');const d=new Date(String(s).length===10?s+'T00:00:00Z':s);return d.toLocaleDateString(tag,{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'});};
  const company=code=>t('company.'+code);
- return {locale,dir:locale==='ar'?'rtl':'ltr',t,num,money,pct,date,company,toggle:()=>setLocale(locale==='ar'?'en':'ar')};
+ const role=r=>roleLabel(locale,r),grade=g=>gradeLabel(locale,g);   // D-89: rank labels
+ return {locale,dir:locale==='ar'?'rtl':'ltr',t,num,money,pct,date,company,role,grade,toggle:()=>setLocale(locale==='ar'?'en':'ar')};
 }
 export function useT(){return useContext(Ctx)||makeT('en',()=>{});}
 export function LanguageToggle(){const {t,toggle}=useT();return <button type="button" className="ghost lang-toggle" onClick={toggle} aria-label="Language / اللغة">{t('app.language')}</button>;}

@@ -105,8 +105,8 @@ test('the person changed segment: the seat\'s history is used instead',()=>{
 test('Planning rules: every coefficient is a checked setting',()=>{
  assert.deepEqual(projectionRules({}).seniorityIndex,DEFAULT_PROJECTION.seniorityIndex);
  assert.throws(()=>projectionRules({blendForecast:0.7,blendPrognosis:0.4}),/add up to 100%/);
- assert.throws(()=>projectionRules({seniorityIndex:{Mid:0}}),/Seniority index for Mid/);
- assert.throws(()=>projectionRules({productivityBasis:{B2C:'store'}}),/team, manager or segment/);
+ assert.throws(()=>projectionRules({seniorityIndex:{Mid:0}}),/Seniority index for Executive Sales/);
+ assert.throws(()=>projectionRules({productivityBasis:{B2C:'store'}}),/team, Senior Manager or segment/);
  assert.throws(()=>projectionRules({growthMin:0.1}),/Lowest growth/);
  assert.equal(projectionRules({ramp1:'0.5'}).ramp1,0.5);
 });

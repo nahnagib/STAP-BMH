@@ -4,6 +4,7 @@ import {request,errorOf} from './net.js';
 import {useEffect,useState,useCallback} from 'react';
 import {unitsText} from '../lib/format.mjs';
 import {Money} from './ux.js';
+import {roleLabel} from '../lib/i18n/messages.mjs';
 const when=v=>v?new Date(v).toLocaleString('en-GB',{timeZone:'Africa/Tripoli',dateStyle:'medium',timeStyle:'short'}):'—';
 export default function ActivityPage({api,role}){
  const [f,setF]=useState({year:'',plan:'',user:'',action:'',from:'',to:'',q:''}),[data,setData]=useState(null),[error,setError]=useState('');
@@ -25,7 +26,7 @@ export default function ActivityPage({api,role}){
    <div className="field"><label>&nbsp;</label><button onClick={()=>setF({year:'',plan:'',user:'',action:'',from:'',to:'',q:''})}>Clear filters</button></div>
   </div></section>
   <section className="panel"><div className="panel-head"><h2>Entries</h2><span className="scope">{data?`${data.rows.length.toLocaleString('en')}${data.rows.length===2000?'+ (showing the latest 2,000)':''} entries`:'Loading…'}</span></div><div className="table-wrap"><table className="grid log-table"><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Plan</th><th>From → to</th><th>Comment</th><th className="num">Plan value (LYD)</th><th className="num">Units</th></tr></thead><tbody>
-   {(data?.rows||[]).map(r=><tr key={r.id}><td className="nowrap">{when(r.created_at)}</td><td>{r.actor_name}<small className="cell-note">{r.actor_role}</small></td><td>{data.actions[r.action]||r.action}</td><td>{r.plan_name||'—'}</td><td>{r.from_stage||'—'}<small className="cell-note">→ {[r.to_stage,r.recipient_name].filter(Boolean).join(' · ')||'—'}</small></td><td className="wrap">{r.comment||'—'}</td><td className="num"><Money v={r.plan_value}/></td><td className="num">{r.plan_volume===null?'—':unitsText(r.plan_volume)}</td></tr>)}
+   {(data?.rows||[]).map(r=><tr key={r.id}><td className="nowrap">{when(r.created_at)}</td><td>{r.actor_name}<small className="cell-note">{roleLabel('en',r.actor_role)}</small></td><td>{data.actions[r.action]||r.action}</td><td>{r.plan_name||'—'}</td><td>{r.from_stage||'—'}<small className="cell-note">→ {[r.to_stage,r.recipient_name].filter(Boolean).join(' · ')||'—'}</small></td><td className="wrap">{r.comment||'—'}</td><td className="num"><Money v={r.plan_value}/></td><td className="num">{r.plan_volume===null?'—':unitsText(r.plan_volume)}</td></tr>)}
    {data&&!data.rows.length?<tr><td colSpan={8} className="empty">No entries match these filters.</td></tr>:null}
   </tbody></table></div></section></>;
 }

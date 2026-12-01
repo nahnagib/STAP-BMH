@@ -4,6 +4,8 @@
 // (target − split) must be within the tolerance every month and for the year before release or submit.
 import {Fragment,useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {lydTable,toMilli} from '../lib/format.mjs';
+import {gradeLabel} from '../lib/i18n/messages.mjs';
+const rankName=r=>r&&r!=='No rank'?gradeLabel('en',r):r;   // D-89: rank display labels
 import {total,SUGGEST_TYPES} from '../lib/cascade.mjs';
 import {EVEN,spreadWhole,patternOf,formatPct} from '../lib/monthly.mjs';
 import {AdminSend,StageDecision,segmentState} from './plan-send.js';
@@ -34,7 +36,7 @@ function SeatPlan({c,edit,save}){
  const set=async v=>{setBusy(true);setErr('');try{await save({hireMonth:c.hireMonth,rank:c.plannedRank,...v});}catch(e){setErr(e.message);}finally{setBusy(false);}};
  if(!edit)return <small className="cell-note">Planned hire {MONTHS[(c.hireMonth||1)-1]}{c.hireMonth?'':' (not set)'} · {c.plannedRank}</small>;
  return <div className="seat-plan"><select aria-label={`${c.name}: planned hire month`} disabled={busy} value={c.hireMonth||''} onChange={e=>set({hireMonth:e.target.value||null})}><option value="">Hire: Jan (not set)</option>{MONTHS.map((m,i)=><option key={m} value={i+1}>Hire: {m}</option>)}</select>
-  <select aria-label={`${c.name}: planned rank`} disabled={busy} value={c.plannedRank||''} onChange={e=>set({rank:e.target.value})}>{['Junior','Mid','Senior','Lead'].map(r=><option key={r}>{r}</option>)}</select>{err?<small className="cell-note cell-warn" role="alert">{err}</small>:null}</div>;
+  <select aria-label={`${c.name}: planned rank`} disabled={busy} value={c.plannedRank||''} onChange={e=>set({rank:e.target.value})}>{['Junior','Mid','Senior','Lead'].map(r=><option key={r} value={r}>{rankName(r)}</option>)}</select>{err?<small className="cell-note cell-warn" role="alert">{err}</small>:null}</div>;
 }
 // The Reference row: how the Forecast and Prognosis were worked out, and their monthly values.
 function RefRow({c,cols}){
@@ -137,7 +139,7 @@ function SplitEditor({api,id,onChanged,onClose,onOpen}){
      <select id="pattern" value={pat} onChange={e=>setPat(e.target.value)}>{Object.entries(PATTERN_LABELS).map(([k,l])=><option key={k} value={k}>{l}</option>)}{(d.patterns.custom||[]).map(p=><option key={p.name} value={'custom:'+p.name}>Saved: {p.name}</option>)}</select></td>
     <td/><td/><td/><td><button title="Spread every row's Year by this pattern" onClick={()=>applyRows(null)}>Apply to all rows</button></td>
     {MONTHS.map((m,i)=><td key={m} className="num muted">{nodePattern?formatPct((patternOf(nodePattern)||[])[i]??0n)+'%':'—'}</td>)}{mode==='pct'?<td className="num muted">100.00%</td>:null}<td/><td/><td/></tr>:null}
-   {rows.map((c,i)=><Fragment key={c.key}><tr><td>{c.kind==='seat'?<>{c.name}<small className="cell-note">{c.key}{c.rank?` · ${c.rank}${c.rankAssumed?' (assumed)':''}`:''}</small>
+   {rows.map((c,i)=><Fragment key={c.key}><tr><td>{c.kind==='seat'?<>{c.name}<small className="cell-note">{c.key}{c.rank?` · ${rankName(c.rank)}${c.rankAssumed?' (assumed)':''}`:''}</small>
      {c.vacant?<SeatPlan c={c} edit={edit} save={async v=>{await api(`plan/nodes/${id}/seat-plan`,{method:'POST',data:{seat:c.key,...v}});await refreshReference();}}/>:null}</>
      :<><button className="link" onClick={()=>onOpen(c.key)}>{c.name}</button> <Status s={c.status} stage={c.stage}/>{c.mix!=null?<small className="cell-note">Seniority mix {c.mix.toFixed(2)}</small>:null}</>}</td>
     <td className="num">{lydTable(c.lastYear)}</td><RefCell r={c.forecast} open={refOpen===c.key} onOpen={()=>setRefOpen(k=>k===c.key?null:c.key)}/><RefCell r={c.prognosis} open={refOpen===c.key} onOpen={()=>setRefOpen(k=>k===c.key?null:c.key)}/>

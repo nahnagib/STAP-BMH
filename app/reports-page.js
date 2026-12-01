@@ -2,11 +2,13 @@
 // Reports in the signed-in role's scope. Every row is a sum of the lines below it (golden rule).
 import {useCallback,useEffect,useState} from 'react';
 import {lydTable} from '../lib/format.mjs';
+import {gradeLabel} from '../lib/i18n/messages.mjs';
+const rankName=r=>r&&r!=='No rank'?gradeLabel('en',r):r;   // D-89: rank display labels
 const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const indent={group:0,segment:1,manager:2,team:3};
 export function LevelTable({rows,cols=MONTHS,cell=(r,i)=>lydTable(r.months[i]),total=r=>lydTable(r.annual),totalLabel='Year',extra}){
  return <div className="table-wrap"><table className="grid"><thead><tr><th>Level</th>{cols.map(c=><th key={c} className="num">{c}</th>)}<th className="num">{totalLabel}</th>{extra?extra.head:null}</tr></thead><tbody>
-  {rows.map((r,k)=><tr key={k} className={r.level==='team'?'':'total-row'}><td style={{paddingLeft:12+indent[r.level]*18}}>{r.level==='team'?r.name:<strong>{r.name}</strong>}<small className="cell-note">{{group:'Group',segment:'Segment',manager:'Sales manager',team:'Team'}[r.level]}</small></td>
+  {rows.map((r,k)=><tr key={k} className={r.level==='team'?'':'total-row'}><td style={{paddingLeft:12+indent[r.level]*18}}>{r.level==='team'?r.name:<strong>{r.name}</strong>}<small className="cell-note">{{group:'Group',segment:'Segment',manager:'Senior Manager',team:'Team'}[r.level]}</small></td>
    {cols.map((_,i)=><td key={i} className="num">{cell(r,i)}</td>)}<td className="num"><strong>{total(r)}</strong></td>{extra?extra.row(r):null}</tr>)}
   {!rows.length?<tr><td colSpan={cols.length+2} className="empty">No data in your scope for this year.</td></tr>:null}
  </tbody></table></div>;
@@ -20,7 +22,7 @@ function Targets({api}){
   <div className="footnote">{d?.note} 2027 shows the targets after the CEO's approval.</div></section>;
 }
 const pct=v=>v===null||v===undefined?'—':v.toFixed(1)+'%';
-const LEVEL_NAME={group:'Group',segment:'Segment',manager:'Sales manager',team:'Team'};
+const LEVEL_NAME={group:'Group',segment:'Segment',manager:'Senior Manager',team:'Team'};
 function Actuals({api}){
  const [year,setYear]=useState(2026),[d,setD]=useState(null),[error,setError]=useState('');
  useEffect(()=>{setD(null);api('reports/actuals?year='+year).then(setD).catch(e=>setError(e.message));},[api,year]);
@@ -40,11 +42,11 @@ function Prognosis({api}){
  if(!d)return <div className="ps-skeleton" style={{height:160}}/>;
  const plural=n=>n===1?'':'s';
  return <><section className="panel"><div className="panel-head"><h2>Achievement by rank</h2></div><div className="table-wrap"><table><thead><tr><th>Rank</th><th className="num">Person-months</th><th className="num">… with an assumed rank</th><th className="num">Achievement</th></tr></thead><tbody>
-  {d.byRank.map(r=><tr key={r.rank}><td><strong>{r.rank}</strong></td><td className="num">{r.personMonths}</td><td className="num">{r.assumedMonths||'—'}</td><td className="num">{pct(r.achievement)}</td></tr>)}
+  {d.byRank.map(r=><tr key={r.rank}><td><strong>{rankName(r.rank)}</strong></td><td className="num">{r.personMonths}</td><td className="num">{r.assumedMonths||'—'}</td><td className="num">{pct(r.achievement)}</td></tr>)}
   {!d.byRank.length?<tr><td colSpan={4} className="empty">No months with both an actual and a target yet. Import sales history first.</td></tr>:null}</tbody></table></div></section>
  <section className="panel"><div className="panel-head"><h2>By rank and months in seat</h2></div><div className="table-wrap"><table><thead><tr><th>Rank</th><th>Months in seat</th><th className="num">Person-months</th><th className="num">Actual · LYD</th><th className="num">Target · LYD</th><th className="num">Achievement</th></tr></thead><tbody>
-  {d.rows.map((r,k)=><tr key={k}><td>{r.rank}{r.assumedMonths?<small className="cell-note">{r.assumedMonths} month{plural(r.assumedMonths)} with an assumed rank</small>:null}</td><td>{r.bucket}</td><td className="num">{r.personMonths}</td><td className="num">{lydTable(r.actual)}</td><td className="num">{lydTable(r.target)}</td><td className="num">{pct(r.achievement)}</td></tr>)}</tbody></table></div>
-  {d.assumed.length?<div className="panel-body"><div className="notice warning">Assumed, not recorded: {d.assumed.map(a=>a.name+' ('+a.rank+', '+a.months+' month'+plural(a.months)+')').join(', ')}. The owner set these ranks because Rank_History had none.</div></div>:null}
+  {d.rows.map((r,k)=><tr key={k}><td>{rankName(r.rank)}{r.assumedMonths?<small className="cell-note">{r.assumedMonths} month{plural(r.assumedMonths)} with an assumed rank</small>:null}</td><td>{r.bucket}</td><td className="num">{r.personMonths}</td><td className="num">{lydTable(r.actual)}</td><td className="num">{lydTable(r.target)}</td><td className="num">{pct(r.achievement)}</td></tr>)}</tbody></table></div>
+  {d.assumed.length?<div className="panel-body"><div className="notice warning">Assumed, not recorded: {d.assumed.map(a=>a.name+' ('+rankName(a.rank)+', '+a.months+' month'+plural(a.months)+')').join(', ')}. The owner set these ranks because Rank_History had none.</div></div>:null}
   <div className="footnote">{d.note}</div></section></>;
 }
 function Forecast({api,role}){
