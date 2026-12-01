@@ -13,6 +13,7 @@ import {DashboardTab,MonthlyTab,AuditTab,MineTab} from './reports-tabs.js';
 import SetupGuide from './setup-guide.js';
 import Stepper from '../stepper.js';
 import HomeTab,{WaitingScreen} from './home-tab.js';
+import TeamTab from './team-tab.js';
 import {stepperFor,menuTarget,FIELD_ROLES} from '../../lib/ux/flow.mjs';
 import './cycle.css';
 
@@ -74,6 +75,8 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
    {tabs.length>1&&!field?<div className="tabs" role="tablist" aria-label={session.role==='Admin'?t('menu.advanced'):undefined}>{session.role==='Admin'?<span className="tabs-label">{t('menu.advanced')}:</span>:null}{tabs.map(k=><button key={k} role="tab" aria-selected={tab===k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t('tab.'+k)}</button>)}</div>:null}
    {tab==='setup'?<SetupTab api={api} data={data} onChange={refresh}/>
    :tab==='matrix'?<MatrixTab api={api} data={data} session={session} onChange={refresh}/>
+   // D-86: the director's My Team; the Admin keeps the detailed page under "Advanced"
+   :tab==='workforce'&&session.role==='Director'?<TeamTab api={api} data={data} session={session} onChange={refresh} onGo={id=>setTab(menuTarget(id).tab)}/>
    :tab==='workforce'?<WorkforceTab api={api} data={data} session={session} onChange={refresh}/>
    :tab==='allocation'?<AllocationTab api={api} data={data} session={session} onTab={setTab}/>
    :tab==='reviews'?<ReviewsTab api={api} data={data} session={session} onChange={refresh}/>

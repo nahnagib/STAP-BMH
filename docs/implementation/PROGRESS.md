@@ -199,3 +199,10 @@ Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test 
 - [x] Tests `tests/cycle-home.test.mjs` (4) + home states in `tests/ux-flow.test.mjs`; full suite 226/227 — the page smoke test misses its 1-second budget on two Admin downloads not touched here (history/template ~1.01 s, activity/export ~1.02–1.06 s, machine busy with two servers); lint and build OK
 - [x] Screenshots `s2-waiting-*`, `s2-home-*` (UAT 4315: plan "2027 H1" launched there with the suggested references for the screenshots; test accounts re-created there)
 - Next: slice 3 — My Team.
+
+## UX redesign — slice 3: My Team (2026-12-01) ✅ (D-86)
+- [x] `app/cycle/team-tab.js` (Director's My Team: grouped people, badges, side-panel actions, checklist with filter, "My team is ready"); `checklistOf` in `lib/cycle/workforce.mjs` on GET workforce and in the gate's 422
+- [x] Tests `tests/cycle-team.test.mjs` (4); full suite 230/231 — only the smoke test's 1-second budget on the untouched Admin activity export (1013 ms) fails; lint and build OK
+- [x] Screenshots `s3-team-*` (B2C and B2B directors, EN/AR, 1440/900) and `s2-home-director-*` retaken with the channel name; test accounts on 4315 disabled again. UAT plan "2027 H1" stays launched (workforce planning) for testers.
+- Open: smoke budget on activity/export and history/template (~1.0–1.1 s on this machine) — decide: optimise those two downloads or accept. Waiting-screen shots show the older title (reworded after the shot).
+- Next: slice 4 — Split Target.

@@ -1,0 +1,148 @@
+'use client';
+// UX redesign slice 3 (D-86): My Team — the director's workforce planning as one list of people grouped by manager
+// and team, a checklist from the server's workforce gate (green item by item; click a red item to see who causes
+// it), plain actions that open a small side panel, and "My team is ready" (the gate). Effective months and strength
+// come from the server. The Admin keeps the detailed page under "Advanced"; the server enforces every rule.
+import {useEffect,useState} from 'react';
+import {CheckCircle2,XCircle,UserPlus,Users,ArrowRightLeft,Crown,Pencil,Trash2,X,AlertTriangle} from 'lucide-react';
+import {useT} from '../i18n.js';
+import {Notice,useAction} from './common.js';
+import '../flow.css';
+
+const GRADES_EXISTING=['Junior','Mid','Senior','Lead'],GRADES_HIRE=['Junior','Mid','Senior'];
+const CHECKS=['placed','hires','leaders','once'];
+
+function Panel({title,onClose,children}){
+ const {t}=useT();
+ return <div className="side-panel-wrap" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
+  <aside className="side-panel" role="dialog" aria-modal="true" aria-label={title} onKeyDown={e=>{if(e.key==='Escape')onClose();}}>
+   <div className="sp-head"><h2>{title}</h2><button type="button" className="ghost icon" aria-label={t('common.cancel')} onClick={onClose}><X size={18}/></button></div>
+   <div className="sp-body">{children}</div>
+  </aside></div>;
+}
+function Field({id,label,children,hint}){return <div className="field"><label htmlFor={id}>{label}</label>{children}{hint?<small className="sub">{hint}</small>:null}</div>;}
+
+// The form inside the side panel: only the fields this action needs.
+function ActionForm({kind,m,ch,c,busy,onSubmit,onClose,companies,coName,label}){
+ const {t}=useT();
+ const groups=ch.structure.filter(n=>['DIRECTOR','MANAGER','TEAM'].includes(n.type));
+ const [f,setF]=useState(()=>kind==='hire'?{title:'',parent:'',grade:'Junior',joiningDate:'',companyId:''}
+  :kind==='team'?{name:'',parent:ch.director.id,companyId:''}
+  :kind==='move'?{parent:m.parent||'',companyId:m.companyId||''}
+  :kind==='edit'?{grade:m.grade||'',start:m.kind==='PLANNED'?m.expectedJoining||'':m.employmentStart||''}
+  :kind==='remove'?{reason:''}:{});
+ const set=(k,v)=>setF(x=>({...x,[k]:v}));
+ const needsCompany=id=>groups.find(n=>n.id===id)?.type==='DIRECTOR';
+ const company=<Field id="sp-co" label={t('wf.company')}><select id="sp-co" required value={f.companyId} onChange={e=>set('companyId',e.target.value)}><option value=""/>{companies.map(x=><option key={x} value={x}>{coName(x)}</option>)}</select></Field>;
+ const parent=(types,hint)=><Field id="sp-parent" label={t('wf.reportsTo')} hint={hint}><select id="sp-parent" required value={f.parent} onChange={e=>set('parent',e.target.value)}><option value=""/>{groups.filter(n=>types.includes(n.type)).map(n=><option key={n.id} value={n.id}>{label(n)}</option>)}</select></Field>;
+ const team=m&&groups.find(n=>n.id===m.parent);
+ return <form className="stack" onSubmit={e=>{e.preventDefault();onSubmit(f);}}>
+  {kind==='hire'?<>
+   <Field id="sp-title" label={t('wf.title')}><input id="sp-title" required value={f.title} onChange={e=>set('title',e.target.value)} placeholder={t('team.hire.titleHint')}/></Field>
+   {parent(['DIRECTOR','MANAGER','TEAM'])}{needsCompany(f.parent)?company:null}
+   <Field id="sp-grade" label={t('wf.grade')}><select id="sp-grade" value={f.grade} onChange={e=>set('grade',e.target.value)}>{GRADES_HIRE.map(g=><option key={g} value={g}>{t('grade.'+g)}</option>)}</select></Field>
+   <Field id="sp-join" label={t('wf.joining')} hint={t('team.hire.calcHint',{p:c.config.probationMonths})}><input id="sp-join" type="date" required value={f.joiningDate} onChange={e=>set('joiningDate',e.target.value)}/></Field>
+  </>:kind==='team'?<>
+   <Field id="sp-name" label={t('wf.teamName')}><input id="sp-name" required value={f.name} onChange={e=>set('name',e.target.value)}/></Field>
+   {parent(['DIRECTOR','MANAGER'])}{needsCompany(f.parent)?company:null}
+  </>:kind==='move'?<>
+   <p>{t('team.move.lead',{name:m.name})}</p>
+   {parent(['DIRECTOR','MANAGER','TEAM'])}{needsCompany(f.parent)?company:null}
+   {m.isLeader?<div className="notice warn">{t('team.move.leaderNote')}</div>:null}
+  </>:kind==='leader'?<>
+   <p>{t('team.leader.confirm',{name:m.name,team:team?.name||''})}</p>
+   {team?.leaderName&&team.leaderName!==m.name?<div className="notice warn">{t('team.leader.replaces',{name:team.leaderName})}</div>:null}
+  </>:kind==='unleader'?<p>{t('team.unleader.confirm',{name:m.name,team:team?.name||''})}</p>
+  :kind==='edit'?<>
+   <Field id="sp-grade" label={t('wf.grade')}><select id="sp-grade" value={f.grade} onChange={e=>set('grade',e.target.value)}><option value="">{t('common.na')}</option>{(m.kind==='PLANNED'?GRADES_HIRE:GRADES_EXISTING).map(g=><option key={g} value={g}>{t('grade.'+g)}</option>)}</select></Field>
+   <Field id="sp-start" label={m.kind==='PLANNED'?t('wf.joining'):t('wf.employmentStart')} hint={m.employmentStartInferred?t(m.employmentStartSource==='FIRST_SALE'?'wf.inferredHint':'wf.inferredHintMonth'):null}><input id="sp-start" type="date" value={f.start} onChange={e=>set('start',e.target.value)}/></Field>
+  </>:kind==='remove'?<>
+   <p>{m.kind==='PLANNED'?t('team.cancelHire.confirm',{name:m.name}):t('wf.removeConfirm',{name:m.name,year:c.planningYear})}</p>
+   {m.kind==='PLANNED'?null:<Field id="sp-reason" label={t('wf.removeReason')}><input id="sp-reason" required value={f.reason} onChange={e=>set('reason',e.target.value)}/></Field>}
+  </>:null}
+  <div className="actions"><button className={kind==='remove'?'danger':'primary'} disabled={busy}>{t('team.do.'+kind)}</button><button type="button" className="ghost" onClick={onClose}>{t('common.cancel')}</button></div>
+ </form>;
+}
+
+export default function TeamTab({api,data,session,onChange,onGo}){
+ const {t,num,company,date}=useT(),act=useAction(),c=data.cycle;
+ const [wf,setWf]=useState(null),[panel,setPanel]=useState(null),[filter,setFilter]=useState(null),[reason,setReason]=useState('');
+ const load=()=>act.run(async()=>setWf(await api(`cycles/${c.id}/workforce`)));
+ useEffect(()=>{load();},[c.id,c.version]);
+ if(!wf)return act.error?<Notice error={act.error}/>:<div className="notice" role="status">{t('common.loading')}</div>;
+ const ch=wf.channels[0];if(!ch)return <p>{t('cycle.none')}</p>;
+ const editable=ch.canEdit,nodes=new Map(ch.structure.map(n=>[n.id,n]));
+ const code=id=>data.cells.find(x=>x.companyId===id)?.company,coName=id=>company(code(id)||'')||id;
+ const companies=[...new Set(data.cells.filter(x=>x.channelId===ch.director.channelId).map(x=>x.companyId))];
+ const label=n=>n.type==='DIRECTOR'?t('team.group.directShort'):`${t('node.'+n.type)} · ${n.name}`;
+ const people=ch.members.filter(m=>m.status!=='CANCELLED').map(m=>{const p=nodes.get(m.parent);return {...m,isLeader:p?.type==='TEAM'&&!!m.employee&&p.teamLeader===m.employee};});
+ for(const n of ch.structure)if(n.type==='TEAM')n.leaderName=people.find(m=>m.parent===n.id&&m.isLeader)?.name||null;
+ const call=(path,body)=>api(`cycles/${c.id}/workforce/${path}`,{method:'POST',data:body});
+ const done=()=>{setPanel(null);load();onChange?.();};
+ const submit=f=>{const {kind,m}=panel;act.run(async()=>{
+  if(kind==='hire')await call('hires',{...f,companyId:f.companyId||undefined});
+  else if(kind==='team')await call('teams',{...f,companyId:f.companyId||undefined});
+  else if(kind==='move'){if(m.isLeader&&f.parent!==m.parent)await call(`team-leader/${m.parent}`,{member:null,version:nodes.get(m.parent).version});   // the server moves no Team Leader out of their team
+   await call(`members/${m.id}`,{parent:f.parent,companyId:f.companyId||undefined,channelId:ch.director.channelId,version:(m.isLeader&&f.parent!==m.parent?(await api(`cycles/${c.id}/workforce`)).channels[0].members.find(x=>x.id===m.id).version:m.version)});}
+  else if(kind==='leader')await call(`team-leader/${m.parent}`,{member:m.id,version:nodes.get(m.parent).version});
+  else if(kind==='unleader')await call(`team-leader/${m.parent}`,{member:null,version:nodes.get(m.parent).version});
+  else if(kind==='edit'){await call(`members/${m.id}`,{grade:f.grade||undefined,employmentStart:m.kind==='EXISTING'&&f.start&&f.start!==m.employmentStart?f.start:undefined,parent:m.parent,companyId:m.companyId,channelId:ch.director.channelId,version:m.version});
+   if(m.kind==='PLANNED'&&f.start&&f.start!==m.expectedJoining){const w=await api(`cycles/${c.id}/workforce`);const mm=w.channels[0].members.find(x=>x.id===m.id);await call(`hires/${m.id}`,{joiningDate:f.start,version:mm.version});}}
+  else if(kind==='remove')await(m.kind==='PLANNED'?call(`hires/${m.id}`,{cancel:true,version:m.version}):call(`members/${m.id}/remove`,{reason:f.reason,version:m.version}));
+  done();},t('common.saved'));};
+ const checklist=ch.checklist||[],bad=checklist.filter(x=>!x.ok),warnings=ch.warnings||[];
+ // a red item that names no person (e.g. a team) still shows its explanation; the list then stays complete
+ const fm=checklist.find(x=>x.key===filter)?.members||[],shown=filter&&fm.length?people.filter(m=>fm.includes(m.id)):people;
+ // groups in tree order: people not placed, then the director's direct reports, managers, teams
+ const order=[];const walk=id=>{const n=nodes.get(id);if(!n)return;order.push(n);for(const k of ch.structure.filter(x=>x.parent===id))walk(k.id);};walk(ch.director.id);
+ const groups=[{id:'_none',title:t('team.group.unplaced'),bad:true,list:shown.filter(m=>!m.placed)},
+  ...order.map(n=>({id:n.id,node:n,title:n.type==='DIRECTOR'?t('team.group.direct'):`${t('node.'+n.type)} · ${n.name}`,sub:n.type==='TEAM'?(n.leaderName?t('team.group.leader',{name:n.leaderName}):t('team.group.noLeader')):null,list:shown.filter(m=>m.placed&&m.parent===n.id)}))].filter(g=>g.list.length||(!filter&&g.node&&g.node.type!=='DIRECTOR'));
+ const ready=!!ch.completedAt,open=c.status==='WORKFORCE_PLANNING';
+ const gate=()=>act.run(async()=>{await call('complete',{});load();onChange?.();},t('team.ready.done'));
+ const problems=act.details?.checklist?act.details.checklist.filter(x=>!x.ok):null;
+ const why=!editable&&!ready?t(['ADMIN_SETUP','WORKFORCE_PLANNING'].includes(c.status)?'wf.readOnlyRole':'wf.readOnlyStatus'):null;
+ const open_=(kind,m=null)=>{act.setError('');setPanel({kind,m});};
+ return <div className="team stack">
+  <Notice error={problems?null:act.error} message={act.message}/>
+  {ready?<div className="notice success team-ready" role="status"><CheckCircle2 size={18} aria-hidden="true"/> <span>{t('team.ready.is',{date:date(ch.completedAt)})}</span>
+   {['TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW'].includes(c.status)||open?<button type="button" className="primary small" onClick={()=>onGo?.('split')} disabled={!['TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW'].includes(c.status)} title={open?t('lock.splitOpens'):undefined}>{t('home.act.split')}</button>:null}</div>
+   :why?<div className="notice">{why}</div>:null}
+  <section className="home-card team-checklist" aria-labelledby="team-check">
+   <div className="tc-head"><h2 id="team-check">{t('team.check.title')}</h2>
+    {editable&&open&&!ready?<div className="tc-go">{bad.length?<span className="tc-why"><AlertTriangle size={16} aria-hidden="true"/> {t('team.ready.fixFirst',{n:bad.length})}</span>:null}
+     <button type="button" className="primary" disabled={act.busy||bad.length>0} onClick={gate}>{t('team.ready.button')}</button></div>:null}</div>
+   <ul className="tc-list">{CHECKS.map(k=>{const x=checklist.find(y=>y.key===k)||{ok:true,members:[]};const Icon=x.ok?CheckCircle2:XCircle;
+    return <li key={k} className={x.ok?'ok':'bad'}>{x.ok?<span className="tc-item"><Icon size={18} aria-hidden="true"/> {t('team.check.'+k)}</span>
+     :<button type="button" className={'tc-item link'+(filter===k?' on':'')} aria-pressed={filter===k} onClick={()=>setFilter(filter===k?null:k)}><Icon size={18} aria-hidden="true"/> {t('team.check.'+k)} <small>· {t('team.check.count',{n:x.items.length})}</small></button>}
+     {!x.ok&&filter===k&&x.items?.length?<ul className="tc-msgs">{x.items.map((p,i)=><li key={i}>{t('team.prob.'+p.code,{name:p.name})}</li>)}</ul>:null}</li>;})}</ul>
+   {problems?.length?<div className="notice error" role="alert">{t('team.ready.failed')}</div>:null}
+   {warnings.length?<details className="tc-warn"><summary>{t('team.check.warnings',{n:warnings.length})}</summary><ul>{warnings.map((w,i)=><li key={i}>{t('team.warn.'+w.code,{name:w.name})}</li>)}</ul></details>:null}
+  </section>
+  <div className="team-bar">
+   {filter?<button type="button" className="ghost small" onClick={()=>setFilter(null)}>{t('team.filter.clear')}</button>:<span className="sub">{t('team.count',{n:people.length,h:people.filter(m=>m.kind==='PLANNED').length})}</span>}
+   {editable?<div className="actions"><button type="button" className="primary" onClick={()=>open_('hire')}><UserPlus size={16} aria-hidden="true"/> {t('team.act.hire')}</button>
+    <button type="button" className="ghost" onClick={()=>open_('team')}><Users size={16} aria-hidden="true"/> {t('team.act.team')}</button></div>:null}
+  </div>
+  {groups.map(g=><section key={g.id} className={'team-group'+(g.bad?' bad':'')} aria-label={g.title}>
+   <h3>{g.title}{g.sub?<small className="sub"> · {g.sub}</small>:null}</h3>
+   {g.list.length?<ul className="team-people">{g.list.map(m=><li key={m.id}>
+    <div className="tp-who"><strong>{m.name}</strong>
+     <span className="tp-badges"><span className={'badge '+(m.kind==='PLANNED'?'b-hire':'b-existing')}>{t(m.kind==='PLANNED'?'team.badge.hire':'team.badge.existing')}</span>{m.isLeader?<span className="badge b-leader"><Crown size={12} aria-hidden="true"/> {t('team.badge.leader')}</span>:null}</span>
+     <small className="sub">{[m.grade?t('grade.'+m.grade):t('team.noGrade'),coName(m.companyId),m.kind==='PLANNED'?t('team.joins',{date:date(m.expectedJoining)}):null].filter(Boolean).join(' · ')}</small>
+     <small className="tp-calc" title={t('team.calc.hint')}>{t('team.calc',{m:m.effectiveMonths,s:num(m.strengthScore,2)})}</small></div>
+    {editable?<div className="tp-acts">
+     <button type="button" className="ghost small" onClick={()=>open_('move',m)}><ArrowRightLeft size={14} aria-hidden="true"/> {t('team.act.move')}</button>
+     {m.kind==='EXISTING'&&nodes.get(m.parent)?.type==='TEAM'?(m.isLeader?<button type="button" className="ghost small" onClick={()=>open_('unleader',m)}>{t('team.act.unleader')}</button>
+      :<button type="button" className="ghost small" onClick={()=>open_('leader',m)}><Crown size={14} aria-hidden="true"/> {t('team.act.leader')}</button>):null}
+     <button type="button" className="ghost small" onClick={()=>open_('edit',m)}><Pencil size={14} aria-hidden="true"/> {t('wf.edit')}</button>
+     <button type="button" className="ghost small danger" aria-label={t(m.kind==='PLANNED'?'wf.cancelHire':'wf.remove')+': '+m.name} onClick={()=>open_('remove',m)}><Trash2 size={14} aria-hidden="true"/></button>
+    </div>:null}
+   </li>)}</ul>:<p className="sub">{t('team.group.empty')}</p>}
+  </section>)}
+  {ready&&session.role==='Director'&&['WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW'].includes(c.status)?<details className="team-more"><summary>{t('team.reopen.title')}</summary>
+   <form className="inline-form" onSubmit={e=>{e.preventDefault();act.run(async()=>{await call('reopen',{comment:reason});setReason('');load();onChange?.();},t('common.saved'));}}>
+    <input aria-label={t('wf.reopenReason')} placeholder={t('wf.reopenReason')} value={reason} onChange={e=>setReason(e.target.value)}/><button disabled={act.busy||!reason.trim()}>{t('wf.reopen')}</button></form></details>:null}
+  {panel?<Panel title={t('team.panel.'+panel.kind)} onClose={()=>setPanel(null)}><Notice error={act.error}/>
+   <ActionForm kind={panel.kind} m={panel.m} ch={ch} c={c} busy={act.busy} onSubmit={submit} onClose={()=>setPanel(null)} companies={companies} coName={coName} label={label}/></Panel>:null}
+ </div>;
+}
