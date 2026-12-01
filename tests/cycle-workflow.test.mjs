@@ -9,7 +9,7 @@ import {cycleWorld,completeWorkforce,allocateAll,submitLeaderless,ok} from './cy
 let W,S,N={};
 const node=async pred=>W.node(pred);
 const scope=async id=>(await W.table(id,null,S.Admin)).scope;
-const submit=(id,s,extra={})=>W.post(`scopes/${id}/submit`,extra,s);
+const submit=(id,s,extra={})=>W.submit(id,s,extra);
 const approve=(id,s,extra={})=>W.post(`scopes/${id}/approve`,extra,s);
 const status=async()=>(await W.read()).cycle.status;
 test.before(async()=>{
@@ -19,13 +19,14 @@ test.before(async()=>{
  N.samarTeam=await W.team('MJ-BEN-BC-01');N.tlless=await W.team('TK-TRI-BC-01');N.own=await W.team('MJ-BEN-BC-05');
 });
 
-test('submission needs a reconciled scope and its owner; it never waits for the levels below (D-76)', async()=>{
+test('submission needs a reconciled scope and its owner; a parent waits for the levels below (D-83)', async()=>{
  const r=await submit(N.samarTeam.id,S.Samar);assert.equal(r.status,422);assert.ok(r.body.details.problems.some(p=>p.code==='NO_ASSIGNED_TARGET'||p.code==='MISSING_ALLOCATION'));
  await allocateAll(W);
  assert.equal((await submit(N.samarTeam.id,S.Mohamed)).status,403);                 // not the owner
  const own=await ok(submit(N.tlless.id,S.Mohamed),'TL-less team submitted by the acting director');assert.equal(own.status,'APPROVED');   // approved with it
  const early=await W.table(N.b2c.id,null,S.Mohamed);
- assert.deepEqual(early.submit.blockers,[],'the director does not wait for the team of Samar');
+ assert.ok(early.submit.blockers.length&&early.submit.blockers.every(b=>b.code==='CHILD_NOT_APPROVED'),'only the levels below stop the director');
+ assert.ok(early.submit.blockers.some(b=>b.child.id===N.samarTeam.id),'the director waits for the team of Samar');
 });
 test('TL → Director: the submitted scope locks; only the next authority approves; not your own submission', async()=>{
  const sc=await scope(N.samarTeam.id);
@@ -41,8 +42,8 @@ test('TL → Director: the submitted scope locks; only the next authority approv
  assert.equal((await approve(N.samarTeam.id,S.Mohamed)).status,409);                // no duplicate approval
 });
 test('Manager → Director with TL-less teams approved automatically (no fictional step); level skipping for B2C', async()=>{
+ await submitLeaderless(W);   // each TL-less team by the manager / director acting for it (D-76), before its manager (D-83)
  for(const [m,s] of [[N.muhaned,S.Muhaned],[N.marwan,S.Marwan],[N.ibrahim,S.Ibrahim]])await ok(submit(m.id,s),'manager submits');
- await submitLeaderless(W);   // each TL-less team by the manager / director acting for it (D-76)
  const auto=(await query("SELECT count(*)::int n FROM approval_action x JOIN approval a ON a.id=x.approval_id WHERE a.cycle_id=$1 AND x.action='AUTO_APPROVE'",[W.id])).rows[0].n;
  assert.ok(auto>=5,'every B2B team is TL-less and approved with its own submission');
  assert.equal((await approve(N.muhaned.id,S.Mohamed)).status,403);
@@ -74,7 +75,7 @@ test('CFO returns one scope: new plan version, affected approvals invalidated, s
  const v1=(await query('SELECT status,approved_hash FROM plan_version WHERE cycle_id=$1 AND version=1',[W.id])).rows[0];
  assert.equal(v1.status,'SUPERSEDED');assert.ok(v1.approved_hash,'the previous snapshot is preserved');
  assert.equal((await scope(N.muhaned.id)).status,'RETURNED_FOR_REVISION');
- assert.equal((await scope(N.b2b.id)).status,'APPROVED');                              // its own split is unchanged (D-76)
+ assert.equal((await scope(N.b2b.id)).status,'IN_PROGRESS');                           // D-83 (D-14): the approval above is redone
  assert.equal((await scope(N.marwan.id)).status,'APPROVED');                           // sibling keeps its approval
  assert.equal((await scope(N.b2c.id)).status,'APPROVED');                              // other channel untouched
  const live=(await query("SELECT stage,status FROM approval WHERE cycle_id=$1 AND plan_version=2 AND org_node_id IS NULL ORDER BY stage",[W.id])).rows;
@@ -91,8 +92,10 @@ test('revision, re-approval in order, Admin resubmits, CCO approves the revision
  for(const team of [a,b]){await ok(W.post(`scopes/${team.id}/acting`,{action:'start'},S.Muhaned),'act');const tt=await W.table(team.id,cell,S.Muhaned);await W.allocate(team.id,cell,[{child:tt.rows[0].id,value:tt.balance.assigned,justification:'Revised'}],S.Muhaned);}
  await submitLeaderless(W);   // the re-split teams are submitted again on their own (D-76)
  await ok(submit(N.muhaned.id,S.Muhaned),'resubmit');
- assert.equal((await scope(N.b2b.id)).status,'APPROVED','the director split above is not reopened');
+ assert.equal((await scope(N.b2b.id)).status,'IN_PROGRESS','the director plan above waits for the manager again (D-83)');
  await ok(approve(N.muhaned.id,S.Mustapha),'mustapha re-approves');
+ assert.equal(await status(),'ORGANIZATIONAL_REVIEW');
+ await ok(submit(N.b2b.id,S.Mustapha),'mustapha resubmits the channel plan');
  assert.equal(await status(),'ADMIN_REVIEW','every level approved again: back to the Admin');
  await ok(W.post('gate',{},S.Admin),'admin gate again');
  await ok(W.post('executive/approve',{},S.CCO),'cco approves the revision');

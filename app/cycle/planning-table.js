@@ -59,7 +59,7 @@ function Menu({label,children}){
  return <details className="menu" ref={ref}><summary>{label} ▾</summary><div className="menu-pop" onClick={e=>{if(e.target.closest('[data-close]'))ref.current.open=false;}}>{children}</div></details>;
 }
 export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[]}){
- const {t,num,date,company}=useT(),act=useAction();
+ const {t,num,date,company,locale}=useT(),act=useAction();
  const [d,setD]=useState(null),[cell,setCell]=useState(null),[draft,setDraft]=useState({}),[mode,setMode]=useState('value'),[q,setQ]=useState('');
  const [preview,setPreview]=useState(null),[explain,setExplain]=useState(null),[hidden,setHidden]=useState([]),[comment,setComment]=useState({}),[take,setTake]=useState('');
  const load=async(cellId=cell)=>{const r=await api(`cycles/${cycleId}/scopes/${nodeId}${cellId?'?cell='+cellId:''}`);setD(r);setCell(r.cell);setDraft({});setPreview(null);setComment({});setTake('');return r;};
@@ -92,7 +92,7 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[]}
    return r.typed==='volume'?{child,volume:r.raw,justification:j}:{child,value:r.raw,justification:j};});
   const r=await api(`cycles/${cycleId}/scopes/${nodeId}/allocations`,{method:'POST',data:{cell,version:d.scope?.version??1,rows}});await load();
   if(r?.absorbed)act.setMessage(t('alloc.rounding.done',{amount:fmt(r.absorbed.amount),cur,name:r.absorbed.name}));},t('common.saved'));
- const submit=()=>act.run(async()=>{const r=await api(`cycles/${cycleId}/scopes/${nodeId}/submit`,{method:'POST',data:{version:d.scope?.version}});await load();
+ const submit=()=>act.run(async()=>{const r=await api(`cycles/${cycleId}/scopes/${nodeId}/submit`,{method:'POST',data:{version:d.scope?.version,planVersion:d.cycle.planVersion,referenceVersion:d.cycle.referenceVersion}});await load();
   if(r?.status==='APPROVED')act.setMessage(t('alloc.autoApproved',{role:t('node.'+(d.node.slot?.by||'DIRECTOR'))}));},t('rev.submitted'));
  const acting=(id,action,name,role)=>act.run(async()=>{await api(`cycles/${cycleId}/scopes/${id}/acting`,{method:'POST',data:{action}});
   if(action==='start'&&id!==nodeId)onOpen?.(id);else await load();},action==='start'?t('alloc.acting.started',{role,name}):t('alloc.acting.stopped',{name}));
@@ -140,7 +140,7 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[]}
   case 'ACT_AS_FIRST':return t('block.ACT_AS_FIRST',{name:b.name||''});
   case 'STAGE':return t('block.STAGE',{status:t('status.'+b.status)});
   case 'ALREADY_SUBMITTED':return t('block.ALREADY_SUBMITTED',{status:t('scope.'+b.status)});
-  default:return t('block.'+b.code)!=='block.'+b.code?t('block.'+b.code):b.message;}};
+  default:return b.messages?.[locale]||(t('block.'+b.code)!=='block.'+b.code?t('block.'+b.code):b.message);}};
  const fixBtn=(label,fn)=><button className="ghost small" disabled={act.busy} onClick={fn}>{label}</button>;
  const fixOf=b=>{
   if(b.code==='NOT_RECONCILED'&&b.cell===cell&&d.editable&&anyPlan)return fixBtn(t('block.fix.scale'),scaleToFit);

@@ -181,3 +181,9 @@ Layout approved by the user (mockups A/B/C): read-only inline children, scope AS
 
 ## Next steps (open items)
 Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test plan → fix findings → December data after 11 Dec, or accept provisional → launch the cycle → `npm run test-accounts:disable` → merge to `main` and deploy. Still open from FINAL_REPORT §13: cycle notifications, filling a planned hire, server messages and legacy screens in Arabic.
+
+## UX redesign — Phase 0 + Part A: submission gate (2026-12-01) ✅ (D-83)
+- [x] Phase 0: `ux-redesign-map.md` (every current screen → new home). Part A: shared `validateScopeForSubmission` (lib/cycle/submission.mjs) on every submit and at the Admin gate; target-not-published lock (409 on /workforce, /scopes; `targetPublished` in the summary); children before parent; reference change → new frozen version + director returned; submit needs plan + reference version; problems in EN/AR
+- [x] `tests/cycle-submit-gate.test.mjs` (7, all fail on the old code); older tests moved to the new order (teams → managers → director); npm test 213/213, lint, build OK
+- Not yet done: the UI shows the new reasons as text in the existing allocation page only (new pages come in Part B). Production DB untouched (no migration).
+- Next: Part B slice 1 — shared layout, role navigation, number formatting, Stepper component (`docs/specs/ux-redesign.md` §Part B).

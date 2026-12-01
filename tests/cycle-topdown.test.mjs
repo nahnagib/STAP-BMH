@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {query} from '../lib/db.mjs';
 import {D,fixed} from '../lib/engine/decimal.mjs';
 import {absorbLeftover,balance} from '../lib/engine/reconcile.mjs';
-import {cycleWorld,completeWorkforce,ok,call} from './cycle-world.mjs';
+import {cycleWorld,completeWorkforce,allocateAll,ok,call} from './cycle-world.mjs';
 
 test('engine: a leftover up to the limit goes to the largest row; above the limit nothing moves', ()=>{
  const h=absorbLeftover(D('0.14'),[D('10'),D('30'),null,D('20')],'1');assert.equal(h.index,1);assert.equal(fixed(h.amount,2),'0.14');
@@ -40,39 +40,42 @@ test('a difference above 1 LYD blocks; a child without a plan or a volume differ
  assert.deepEqual(b.blockers.filter(x=>x.cell===cell).map(x=>[x.code,x.direction,x.amount]),[['NOT_RECONCILED','UNDER','2.000000']]);
  await W.allocate(dir.id,cell,[{child:team.id,value:'100000'}],S.Mohamed);
  b=(await W.table(dir.id,cell,S.Mohamed)).submit;
- assert.deepEqual(b.blockers,[],'value matches in every cell: nothing blocks Submit');
+ assert.ok(b.blockers.every(x=>x.code==='CHILD_NOT_APPROVED'),'value matches in every cell: only the levels below (D-83) stop Submit');
  assert.ok(b.flags.some(f=>f.code==='NO_LEADER'),'a team without a leader is a flag');
- assert.ok(b.blockers.every(x=>!['MISSING_ALLOCATION','CHILD_NOT_APPROVED','SUBMITTED_WITH_PARENT'].includes(x.code)));
+ assert.ok(b.blockers.every(x=>!['MISSING_ALLOCATION','SUBMITTED_WITH_PARENT','NOT_RECONCILED'].includes(x.code)));
 });
-test('top-down (D-76): the Director submits the team split first; teams split and submit afterwards', async()=>{
+test('top-down then bottom-up (D-76, D-83): the Director splits first, the teams split and are approved, then the Director submits', async()=>{
  const dir=await W.director(42),cell=W.cell('TIKA','B2C');
  let t=await W.table(dir.id,cell,S.Mohamed);
  assert.equal(t.steps.own.done,false);assert.ok(t.steps.below.total>=3);assert.equal(t.steps.below.done,0);
- await ok(W.post(`scopes/${dir.id}/submit`,{version:t.scope.version},S.Mohamed),'director submits before any team');
- t=await W.table(dir.id,cell,S.Mohamed);assert.equal(t.scope.status,'SUBMITTED');assert.equal(t.steps.own.done,true);
+ const early=await W.submit(dir.id,S.Mohamed);assert.equal(early.status,422,'the Director cannot submit before the teams');
+ assert.ok(early.body.details.problems.every(p=>p.code==='CHILD_NOT_APPROVED'));
  // a team without a Team Leader: the Director acts for it, splits it and submits it on its own (approved with it)
  const tri=await W.team('TK-TRI-BC-01');
  let tt=await W.table(tri.id,cell,S.Mohamed);assert.deepEqual(tt.submit.blockers.map(x=>x.code),['ACT_AS_FIRST']);
  await ok(W.post(`scopes/${tri.id}/acting`,{action:'start'},S.Mohamed),'act');
- tt=await W.table(tri.id,cell,S.Mohamed);assert.equal(tt.editable,true,'still editable after the Director submitted');
+ tt=await W.table(tri.id,cell,S.Mohamed);assert.equal(tt.editable,true);
  await W.allocate(tri.id,cell,tt.rows.map((r,i)=>({child:r.id,value:i===0?'100000':null})),S.Mohamed);
- tt=await W.table(tri.id,cell,S.Mohamed);
- const sub=await ok(W.post(`scopes/${tri.id}/submit`,{version:tt.scope.version},S.Mohamed),'team submitted by the acting Director');
+ const sub=await ok(W.submit(tri.id,S.Mohamed),'team submitted by the acting Director');
  assert.equal(sub.status,'APPROVED');
  const auto=(await query("SELECT x.action FROM approval_action x JOIN approval a ON a.id=x.approval_id WHERE a.cycle_id=$1 AND a.org_node_id=$2 ORDER BY x.created_at",[W.id,tri.id])).rows.map(r=>r.action);
  assert.deepEqual(auto,['SUBMIT','AUTO_APPROVE']);
- // a team with its own Team Leader submits to the Director, who approves it; the Director's own approval is untouched
+ // a team with its own Team Leader submits to the Director, who approves it
  const ben=await W.team('MJ-BEN-BC-01'),mc=W.cell('MAJAAL','B2C');
  let bt=await W.table(ben.id,mc,S.Samar);assert.equal(bt.editable,true);
  const share=bt.balance.assigned;
  await W.allocate(ben.id,mc,bt.rows.map((r,i)=>({child:r.id,value:i===0?share:'0'})),S.Samar);
- bt=await W.table(ben.id,mc,S.Samar);
- await ok(W.post(`scopes/${ben.id}/submit`,{version:bt.scope.version},S.Samar),'Samar submits');
+ await ok(W.submit(ben.id,S.Samar),'Samar submits');
  await ok(W.post(`scopes/${ben.id}/approve`,{},S.Mohamed),'the Director approves');
- t=await W.table(dir.id,cell,S.Mohamed);assert.equal(t.scope.status,'SUBMITTED','the team split above is unchanged');assert.equal(t.steps.below.done,2);
- // returning a team does not reopen the Director's split (approval covers its own split only)
+ // the last team (the Director's own quota, no Team Leader)
+ const own=await W.team('MJ-BEN-BC-05');
+ await allocateAll(W,{only:[own.id]});await ok(W.submit(own.id,S.Mohamed),'own team');
+ t=await W.table(dir.id,cell,S.Mohamed);assert.deepEqual(t.submit.blockers,[],'every team approved: nothing blocks');
+ await ok(W.submit(dir.id,S.Mohamed),'the Director submits');
+ t=await W.table(dir.id,cell,S.Mohamed);assert.equal(t.scope.status,'SUBMITTED');assert.equal(t.steps.below.done,t.steps.below.total);
+ // returning a team sends the approval above back too (D-83, D-14)
  await ok(W.post('return',{node:ben.id,comment:'check the split'},S.Mohamed),'return');
- t=await W.table(dir.id,cell,S.Mohamed);assert.equal(t.scope.status,'SUBMITTED');
+ t=await W.table(dir.id,cell,S.Mohamed);assert.equal(t.scope.status,'IN_PROGRESS');
  assert.equal((await W.read()).cycle.status,'ORGANIZATIONAL_REVIEW','not everything is approved yet: no Admin review');
 });
 

@@ -33,6 +33,8 @@ export async function cycleWorld({launch=true}={}){
  W.references={MAJAAL:{B2B:['500000','100'],B2C:['300000','50']},TIKA:{B2B:['400000','80'],B2C:['100000','40']}};
  W.setReferences=async(refs=W.references,independent=null)=>ok(W.post('references',{version:await W.version(),independent,cells:Object.entries(refs).flatMap(([co,chs])=>Object.entries(chs).map(([ch,[value,asp]])=>({cell:W.cell(co,ch),value,asp})))},S.Admin),'references');
  W.table=(node,cell,s)=>ok(W.get(`scopes/${node}${cell?'?cell='+cell:''}`,s),'table');
+ // Submit like the page does: with the scope, plan and reference versions it was built on (D-83 rule 6).
+ W.submit=async(node,s,extra={})=>{const t=await W.table(node,null,S.Admin);return W.post(`scopes/${node}/submit`,{version:t.scope?.version,planVersion:t.cycle.planVersion,referenceVersion:t.cycle.referenceVersion,...extra},s);};
  W.allocate=async(node,cell,rows,s,{expect=200}={})=>{const t=await W.table(node,cell,s);const r=await W.post(`scopes/${node}/allocations`,{cell,version:t.scope?.version??1,rows},s);assert.equal(r.status,expect,JSON.stringify(r.body));return r.body;};
  if(launch){
   await W.setReferences();
@@ -55,9 +57,10 @@ export const OWNER={54:'Mustapha',42:'Mohamed',53:'Muhaned',37:'Marwan',34:'Ibra
 export async function submitLeaderless(W){
  const {S}=W,org=await W.org(),byId=new Map(org.map(n=>[n.id,n]));
  const ownerOf=n=>{let x=byId.get(n.parent);while(x&&!x.responsible)x=byId.get(x.parent);return x?S[OWNER[x.responsible]]:null;};
- for(const t of org.filter(n=>n.type!=='EMPLOYEE_ASSIGNMENT'&&n.type!=='DIRECTOR'&&!n.responsible&&org.some(x=>x.parent===n.id))){
+ const depth=n=>{let d=0,x=n;while(x.parent){d++;x=byId.get(x.parent);}return d;};   // D-83: deepest first (children before parent)
+ for(const t of org.filter(n=>n.type!=='EMPLOYEE_ASSIGNMENT'&&n.type!=='DIRECTOR'&&!n.responsible&&org.some(x=>x.parent===n.id)).sort((a,b)=>depth(b)-depth(a))){
   const tb=await W.table(t.id,null,S.Admin);if(['SUBMITTED','APPROVED'].includes(tb.scope?.status))continue;
-  await ok(W.post(`scopes/${t.id}/submit`,{},ownerOf(t)),'leaderless level '+t.name);
+  await ok(W.submit(t.id,ownerOf(t)),'leaderless level '+t.name);
  }
 }
 // Allocate every scope top-down, splitting each assigned target equally (to the cent) across the children that

@@ -93,7 +93,7 @@ test('reset clears allocation work; cutoff editable until something is submitted
  await W.allocate(dir.id,cell,[{child:tri.id,value:'100000'}],S.Mohamed);
  await ok(W.post(`scopes/${tri.id}/acting`,{action:'start'},S.Mohamed),'act');
  const tt=await W.table(tri.id,cell,S.Mohamed);await W.allocate(tri.id,cell,[{child:tt.rows[0].id,value:'100000'}],S.Mohamed);
- await ok(W.post(`scopes/${tri.id}/submit`,{},S.Mohamed),'submit team');
+ await ok(W.submit(tri.id,S.Mohamed),'submit team');
  assert.equal((await post(`cycles/${W.id}/cutoff`,{historicalCutoffDate:'2026-12-05',version:(await W.read()).cycle.version})).status,409);
  assert.equal((await post(`plans/${W.id}/archive`,{},S.Mohamed)).status,403,'Admin only');
 });

@@ -44,13 +44,14 @@ test('no skipped stages, no approval outside responsibility, no approving your o
  await allocateAll(W);
  assert.equal((await W.post('gate',{},S.Admin)).status,409);                     // not in Admin review yet
  assert.equal((await W.post('executive/approve',{},S.CEO)).status,409);
- const sub=(id,s)=>ok(W.post(`scopes/${id}/submit`,{},s),'submit'),app=(id,s)=>ok(W.post(`scopes/${id}/approve`,{},s),'approve');
+ const sub=(id,s)=>ok(W.submit(id,s),'submit'),app=(id,s)=>ok(W.post(`scopes/${id}/approve`,{},s),'approve');
  await sub(team.id,S.Samar);
  assert.equal((await W.post(`scopes/${team.id}/approve`,{},S.Mustapha)).status,403);
  assert.equal((await W.post(`scopes/${team.id}/approve`,{},S.Admin)).status,403);
  await app(team.id,S.Mohamed);
+ await submitLeaderless(W);   // the teams first, then their managers (D-83)
  for(const [k,s] of [[53,S.Muhaned],[37,S.Marwan],[34,S.Ibrahim]]){const m=await W.node(n=>n.type==='MANAGER'&&n.responsible===k);await sub(m.id,s);await app(m.id,S.Mustapha);}
- await submitLeaderless(W);await sub((await W.director(54)).id,S.Mustapha);await sub(b2c.id,S.Mohamed);
+await sub((await W.director(54)).id,S.Mustapha);await sub(b2c.id,S.Mohamed);
  await ok(W.post('gate',{},S.Admin),'gate');
  // one person holding CCO and CFO (not allowed by the configuration): approves CCO, then cannot approve CFO
  const cco=(await query("SELECT user_id FROM role_assignment WHERE role='CCO' AND active")).rows[0].user_id;

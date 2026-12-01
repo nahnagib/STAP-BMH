@@ -25,7 +25,7 @@ function ReturnForm({api,c,scopes,fixed,onDone}){
    :<button disabled={act.busy||!f.comment.trim()||!f.node}>{t('rev.return')}</button>}<Notice message={act.message}/></form>;
 }
 export default function ReviewsTab({api,data,session,onChange}){
- const {t,date}=useT(),act=useAction(),[ui,confirm]=useConfirm(),c=data.cycle;
+ const {t,date,locale}=useT(),act=useAction(),[ui,confirm]=useConfirm(),c=data.cycle;
  const [box,setBox]=useState(null),[gate,setGate]=useState(null),[nonce,setNonce]=useState(0);
  const refresh=()=>{setNonce(n=>n+1);onChange();};
  useEffect(()=>{act.run(async()=>{setBox(await api(`cycles/${c.id}/approvals`));if(session.role==='Admin'&&c.status==='ADMIN_REVIEW')setGate(await api(`cycles/${c.id}/gate`));else setGate(null);});},[c.id,c.version,nonce]);
@@ -36,11 +36,11 @@ export default function ReviewsTab({api,data,session,onChange}){
  const isExec=['CCO','CFO','CEO'].includes(session.role),myStage=isExec&&box.stage===session.role;
  return <div className="stack">{ui}
   <Notice error={act.error} message={act.message}/>
-  {act.details?.problems?<div className="notice error"><ul>{act.details.problems.map((p,i)=><li key={i}>{p.message}</li>)}</ul></div>:null}
+  {act.details?.problems?<div className="notice error"><ul>{act.details.problems.map((p,i)=><li key={i}>{p.messages?.[locale]||p.message}</li>)}</ul></div>:null}
   {act.details?.checks?<div className="notice error"><ul>{act.details.checks.filter(x=>!x.ok).map(x=><li key={x.code}>{t('gate.'+x.code)}: {x.detail}</li>)}</ul></div>:null}
   {box.mine.length?<section className="panel"><div className="panel-head"><h2>{t('rev.mine')}</h2></div><div className="panel-body"><table><tbody>{box.mine.map(m=><tr key={m.node}><th scope="row">{m.name}</th><td><Chip kind="scope" value={m.status}/></td>
    <td>{m.problems?<small className="sub">{t('rev.problems',{n:m.problems})}</small>:null}</td>
-   <td>{['NOT_STARTED','IN_PROGRESS','READY_FOR_SUBMISSION','RETURNED_FOR_REVISION'].includes(m.status)?<ConfirmButton label={t('rev.submit')} confirm={t('rev.confirmSubmit',{name:m.name})} disabled={act.busy} onConfirm={()=>post(`scopes/${m.node}/submit`,{version:m.version},t('rev.submitted'))}/>:null}</td></tr>)}</tbody></table></div></section>:null}
+   <td>{['NOT_STARTED','IN_PROGRESS','READY_FOR_SUBMISSION','RETURNED_FOR_REVISION'].includes(m.status)?<ConfirmButton label={t('rev.submit')} confirm={t('rev.confirmSubmit',{name:m.name})} disabled={act.busy} onConfirm={()=>post(`scopes/${m.node}/submit`,{version:m.version,planVersion:box.cycle.planVersion,referenceVersion:box.cycle.referenceVersion},t('rev.submitted'))}/>:null}</td></tr>)}</tbody></table></div></section>:null}
   <section className="panel"><div className="panel-head"><h2>{t('rev.waiting')}</h2></div><div className="panel-body stack">
    {!box.waiting.length&&!myStage&&!(session.role==='Admin'&&gate)?<p className="sub">{t('rev.nothing')}</p>:null}
    {box.waiting.filter(w=>w.stage==='SCOPE').map(w=><div key={w.id} className="review-item"><div><strong>{w.nodeName}</strong> · {w.submittedBy} · {date(w.submittedAt)}</div><FlagList flags={w.flags}/>
