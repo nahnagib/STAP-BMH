@@ -243,3 +243,9 @@ Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test 
 - Verified: lint OK · build OK · `npm test` 256/256 (new tests/cycle-approve-tower.test.mjs; /approve and /tower added to the smoke run) · screenshots `s7-approve-*` and `s7-tower-*` (EN/AR, 1440/900) on UAT 4315. UAT data was not changed: the plan is still in ORGANIZATIONAL_REVIEW, so the screenshots show red tiles and a closed gate. Test accounts were disabled again.
 - Next: slice 8, the Admin setup wizard.
 - Open: the executives' "my turn / all green" state has tests but no screenshot (it needs the UAT plan pushed through the gate). Problems by owner can be long when many child plans have no target yet.
+
+## UX redesign — slice 8: Admin setup wizard (2026-12-02) ✅ (commit 9120c7b, D-93)
+- Done: Admin "Setup" → `app/cycle/setup-wizard.js` (settings → history → references & ASP with live server totals `POST references/preview` → seasonality → directors & executives → review & launch); states from GET guide via pure `wizardFor` (lib/ux/flow.mjs); matrix input digit-drop bug fixed (`decimalInput`).
+- Verified: lint OK · build OK · `npm test` 265/265 (new tests/cycle-setup-wizard.test.mjs: wizard states, preview, launch-only freeze, new version after launch) · screenshots `s8-wizard-references-*`, `s8-wizard-launch-*`, `s8-wizard-launched-*` (EN/AR, 1440/900) on UAT 4315.
+- UAT data (stap_uat only): the existing draft plan "2027 H2" (Jul–Dec) was moved to Admin setup (Begin setup) to show the not-launched wizard; "2027 H1" untouched. Test accounts disabled again.
+- Next: slice 9 — Monthly / My Target. Open: check whether live references saved from a suggestion lost a digit (audit `suggestion.accepted=false` on cells the Admin did not change).
