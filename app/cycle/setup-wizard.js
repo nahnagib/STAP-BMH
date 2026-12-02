@@ -43,7 +43,7 @@ export default function SetupWizard({api,data,session,onChange,onTab,onAdminSetu
   case 'settings':return <>
    {c.status==='DRAFT'?<p><button className="primary" disabled={act.busy} onClick={()=>post('begin-setup',{},t('wiz.setupBegun'))}>{t('cycle.beginSetup')}</button></p>:null}
    <Config key={c.version} api={api} data={data} onChange={onChange}/>
-   <details className="wiz-more"><summary>{t('wiz.plans')}</summary><PlansPanel api={api}/></details></>;
+   <details className="wiz-more"><summary>{t('wiz.plans')}</summary><PlansPanel api={api} onChange={onChange}/></details></>;
   case 'history':{const h=gs('HISTORY')?.history,p=gs('PROVISIONAL');
    return <>
     {h&&gs('HISTORY').status==='DONE'?<dl className="facts">

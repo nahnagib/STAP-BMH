@@ -266,3 +266,10 @@ Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test 
 - Verified: lint OK (132 modules) · build OK · full `npm test` 281/281 twice (before and after the fix) · smoke on UAT 4315: 144 calls, 0 failing · UI walk-through of every role on 4315 in EN/AR; test accounts disabled again.
 - Fixed: Activity log "Planning rules" entry wrote grade codes ("Mid") → D-89 labels (lib/org-admin.mjs, test in plan-suggest); old log rows unchanged (append-only).
 - Next: business confirmations (Arabic rank labels, far-row reasons D-88, red tile vs Approve D-92, Monthly menu before CEO D-94, old cascade screens D-95), then the go-live checklist in `PROJECT_SUMMARY.md` §7.
+
+## Fix plan delete — Part 1 (fix-delete-split.md, 2026-12-02) ✅ (D-97)
+- Cause: in the built app `POST plans/:id/delete` always failed (HTTP 500 `ERR_INVALID_ARG_TYPE "paths[0]"`): `scripts/backup.mjs` resolved `import.meta.filename`, undefined in the Next bundle; in-process tests never saw it. Live 4310 serves the current build (GJIcQ…, restarted 13:05) but no delete ever reached it (no STAP-main backup, empty error logs).
+- Fix: guard + `BACKUP_FAILED` refusal; migration 021 `purge_plan` removes every row of the plan in one transaction (audit/activity/history/users kept); 410 "deleted by the Admin"; coded errors in EN/AR; Admin sidebar shows version/commit/build time; Start STAP rebuilds on `scripts/` changes too.
+- Proof on a copy of live (UAT 4315, `uat:copy --replace` replaced the testers' "2027 H1/H2" data): deleted "2027" through the UI → 0 rows in all 18 plan tables (was 1 plan, 31 workforce, 56 nodes, 58 allocations, 29 approvals, 65 actions…), audit 287→288, users/employees/history unchanged, backup `STAP-uat-2026-12-02T11-38-21-812Z.dump`; new 2027 plan created right after.
+- Verified: lint OK · build OK · `npm test` 282/282 (smoke re-run on the final build) · 021 down→up on the test DB. Live DB untouched: 021 is applied by Start STAP on the next restart.
+- Next: Part 2 (Admin delete at any stage incl. finalized, Arabic digits, New plan → delete and start over).

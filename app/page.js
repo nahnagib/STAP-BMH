@@ -63,8 +63,11 @@ function StapApp(){
  const api=useCallback(async(route,{method='GET',data,raw,role}={})=>{
   const headers={};const r=role||session?.role;if(r)headers['x-stap-role']=r;if(session?.csrf)headers['x-csrf-token']=session.csrf;if(data!==undefined)headers['content-type']='application/json';
   const res=await request('/api/'+route,{method,headers,body:raw||(data!==undefined?JSON.stringify(data):undefined)});setOffline(false);
-  if(!res.ok){if(res.status===401)setSession(null);const {message,details}=await errorOf(res);const e=new Error(message);e.details=details;throw e;}return res.json();
- },[session?.role,session?.csrf]);
+  if(!res.ok){if(res.status===401)setSession(null);const {message,details}=await errorOf(res);
+   // D-97: a refusal with a code is said in the screen's language (err.<code>); otherwise the server's own words
+   const k=details?.code?'err.'+details.code:null,said=k&&t(k,details)!==k?t(k,details):message;
+   const e=new Error(said);e.details=details;e.status=res.status;throw e;}return res.json();
+ },[session?.role,session?.csrf,t]);
  useEffect(()=>{(async()=>{try{const b=await api('bootstrap');setNeedsSetup(b.needsSetup);if(!b.needsSetup){const res=await request('/api/session');if(res.ok){const s=await res.json();setSession(s);setView(home(s.role));}}}catch(e){setError(e.message);}setReady(true);})();},[]);
  useEffect(()=>{onOffline(setOffline);},[]);
  useEffect(()=>{if(!offline)return;const t=setInterval(async()=>{if(await reachable()){setOffline(false);setReload(k=>k+1);}},5000);return ()=>clearInterval(t);},[offline]);

@@ -23,5 +23,7 @@ export async function backup(label=process.env.STAP_TEST==='1'?'test':'main'){
  if(head.toString()!=='PGDMP')throw Error('Backup file is not a valid PostgreSQL dump: '+file);
  return {name,file,database:db,bytes:fs.statSync(file).size};
 }
-if(process.argv[1]&&path.resolve(process.argv[1])===path.resolve(import.meta.filename))
+// Run as a script only. Inside the Next server bundle import.meta.filename is undefined: path.resolve(undefined) threw
+// on import, so every plan delete in the built app failed with HTTP 500 before anything happened (D-97).
+if(import.meta.filename&&process.argv[1]&&path.resolve(process.argv[1])===path.resolve(import.meta.filename))
  backup().then(x=>console.log(`Backup saved (${x.database}, ${x.bytes.toLocaleString('en')} bytes): ${x.file}`)).catch(e=>{console.error(e.message);process.exitCode=1;});

@@ -60,3 +60,26 @@ test('every role opens every page: no failure, no server error, every answer und
  assert.deepEqual(new Set(rows.map(r=>r.role)),new Set(['Admin','CCO','CFO','CEO','Director','Sales Manager','Team Leader']),'every role signed in');
  assert.equal(bad.length,0,'\n'+table(bad));
 });
+
+// D-97: the plan delete crashed inside the built app only (scripts/backup.mjs read import.meta.filename, which the
+// server bundle leaves undefined → HTTP 500 "paths[0] … undefined" before anything was deleted). The in-process route
+// tests never saw it, so this runs the delete through the built server.
+async function signIn(base,{email,password}){
+ let cookie='',csrf='',role='';
+ const req=async(method,p,data)=>{const h={cookie};if(role)h['x-stap-role']=role;if(method!=='GET'){h.origin=base;h['x-csrf-token']=csrf;h['content-type']='application/json';}
+  const r=await fetch(base+'/api/'+p,{method,headers:h,body:data===undefined?undefined:JSON.stringify(data)});if(r.headers.get('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0];
+  return {status:r.status,body:await r.json().catch(()=>null)};};
+ await req('POST','login',{email,password});const s=(await req('GET','session')).body;role=s.role;csrf=s.csrf;return req;
+}
+test('the Admin deletes a plan through the built app: backup named, plan gone, the year free again',async()=>{
+ const admin=await signIn(BASE,logins.find(l=>l.label.startsWith('Admin')));
+ const made=await admin('POST','cycles',{planningYear:2029,historicalCutoffDate:'2028-11-01'});assert.equal(made.status,200,JSON.stringify(made.body));
+ const id=made.body.id;
+ const pv=await admin('GET',`plans/${id}/preview?action=delete`);assert.equal(pv.status,200);assert.equal(pv.body.refused,null);
+ const del=await admin('POST',`plans/${id}/delete`,{name:'2029'});
+ assert.equal(del.status,200,JSON.stringify(del.body));assert.match(del.body.backup,/^STAP-test-.+\.dump$/);
+ assert.equal((await query('SELECT count(*)::int n FROM planning_cycle WHERE id=$1',[id])).rows[0].n,0,'plan row gone');
+ assert.equal((await query("SELECT count(*)::int n FROM audit_event WHERE cycle_id=$1 AND action='PLAN_DELETED'",[id])).rows[0].n,1,'delete audited');
+ const gone=await admin('GET','cycles/'+id);assert.equal(gone.status,410);assert.equal(gone.body.details?.code,'PLAN_DELETED');
+ const again=await admin('POST','cycles',{planningYear:2029,historicalCutoffDate:'2028-11-01'});assert.equal(again.status,200,'the year is free again: '+JSON.stringify(again.body));
+});

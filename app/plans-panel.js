@@ -5,13 +5,14 @@
 // backup on the server). Every string from the EN/AR message files.
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {useT} from './i18n.js';
+import DeletePlanDialog from './plan-delete.js';
 import './cycle/cycle.css';
 const MONTHS=[1,2,3,4,5,6,7,8,9,10,11,12];
-export default function PlansPanel({api}){
+export default function PlansPanel({api,onChange}){
  const {t,num,date}=useT();
  const [rows,setRows]=useState(null),[error,setError]=useState(''),[note,setNote]=useState(''),[busy,setBusy]=useState(false),[act,setAct]=useState(null);
  const y=new Date().getFullYear()+1,[f,setF]=useState({name:'',planningYear:y,fromMonth:1,toMonth:12,historicalCutoffDate:`${y-1}-12-11`});
- const [cut,setCut]=useState({});
+ const [cut,setCut]=useState({}),[del,setDel]=useState(null);
  const dlg=useRef();
  const load=useCallback(async()=>{try{setRows(await api('plans'));}catch(e){setError(e.message);}},[api]);
  useEffect(()=>{load();},[load]);
@@ -20,16 +21,17 @@ export default function PlansPanel({api}){
  async function create(e){e.preventDefault();setError('');setNote('');setBusy(true);
   try{await api('cycles',{method:'POST',data:{...f,planningYear:Number(f.planningYear),fromMonth:Number(f.fromMonth),toMonth:Number(f.toMonth)}});setNote(t('plans.created_ok'));setF(x=>({...x,name:''}));await load();}
   catch(err){setError(err.message);}finally{setBusy(false);}}
- async function open(p,kind){setError('');try{const pv=await api(`plans/${p.id}/preview?action=${kind}`);setAct({plan:p,kind,pv,typed:'',error:''});}catch(e){setError(e.message);}}
+ async function open(p,kind){setError('');setNote('');if(kind==='delete'){setDel(p);return;}try{const pv=await api(`plans/${p.id}/preview?action=${kind}`);setAct({plan:p,kind,pv,typed:'',error:''});}catch(e){setError(e.message);}}
  async function confirm(e){e.preventDefault();setBusy(true);
-  try{const r=await api(`plans/${act.plan.id}/${act.kind}`,{method:'POST',data:act.kind==='delete'?{name:act.typed}:{}});
+  try{const r=await api(`plans/${act.plan.id}/${act.kind}`,{method:'POST',data:{}});
    setNote(t('plans.done.'+act.kind,{name:act.plan.name,backup:r.backup||''}));setAct(null);await load();}
   catch(err){setAct(x=>({...x,error:err.message}));}finally{setBusy(false);}}
  async function saveCutoff(p){setError('');setNote('');setBusy(true);
   try{const c=await api('cycles/'+p.id);await api(`cycles/${p.id}/cutoff`,{method:'POST',data:{historicalCutoffDate:cut[p.id],version:c.cycle.version}});setNote(t('plans.cutoffSaved',{name:p.name}));setCut(x=>({...x,[p.id]:undefined}));await load();}
   catch(err){setError(err.message);}finally{setBusy(false);}}
  const counts=c=>[['allocations',c.allocations],['assignedTargets',c.assignedTargets],['scopeStatuses',c.scopeStatuses],['actingPeriods',c.actingPeriods],['approvals',c.approvals],['revisionRequests',c.revisionRequests],['referenceTargets',c.referenceTargets],['monthlyTargets',c.monthlyTargets]];
- const removes={reset:['allocations','scopeStatuses','actingPeriods','approvals','revisionRequests'],delete:['allocations','scopeStatuses','actingPeriods','approvals','revisionRequests','referenceTargets'],archive:[],unarchive:[]};
+ const removes={reset:['allocations','scopeStatuses','actingPeriods','approvals','revisionRequests'],archive:[],unarchive:[]};
+ const deleted=async r=>{const msg=t('plans.done.delete',{name:del.name,backup:r.backup||''});setNote(msg);setDel(null);await load();onChange?.({flash:msg});};
  return <section className="panel plans-panel"><div className="panel-head"><h2>{t('plans.title')}</h2></div>
   {error?<div className="notice error" role="alert">{error}</div>:null}{note?<div className="notice" role="status"><bdi>{note}</bdi></div>:null}
   <div className="table-wrap"><table><thead><tr><th>{t('plans.name')}</th><th>{t('plans.period')}</th><th>{t('plans.stage')}</th><th>{t('plans.state')}</th><th>{t('plans.cutoff')}</th><th>{t('plans.created')}</th><th>{t('acc.actions')}</th></tr></thead><tbody>
@@ -56,6 +58,7 @@ export default function PlansPanel({api}){
    <button className="primary" type="submit" disabled={busy}>{t('plans.create')}</button>
   </form>
   <div className="footnote">{t('plans.note')}</div>
+ {del?<DeletePlanDialog api={api} plan={del} onClose={()=>setDel(null)} onDeleted={deleted}/>:null}
   {act?<dialog ref={dlg} aria-labelledby="pl-dlg" onCancel={e=>{e.preventDefault();setAct(null);}}><form onSubmit={confirm}>
    <div className="dialog-head"><h2 id="pl-dlg">{t('plans.dlg.'+act.kind,{name:act.plan.name})}</h2><button type="button" onClick={()=>setAct(null)}>{t('common.close')}</button></div>
    <div className="dialog-body">
@@ -64,11 +67,10 @@ export default function PlansPanel({api}){
     {act.pv.newVersion?<div className="notice" role="status">{t('plans.newVersion')}</div>:null}
     <table className="mini"><tbody>{counts(act.pv.counts).map(([k,v])=><tr key={k}><td>{t('plans.count.'+k)}</td><td className="n">{num(v,0)}</td><td>{removes[act.kind].includes(k)&&v?<strong>{t('plans.removed')}</strong>:<span className="muted">{t('plans.kept')}</span>}</td></tr>)}
      <tr><td>{t('plans.count.audit')}</td><td className="n">{num(act.pv.counts.kept.auditEvents,0)}</td><td><span className="muted">{t('plans.kept')}</span></td></tr></tbody></table>
-    {act.kind==='delete'?<div className="field"><label htmlFor="pl-type">{t('plans.typeName',{name:act.plan.name})}</label><input id="pl-type" autoComplete="off" value={act.typed} onChange={e=>setAct(x=>({...x,typed:e.target.value}))}/></div>:null}
     {act.error?<div className="notice error" role="alert">{act.error}</div>:null}
    </div>
    <div className="dialog-actions"><button type="button" onClick={()=>setAct(null)}>{t('common.cancel')}</button>
-    <button className={act.kind==='delete'||act.kind==='reset'?'danger':'primary'} type="submit" disabled={busy||!!act.pv.refused||(act.kind==='delete'&&act.typed.trim()!==act.plan.name)}>{t('plans.go.'+act.kind)}</button></div>
+    <button className={act.kind==='delete'||act.kind==='reset'?'danger':'primary'} type="submit" disabled={busy||!!act.pv.refused}>{t('plans.go.'+act.kind)}</button></div>
   </form></dialog>:null}
  </section>;
 }

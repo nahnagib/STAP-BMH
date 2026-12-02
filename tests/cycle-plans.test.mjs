@@ -73,8 +73,11 @@ test('reset clears allocation work; cutoff editable until something is submitted
  const audit=(await query('SELECT count(*)::int n FROM audit_event WHERE cycle_id=$1',[W.h2])).rows[0].n;
  const d=await ok(post(`plans/${W.h2}/delete`,{name:'2027 H2'}),'delete');assert.match(d.backup,/\.dump$/);
  assert.equal((await query('SELECT count(*)::int n FROM audit_event WHERE cycle_id=$1',[W.h2])).rows[0].n,audit+1,'audit kept, the delete logged');
- assert.equal((await call('cycles/'+W.h2,{s:S.Admin})).status,404,'a deleted plan is gone');
- assert.equal((await plans()).find(p=>p.id===W.h2).state,'DELETED');
+ assert.equal((await call('cycles/'+W.h2,{s:S.Admin})).status,410,'a deleted plan is gone (D-97: "deleted by the Admin")');
+ assert.equal((await plans()).find(p=>p.id===W.h2),undefined,'gone from the plans list (D-97: removed, not hidden)');
+ assert.equal((await query('SELECT count(*)::int n FROM planning_cycle WHERE id=$1',[W.h2])).rows[0].n,0,'plan row removed');
+ for(const t of ['plan_version','workforce_member','org_node','cycle_forecast_run','cycle_config_version','seasonality_profile','reference_target','allocation'])
+  assert.equal((await query(`SELECT count(*)::int n FROM ${t} WHERE cycle_id=$1`,[W.h2])).rows[0].n,0,t+' of the deleted plan removed');
  // the archived full-year plan: unarchive is possible again after H1 is archived too? No — H1 still overlaps.
  assert.equal((await post(`plans/${W.id}/unarchive`,{})).status,409);
  // reset of a plan in target allocation (the world's full-year plan, unarchived after archiving H1)

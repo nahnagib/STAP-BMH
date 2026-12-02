@@ -32,7 +32,7 @@ function nextStep(t,role,status){
 }
 export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAdminSetup}){
  const {t}=useT(),act=useAction();
- const [cycles,setCycles]=useState(null),[data,setData]=useState(null),[own,setOwn]=useState(null),[home,setHome]=useState(null),[tabState,setTabState]=useState(null),[nonce,setNonce]=useState(0);
+ const [cycles,setCycles]=useState(null),[data,setData]=useState(null),[own,setOwn]=useState(null),[home,setHome]=useState(null),[tabState,setTabState]=useState(null),[nonce,setNonce]=useState(0),[flash,setFlash]=useState('');
  // the sidebar menu chooses the tab (D-84); without it the page keeps its own
  const tab=navTab??tabState,setTab=x=>{setTabState(x);onTab?.(x);};
  // D-90: "Fix it" on Submit opens the exact place (a row on Split Target, a person on My Team, Reviews)
@@ -46,8 +46,12 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
  const tabs=TABS_BY_ROLE[session.role]||[];
  const load=useCallback(async()=>{
   const list=await api('cycles');setCycles(list);
+  // D-97: the plan this browser last showed was deleted by the Admin → say so (once), then show what is left
+  let last=null;try{last=localStorage.getItem('stap.lastPlan');}catch{}
+  if(last&&!list.some(x=>x.id===last)){try{await api('cycles/'+last);}catch(e){if(e.details?.code==='PLAN_DELETED')setFlash(f=>f||e.message);}try{localStorage.removeItem('stap.lastPlan');}catch{}}
   const pick=list.find(x=>x.id===sel)||list.find(x=>x.state==='ACTIVE')||list[0];
   const d=pick?await api('cycles/'+pick.id):null;setData(d);
+  if(pick){try{localStorage.setItem('stap.lastPlan',pick.id);}catch{}}
   // the person's own plan status for the stepper (only once their target is published: the server locks it before)
   if(d&&field&&d.cycle.targetPublished){const mine=await api(`cycles/${d.cycle.id}/scopes`);setOwn(mine.find(x=>x.allocates&&x.status)||mine.find(x=>x.allocates)||null);setHome(await api(`cycles/${d.cycle.id}/home`));}else{setOwn(null);setHome(null);}
  },[api,sel]);
@@ -55,7 +59,7 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
  useEffect(()=>{act.run(load);},[load,nonce]);
  useEffect(()=>{if(!tab||!tabs.includes(tab))setTab(tabs[0]||null);},[session.role]);
  useEffect(()=>{if(data?.cycle)onInfo?.({status:data.cycle.status,targetPublished:data.cycle.targetPublished,hasReviews:data.cycle.hasReviews,workforceDone:data.cycle.workforceDone});},[data]);
- const refresh=()=>setNonce(n=>n+1);
+ const refresh=x=>{if(x?.flash)setFlash(x.flash);setNonce(n=>n+1);};
  if(!cycles)return <div className="cycle"><Notice error={act.error}/>{t('common.loading')}</div>;
  const c=data?.cycle,idx=c?STEPS.indexOf(c.status):-1;
  const steps=c&&field?stepperFor(session.role,{status:c.status,published:c.targetPublished,scopeStatus:own?.status??null,workforceDone:c.workforceDone,targetShown:targetShownOf(home),splitDone:!!own?.splitDone}):[];
@@ -64,6 +68,7 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
    {c?<div className="sub"><Chip kind="status" value={c.status}/> · {periodRange(t,c.period)} · {t('common.version',{v:c.currentVersion})}</div>:null}</div>
    <div className="actions">{cycles.length>1?<label className="plan-pick">{t('plans.choose')} <select value={c?.id||''} onChange={e=>choose(e.target.value)}>{cycles.map(x=><option key={x.id} value={x.id}>{x.name}{x.state==='ARCHIVED'?' · '+t('plans.st.ARCHIVED'):''}</option>)}</select></label>:null}<LanguageToggle/></div></div>
   <Notice error={act.error}/>
+  {flash?<div className="notice" role="status"><bdi>{flash}</bdi> <button type="button" className="small ghost" onClick={()=>setFlash('')}>{t('common.close')}</button></div>:null}
   {c?.state==='ARCHIVED'?<div className="notice warn" role="status">{t('plans.archivedNote')}</div>:null}
   {!c?(session.role==='Admin'?<CreateCycle api={api} onDone={refresh}/>:<p>{t('cycle.none')}</p>)
   // D-85: before a field user's target is published, the waiting screen and nothing else

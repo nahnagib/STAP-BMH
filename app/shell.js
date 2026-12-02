@@ -36,7 +36,9 @@ const ICONS={home:Home,team:Users,split:Target,reviews:Inbox,monthly:CalendarRan
 function NavItems({items,view,onNav}){return items.map(([id,label,x={}])=>{const Icon=ICONS[id]||Target,locked=!!x.locked;return <button key={id} type="button" className={'rail-item'+(view===id?' active':'')+(locked?' locked':'')} aria-current={view===id?'page':undefined} aria-disabled={locked||undefined} title={locked?`${label}: ${x.reason}`:label} aria-label={locked?`${label}. ${x.reason}`:label} onClick={()=>{if(!locked)onNav(id);}}><Icon size={20} aria-hidden="true"/><span className="rail-label rail-text"><span>{label}</span>{locked?<small className="rail-reason">{x.reason}</small>:null}</span></button>;});}
 export function AppShell({session,items,view,onNav,title,tools,theme,onTheme,onLogout,busy,children}){
  const {t,role:roleName}=useT();
- const [drawer,setDrawer]=useState(false);
+ const [drawer,setDrawer]=useState(false),[build,setBuild]=useState(null);
+ // D-97: the Admin sees which version runs (package version, commit, build time; "+ changes" = built from uncommitted code)
+ useEffect(()=>{if(session.role!=='Admin')return;fetch('/api/health',{cache:'no-store'}).then(r=>r.json()).then(h=>setBuild(h.version||{})).catch(()=>{});},[session.role]);
  const [confirmUi,confirm]=useConfirm();
  const leave=async action=>{if(!window.dispatchEvent(new Event('stap-before-leave',{cancelable:true}))&&!(await confirm({title:'Leave with unsaved changes?',message:'Save your plan before leaving to keep your changes.',confirmLabel:'Leave without saving',danger:true})))return;action();};
  const navigate=id=>leave(()=>{if(id!==view)window.history.replaceState(null,'',window.location.pathname);onNav(id);});
@@ -45,7 +47,7 @@ export function AppShell({session,items,view,onNav,title,tools,theme,onTheme,onL
  return <>
   <a className="skip" href="#main">{t('shell.skip')}</a>
   <div className="app">
-   <aside className="sidebar"><Brand inverse/><div className="nav-section-label">{t('shell.workspace')}</div><nav className="nav" aria-label="Application views"><NavItems items={items} view={view} onNav={navigate}/></nav><div className="sidebar-foot"><span className="connection-dot"/> Local workspace<p>{t('shell.company')}<br/>{t('shell.tagline')}</p></div></aside>
+   <aside className="sidebar"><Brand inverse/><div className="nav-section-label">{t('shell.workspace')}</div><nav className="nav" aria-label="Application views"><NavItems items={items} view={view} onNav={navigate}/></nav><div className="sidebar-foot"><span className="connection-dot"/> Local workspace<p>{t('shell.company')}<br/>{t('shell.tagline')}</p>{build?<p className="build-version" data-testid="build-version">{build.commit?t('shell.version',{v:build.version,commit:build.commit+(build.changed?' +':''),built:new Date(build.builtAt).toLocaleString()}):t('shell.versionUnknown')}</p>:null}</div></aside>
    <div className="app-main">
     <header className="app-header">
      <button type="button" className="icon-button menu-button" aria-label={t('shell.openNav')} onClick={()=>setDrawer(true)}><Menu size={18} aria-hidden="true"/></button>
