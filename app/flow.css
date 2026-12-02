@@ -408,3 +408,5 @@ tr.xl-focus>*{outline:2px solid var(--ps-color-accent);outline-offset:-2px}
 .sv-ask ul{margin:4px 0 8px;padding-inline-start:18px}
 .sv-ask-warn{color:var(--ps-color-alert);font-weight:600}
 .sv-ask .actions{display:flex;gap:8px}
+.sv-roles{display:inline-flex;align-items:center;gap:6px;font-size:13px;margin-top:4px}
+.sv-roles select{min-width:240px}

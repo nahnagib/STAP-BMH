@@ -81,7 +81,7 @@ export function OwnerGroups({groups,cur,canSendBack,returnable=[],onSendBack,onO
   const k=g.owner?.employeeKey??'none';return collapse?<details key={k} className="ap-owner" id={id} open={i<2}>{children}</details>:<section key={k} className="ap-owner" id={id}>{children}</section>;};
  const H=collapse?'summary':'h4';   // the path shown is the path to the plan itself
  return <div className="ap-owners">{groups.map((g,i)=>wrap(g,i,<>
-  <H className={'ap-owner-h'+(collapse?' ap-owner-sum':'')}><bdi>{g.owner?.name||t('ap.noOwner')}</bdi>{g.owner?.role?<small className="sub"> · {role(g.owner.role)}</small>:null}
+  <H className={'ap-owner-h'+(collapse?' ap-owner-sum':'')}><bdi>{g.owner?.name||t('ap.noOwner')}</bdi>{g.owner?.acting?<small className="sub"> ({t('sv.actingAs',{role:t(g.owner.acting==='MANAGER'?'alloc.role.MANAGER':'alloc.role.TEAM_LEADER')})})</small>:g.owner?.role?<small className="sub"> · {role(g.owner.role)}</small>:null}
    <span className="ap-counts">{g.red?<span className="rv-count red">{t('rv.problems.red',{n:g.red})}</span>:null}{g.amber&&showAmber?<span className="rv-count amber">{t('rv.problems.n',{n:g.amber})}</span>:null}</span></H>
   {g.scopes.map(s=>{const ps=showAmber?s.problems:s.problems.filter(p=>p.severity==='red');if(!ps.length)return null;
    const full=ps[0].path,at=full.findIndex(x=>x.id===s.scope.id),path=at<0?[s.scope]:full.slice(0,at+1),can=canSendBack&&returnable.includes(s.scope.status);

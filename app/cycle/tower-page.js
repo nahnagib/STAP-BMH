@@ -24,7 +24,8 @@ export function GatePanel({api,c,gate,atGate,status,canSendBack,onDone,cur='LYD'
  const pass=async()=>{if(await confirm({title:t('tw.pass'),message:t('rev.confirmGate'),confirmLabel:t('tw.pass')}))act.run(async()=>{await api(`cycles/${c.id}/gate`,{method:'POST',data:{idempotencyKey:key()}});onDone?.();},t('tw.passed'));};
  const send=comment=>{const s=dlg.scope;setDlg(null);act.run(async()=>{await api(`cycles/${c.id}/return`,{method:'POST',data:{node:s.id,version:s.version??undefined,comment,idempotencyKey:key()}});onDone?.();},t('rv.done.sent'));};
  const Owner=({o})=>{if(!o)return <span className="sub">{t('ap.noOwner')}</span>;const name=o.person||o.name;
-  return ownerLink&&o.employeeKey?<a className="link" href={'#tw-owner-'+o.employeeKey}><bdi>{name}</bdi></a>:<bdi>{name}</bdi>;};
+  const tag=o.acting?<small className="sub"> ({t('sv.actingAs',{role:t(o.acting==='MANAGER'?'alloc.role.MANAGER':'alloc.role.TEAM_LEADER')})})</small>:null;   // D-103
+  return <>{ownerLink&&o.employeeKey?<a className="link" href={'#tw-owner-'+o.employeeKey}><bdi>{name}</bdi></a>:<bdi>{name}</bdi>}{tag}</>;};
  const back=(scope,owner,line)=>canSendBack&&RETURNABLE.includes(scope.status)?<button type="button" className="danger small" onClick={()=>setDlg({scope,owner,
   draft:line.kind==='problem'?sendBackDraft({node:{name:scope.name},problems:[line]},words):t('rev.draft.none',{name:scope.name})})}>{t('ap.sendBackTo',{name:owner?.person||owner?.name||scope.name})}</button>:null;
  return <div className={'rv-banner tw-gate tone-'+(ok?'green':'red')}>{ui}
