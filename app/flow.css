@@ -370,3 +370,30 @@ tr.xl-focus>*{outline:2px solid var(--ps-color-accent);outline-offset:-2px}
 .mt-history .xl-kv td{text-align:end;min-width:120px}
 @media(max-width:1000px){.mt-layout{grid-template-columns:1fr}.mt-list{position:static;max-height:260px}.mt-bars{height:150px}.mt-bar .mt-val{display:none}}
 .mt .n{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+
+/* ---------- Split my target (D-100): one table per level ---------- */
+.sv .sv-head{display:flex;flex-direction:column;gap:2px}
+.sv .sv-head .sub{margin:0}
+.sv-crumbs ol{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:4px 0 0;padding:0;font-size:13px}
+.sv-crumbs li+li::before{content:'›';margin-inline-end:4px;color:var(--ps-color-muted-text)}
+[dir=rtl] .sv-crumbs li+li::before{content:'‹'}
+.sv-barline{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;position:sticky;top:0;z-index:7;background:var(--ps-color-page-bg);padding:4px 0}
+.sv-barline .split-bars{position:static;flex:1 1 420px;padding:0}
+.sv-barline .split-bar{cursor:default}
+.sv-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.sv-tools .search{max-width:180px}
+.sv-grid .sv-sub{display:block;padding:0 8px 3px;font-size:11px;color:var(--xl-grey-ink);text-align:right;direction:ltr;white-space:nowrap}
+.sv-grid td.xl-lock .sv-sub{padding:0}
+.sv-trend{display:flex;flex-direction:column;gap:8px}
+.sv-trend-head{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.sv-trend-head h3{margin:0;font-size:15px}
+.sv-trend .seg{display:inline-flex;border:1px solid var(--ps-color-border);border-radius:6px;overflow:hidden}
+.sv-trend .seg button{border:0;border-radius:0;padding:3px 10px;background:var(--ps-color-surface)}
+.sv-trend .seg button.active{background:var(--ps-color-accent);color:var(--ps-color-on-accent)}
+.sv-trend-body{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.sv-chart{margin:0;flex:1 1 320px;max-width:520px}
+.sv-chart svg{width:100%;height:160px;background:var(--ps-color-surface);border:1px solid var(--ps-color-border);border-radius:6px}
+.sv-chart .axis{stroke:var(--ps-color-border);stroke-width:1}
+.sv-chart .line{stroke:var(--ps-color-accent);stroke-width:2;vector-effect:non-scaling-stroke}
+.sv-chart .dot{fill:var(--ps-color-accent)}
+.sv-chart .lbl{font-size:9px;fill:var(--ps-color-muted-text)}

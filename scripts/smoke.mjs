@@ -39,7 +39,7 @@ export async function smoke(base,logins,{budget=BUDGET_MS}={}){
      for(const x of (Array.isArray(scopes)?scopes:[]).slice(0,4))await call(page,`${base}/scopes/${x.id}`);   // Split Target / Approve drill / Advanced
      const tg=await call(page,base+'/targets');   // Monthly Targets (D-94, D-95: whole group for Admin and executives)
      if(tg?.finalized)for(const x of [...tg.scopes,...tg.people].slice(0,3))await call(page,`${base}/targets/${x.id}?cell=${x.cell}`);
-     if(field){for(const e of ['home','dashboard','reviews'])await call(page,`${base}/${e}`);   // Home (+ figures), Reviews
+     if(field){for(const e of ['home','dashboard','reviews','split'])await call(page,`${base}/${e}`);   // Home (+ figures), Reviews, Split my target (D-100)
       for(const x of (Array.isArray(scopes)?scopes:[]).filter(x=>x.allocates).slice(0,2))await call(page,`${base}/scopes/${x.id}/preflight`);}   // Submit
      if(role==='Director'||role==='Admin')await call(page,base+'/workforce');   // My Team / Advanced workforce details
      if(role==='Admin'||exec)await call(page,base+'/approve');   // D-92

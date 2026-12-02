@@ -1,0 +1,196 @@
+'use client';
+// Split my target (split-redesign, D-100) — the same screen for Director, Senior Manager, Manager and Team Leader;
+// only the rows change. Top to bottom: title + breadcrumb, one progress bar per company-channel I own with "Fill for
+// me", the table of my direct reports (one row per person, one Target Value per company-channel), the monthly trend,
+// and the bottom bar (Cancel · why sending is blocked · Send it to the team). Clicking a name opens that level read-only
+// (drill-down; the server checks the subtree). Every figure is the server's; while typing the page previews with the
+// shared engine functions and asks the server for the months (POST split/:node/preview). Saved values are recomputed
+// on the server (CLAUDE.md rule 1).
+import {Fragment,useEffect,useRef,useState} from 'react';
+import {useT} from '../i18n.js';
+import {useUnsavedChanges} from '../ux.js';
+import {Notice,useAction} from './common.js';
+import {D,fixed,cmp,absD,mul,div,sum} from '../../lib/engine/decimal.mjs';
+import {variance,planWarnings} from '../../lib/engine/calc.mjs';
+import {balance} from '../../lib/engine/reconcile.mjs';
+import {barState} from '../../lib/ux/flow.mjs';
+
+const AUTOFILL=['USE_FORECAST','PROPORTIONAL_FORECAST','PROPORTIONAL_HISTORY','EQUAL'];
+const dec=s=>s===null||s===undefined||s===''?null:typeof s==='bigint'?s:D(s);
+const clean=(s,dp)=>{let x=String(s).replace(/[^\d.]/g,'');const i=x.indexOf('.');if(i>=0)x=x.slice(0,i+1)+x.slice(i+1).replace(/\./g,'').slice(0,dp);return x;};
+const group=s=>{if(s===''||s===null||s===undefined)return '';const [i,f]=String(s).split('.');const g=(i||'0').replace(/^0+(?=\d)/,'').replace(/\B(?=(\d{3})+(?!\d))/g,',');return f!==undefined?`${g}.${f}`:g;};
+
+function NumberInput({value,onChange,dp,label,onNegative,disabled}){
+ const ref=useRef(null),caret=useRef(null);
+ useEffect(()=>{const el=ref.current;if(caret.current===null||!el||document.activeElement!==el)return;let n=0,pos=0;const s=el.value;while(pos<s.length&&n<caret.current){if(/[\d.]/.test(s[pos]))n++;pos++;}el.setSelectionRange(pos,pos);caret.current=null;});
+ return <input ref={ref} dir="ltr" inputMode="decimal" aria-label={label} className="xl-in" value={group(value)} disabled={disabled} onFocus={e=>e.target.select()}
+  onChange={e=>{const el=e.target;if(/[-−]/.test(el.value))onNegative?.();caret.current=el.value.slice(0,el.selectionStart).replace(/[^\d.]/g,'').length;onChange(clean(el.value,dp));}}/>;
+}
+function Menu({label,children,disabled}){
+ const ref=useRef(null);
+ return <details className={'menu'+(disabled?' disabled':'')} ref={ref}><summary aria-disabled={disabled||undefined}>{label} ▾</summary><div className="menu-pop" onClick={e=>{if(e.target.closest('[data-close]'))ref.current.open=false;}}>{children}</div></details>;
+}
+// Value by month as a small line chart (display only: the numbers are the server's trend).
+export function TrendChart({months,label,fmt}){
+ const {t}=useT(),vals=months.map(m=>Number(m.value)||0),max=Math.max(1,...vals),W=360,H=120,P=18,step=months.length>1?(W-2*P)/(months.length-1):0;
+ const pts=vals.map((v,i)=>[P+i*step,H-P-(v/max)*(H-2*P)]);
+ return <figure className="sv-chart"><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} preserveAspectRatio="none">
+  <line x1={P} y1={H-P} x2={W-P} y2={H-P} className="axis"/>
+  <polyline points={pts.map(p=>p.join(',')).join(' ')} className="line" fill="none"/>
+  {pts.map((p,i)=><circle key={i} cx={p[0]} cy={p[1]} r="3" className="dot"><title>{`${t('month.'+months[i].month)}: ${fmt(months[i].value)}`}</title></circle>)}
+  {months.map((m,i)=><text key={m.month} x={P+i*step} y={H-4} textAnchor="middle" className="lbl">{t('month.'+m.month)}</text>)}
+ </svg></figure>;
+}
+
+export default function SplitScreen({api,cycleId,session,onGo,start=null}){
+ const {t,num,company,grade,locale}=useT(),act=useAction(),rtl=locale==='ar';
+ const [node,setNode]=useState(start),[d,setD]=useState(null),[draft,setDraft]=useState({}),[notes,setNotes]=useState({});
+ const [q,setQ]=useState(''),[saving,setSaving]=useState(null),[trend,setTrend]=useState(null),[trendCell,setTrendCell]=useState(null);
+ const [preview,setPreview]=useState(null);
+ const saveRef=useRef(null);
+ const load=async(id=node)=>{const r=await api(`cycles/${cycleId}/split${id?'/'+id:''}`);setD(r);setDraft({});setNotes({});setTrend(null);setPreview(null);return r;};
+ useEffect(()=>{act.run(()=>load(node));},[node,cycleId]);
+ const nChanged=Object.values(draft).reduce((n,x)=>n+Object.keys(x).length,0)+Object.keys(notes).length,dirty=nChanged>0;
+ useUnsavedChanges(dirty);
+ // drafts save themselves 1.5 s after the last change
+ useEffect(()=>{if(!dirty)return;const h=setTimeout(()=>saveRef.current?.(),1500);return ()=>clearTimeout(h);},[draft,notes]);
+ // the months of the draft come from the server (debounced)
+ useEffect(()=>{if(!d||d.none||!dirty){setTrend(null);return;}const h=setTimeout(()=>{
+  api(`cycles/${cycleId}/split/${d.view.id}/preview`,{method:'POST',data:{cells:cellsOf(draft)}}).then(r=>setTrend(r.trend)).catch(()=>{});},400);return ()=>clearTimeout(h);},[draft]);
+ if(!d)return <Notice error={act.error}/>;
+ if(d.none)return <p>{t('alloc.noScope')}</p>;
+ const cy=d.cycle,dp=cy.moneyDecimals??2,cur=cy.currency,v=d.view,ed=v.editable;
+ const fmt=(x,p=dp)=>x===null||x===undefined?'—':num(fixed(dec(x),p),p);
+ const fmt0=x=>x===null||x===undefined?'—':num(fixed(dec(x),0),0);
+ const pctTxt=x=>x===null||x===undefined?'—':`${cmp(x,0n)>0?'+':''}${num(fixed(x,1),1)}%`;
+ const cellName=id=>{const c=d.cells.find(x=>x.id===id);return c?`${company(c.company)} ${c.channel}`:'';};
+ const year=n=>Number(cy.year)+n;
+ // live figure of a row in a cell: the draft, else the saved plan
+ const liveOf=(r,cell)=>{const x=draft[r.key]?.[cell];if(x!==undefined)return x===''?null:dec(x);return dec(r.cells[cell]?.plan?.value);};
+ const inputOf=(r,cell)=>{const x=draft[r.key]?.[cell];if(x!==undefined)return x;const p=r.cells[cell]?.plan?.value;return p===null||p===undefined?'':fixed(D(p),dp);};
+ const edit=(r,cell,val)=>setDraft(x=>({...x,[r.key]:{...(x[r.key]||{}),[cell]:val}}));
+ const noteOf=r=>notes[r.key]??r.justification??'';
+ const rowPlan=r=>{const vals=d.cells.filter(c=>r.cells[c.id]).map(c=>liveOf(r,c.id)).filter(x=>x!==null);return vals.length?sum(vals):null;};
+ // progress bars follow the typing (engine balance, preview only)
+ const bars=d.bars.map(b=>{const kids=d.rows.filter(r=>r.cells[b.cell]).map(r=>({value:liveOf(r,b.cell),volume:null,unit:b.unit}));
+  const x=balance({assigned:b.assigned===null?null:{value:dec(b.assigned),volume:null},children:kids,tolerance:cy.tolerance?.value??'0.01'});
+  return {...b,distributed:x.distributed,remaining:x.remaining,ok:x.ok};});
+ const blocked=bars.filter(b=>barState(b)!=='ok');
+ const whyOf=b=>{const s=barState(b);return s==='none'?t('sv.why.noTarget',{cell:cellName(b.cell)}):t(s==='over'?'sv.why.over':'sv.why.under',{cell:cellName(b.cell),amount:`${fmt(absD(b.remaining))} ${cur}`});};
+ function cellsOf(dr){
+  const out=[];for(const b of d.bars){const rows=[];
+   for(const r of d.rows){if(!r.cells[b.cell])continue;const hasV=dr[r.key]?.[b.cell]!==undefined,hasN=notes[r.key]!==undefined;if(!hasV&&!hasN)continue;
+    rows.push({child:r.cells[b.cell].node,value:hasV?(dr[r.key][b.cell]===''?null:dr[r.key][b.cell]):r.cells[b.cell].plan?.value??null,justification:noteOf(r)||null});}
+   if(rows.length)out.push({cell:b.cell,version:b.version,rows});}
+  return out;}
+ const save=async()=>{const snapD=draft,snapN=notes;if(!dirty||!ed||saving==='saving')return;setSaving('saving');act.setError('');
+  try{await api(`cycles/${cycleId}/split/${v.id}/save`,{method:'POST',data:{cells:cellsOf(snapD)}});
+   const r=await api(`cycles/${cycleId}/split/${v.id}`);setD(r);
+   setDraft(cur=>cur===snapD?{}:cur);setNotes(cur=>cur===snapN?{}:cur);setSaving('saved');}
+  catch(e){setSaving(null);act.setError(e.message);if(e.details?.code==='STALE_SCOPE')await load(v.id);}};
+ saveRef.current=save;
+ const send=()=>act.run(async()=>{if(dirty)await save();const r=await api(`cycles/${cycleId}/split/${v.id}/send`,{method:'POST',data:{}});await load(v.id);act.setMessage(t('sv.sent',{names:r.sentTo.join(rtl?'، ':', ')}));});
+ // Fill for me: the server's assist per cell, shown as a preview with the new balance before it is applied
+ const runFill=method=>act.run(async()=>{const per=[];for(const b of d.bars){if(b.assigned===null&&method!=='USE_FORECAST')continue;const r=await api(`cycles/${cycleId}/scopes/${b.node}/assist`,{method:'POST',data:{cell:b.cell,method}});per.push(r);}
+  const vals={};for(const r of per)for(const x of r.rows){const row=d.rows.find(y=>y.cells[r.cell]?.node===x.child);if(row)vals[row.key]={...(vals[row.key]||{}),[r.cell]:x.value};}
+  setPreview({method,vals});});
+ const applyFill=()=>{const nd={...draft};for(const [k,cells] of Object.entries(preview.vals))nd[k]={...(nd[k]||{}),...Object.fromEntries(Object.entries(cells).map(([c,x])=>[c,x===null?'':fixed(D(x),dp)]))};setDraft(nd);setPreview(null);};
+ const exportXlsx=()=>act.run(async()=>{const res=await fetch(`/api/cycles/${cycleId}/scopes/${v.id}/export?lang=${locale}`,{headers:session?.role?{'x-stap-role':session.role}:{}});
+  if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||res.statusText);
+  const url=URL.createObjectURL(await res.blob()),a=document.createElement('a');a.href=url;a.download=`STAP-split-${v.name}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+ const open=id=>{if(dirty){act.setError(t('sv.saveFirst'));return;}setNode(id);};
+ const levelOf=r=>r.grade?grade(r.grade):t('node.'+r.type);
+ const rows=d.rows.filter(r=>!q||r.name.toLowerCase().includes(q.toLowerCase()));
+ const multi=d.cells.length>1,tc=trendCell&&d.cells.some(c=>c.id===trendCell)?trendCell:d.cells[0]?.id,tr=(trend||d.trend)?.[tc];
+ const farOf=r=>planWarnings({value:rowPlan(r),forecast:dec(r.totals.forecast.value),closed:dec(r.totals.closed.value)},d.planWarning).filter(w=>w.code==='ABOVE'||w.code==='BELOW');
+ const anyPlan=d.rows.some(r=>rowPlan(r)!==null),totalPlan=anyPlan?sum(bars.map(b=>b.distributed).filter(x=>x!==null)):null,totalF=dec(d.total.forecast.value);
+ const own=d.path.at(-1);
+ return <section className="alloc xl sv" data-editable={ed?'1':'0'}>
+  <header className="sv-head">
+   <h2 className="xl-title">{v.mine?t('sv.title',{year:cy.year}):t('sv.titleOther',{name:v.name,year:cy.year})}</h2>
+   <p className="sub"><bdi>{v.mine?session?.user?.name||v.name:v.name}</bdi> · {[...new Set(d.cells.map(c=>c.channel))].join(' · ')}</p>
+   {d.path.length>1?<nav className="sv-crumbs" aria-label={t('sv.crumbs')}><ol>{d.path.map((p,i)=><li key={p.id}>{i<d.path.length-1?<button type="button" className="link" onClick={()=>open(p.id)}><bdi>{p.name}</bdi></button>:<strong aria-current="page"><bdi>{p.name}</bdi></strong>}</li>)}</ol></nav>:null}
+  </header>
+  {!v.mine?<div className="notice" role="status">{v.owner?t('sv.readOnly',{name:v.owner}):t('sv.readOnlyNobody')} · {t('sv.state.'+(v.sent?'SENT':d.rows.length&&d.bars.every(b=>b.status==='NOT_STARTED')?'NOT_OPENED':'WORKING'))}</div>:null}
+  <Notice error={act.error} message={act.message}/>
+
+  <div className="sv-barline">
+   <div className="split-bars" role="status" aria-live="polite" aria-label={t('split.bars')}>{bars.map(b=>{const st=barState(b),mark=st==='ok'?'✓':st==='none'?'•':'⚠';
+    const pc=b.assigned&&dec(b.assigned)!==0n?Math.min(100,Number(fixed(mul(div(b.distributed??0n,dec(b.assigned)),D('100')),1))):0;
+    return <div key={b.cell} className={'split-bar sb-'+st}><span className="sb-text"><span aria-hidden="true">{mark}</span> {st==='none'?t('sv.bar.none',{cell:cellName(b.cell)}):t(st==='over'?'sv.bar.over':'sv.bar',{cell:cellName(b.cell),total:fmt(b.assigned),split:fmt(b.distributed),left:fmt(absD(b.remaining)),cur})}</span>
+     <span className="sb-progress" aria-hidden="true"><span style={{width:pc+'%'}}/></span></div>;})}</div>
+   <div className="sv-tools">
+    {ed?<Menu label={t('sv.fill')}>{AUTOFILL.map(m=><button key={m} data-close className="menu-item" disabled={act.busy} onClick={()=>runFill(m)}><strong>{t('assist.'+m)}</strong><small>{t('autofill.'+m,{y:year(-1)})}</small></button>)}</Menu>:null}
+    <input type="search" className="search" aria-label={t('sv.find')} placeholder={t('sv.find')} value={q} onChange={e=>setQ(e.target.value)}/>
+    {ed?<span className="xl-save" role="status">{saving==='saving'?t('sv.saving'):dirty?t('sv.unsaved',{n:nChanged}):'✓ '+t('sv.saved')}</span>:<span className="xl-save">🔒 {t('split.state.locked')}</span>}
+    <button className="ghost small" disabled={act.busy} onClick={exportXlsx}>{t('sv.export')}</button>
+   </div>
+  </div>
+
+  {preview?<div className="panel autofill-preview"><div className="panel-head"><h3>{t('sv.fill.title',{name:t('assist.'+preview.method)})}</h3></div><div className="panel-body">
+   <p className="sub">{t('assist.preview')}</p>
+   {d.bars.map(b=>{const kids=d.rows.filter(r=>r.cells[b.cell]).map(r=>({value:preview.vals[r.key]?.[b.cell]!==undefined?dec(preview.vals[r.key][b.cell]):liveOf(r,b.cell),volume:null,unit:b.unit}));
+    const x=balance({assigned:b.assigned===null?null:{value:dec(b.assigned),volume:null},children:kids,tolerance:cy.tolerance?.value??'0.01'}),st=barState({...b,...x});
+    return <p key={b.cell} className={'split-bar sb-'+st+' sb-static'}><strong>{t('sv.fill.after')}</strong> {st==='none'?t('sv.bar.none',{cell:cellName(b.cell)}):t(st==='over'?'sv.bar.over':'sv.bar',{cell:cellName(b.cell),total:fmt(b.assigned),split:fmt(x.distributed),left:fmt(absD(x.remaining)),cur})}</p>;})}
+   <table className="mini"><thead><tr><th>{t('sv.col.name')}</th>{d.cells.map(c=><th key={c.id} className="n">{cellName(c.id)}</th>)}</tr></thead>
+    <tbody>{d.rows.map(r=><tr key={r.key}><td><bdi>{r.name}</bdi></td>{d.cells.map(c=><td key={c.id} className="n">{r.cells[c.id]?<><s className="sub">{fmt(liveOf(r,c.id))}</s> <strong>{fmt(preview.vals[r.key]?.[c.id]??null)}</strong></>:'—'}</td>)}</tr>)}</tbody></table>
+   <div className="actions"><button className="primary" onClick={applyFill}>{t('sv.fill.apply')}</button><button className="ghost" onClick={()=>setPreview(null)}>{t('common.cancel')}</button></div>
+  </div></div>:null}
+
+  <div className="xl-wrap"><table className="xl-grid sv-grid" aria-label={t('sv.grid')}>
+   <thead><tr>
+    <th scope="col" className="xl-person">{t('sv.col.name')}</th><th scope="col">{t('sv.col.level')}</th><th scope="col">{t('sv.col.company')}</th>
+    <th scope="col" className="n">{t('sv.col.vol',{y:year(-2)})}</th><th scope="col" className="n">{t('sv.col.val',{y:year(-2)})}</th>
+    <th scope="col" className="n">{t('sv.col.vol',{y:year(-1)})}</th><th scope="col" className="n">{t('sv.col.val',{y:year(-1)})}</th>
+    <th scope="col" className="n">{t('sv.col.forecast',{y:year(0)})}</th>
+    {d.cells.map(c=><th key={c.id} scope="col" className="n xl-h-edit">{t('sv.col.target',{y:year(0)})}<small>{cellName(c.id)} · {cur}</small></th>)}
+    {multi?<th scope="col" className="n">{t('sv.col.rowTotal')}<small>{cur}</small></th>:null}
+    <th scope="col" className="n">{t('sv.col.vsF')}</th><th scope="col" className="xl-reason">{t('sv.col.reason')}</th>
+   </tr></thead>
+   <tbody>{rows.map(r=>{const far=farOf(r),plan=rowPlan(r),vf=variance(plan,dec(r.totals.forecast.value)).pct,notSplit=!ed&&plan===null;
+    return <tr key={r.key} className={'xl-row'+(far.length?' far':'')}>
+     <th scope="row" className="xl-person"><div className="name-text">{r.drill?<button type="button" className="link" onClick={()=>open(r.drill)}><bdi>{r.name}</bdi> ›</button>:<bdi>{r.name}</bdi>}
+      <small className="row-status">{r.ownerless&&!r.acting?t('sv.ownerless')+' · ':''}{r.acting?t('sv.actingBy',{name:r.acting.name||''})+' · ':''}{t('sv.state.'+r.state)}</small></div></th>
+     <td>{levelOf(r)}</td><td>{r.companies.map(c=>company(c)).join(' · ')}</td>
+     <td className="n">{r.totals.actual2025.mixedUnits?<span title={t('sv.mixedUnits')}>—</span>:fmt0(r.totals.actual2025.volume)}</td><td className="n">{fmt0(r.totals.actual2025.value)}</td>
+     <td className="n">{r.totals.closed.mixedUnits?<span title={t('sv.mixedUnits')}>—</span>:fmt0(r.totals.closed.volume)}</td><td className="n">{fmt0(r.totals.closed.value)}</td>
+     <td className="n">{fmt0(r.totals.forecast.value)}</td>
+     {d.cells.map(c=>{const x=r.cells[c.id];if(!x)return <td key={c.id} className="xl-lock n" title={t('sv.notInCell',{cell:cellName(c.id)})}>—</td>;
+      const live=liveOf(r,c.id),asp=dec(d.bars.find(b=>b.cell===c.id)?.asp),vol=live!==null&&asp?div(live,asp):null;
+      return <td key={c.id} className={ed?'xl-edit':'xl-lock n'}>{ed?<NumberInput value={inputOf(r,c.id)} dp={dp} label={`${t('sv.col.target',{y:year(0)})} · ${cellName(c.id)} · ${r.name}`} onNegative={()=>act.setError(t('sv.negative'))} onChange={val=>edit(r,c.id,val)}/>
+       :notSplit?<small className="sub">{t('sv.notSplit')}</small>:fmt(live)}
+       {live!==null?<small className="sv-sub">{t('sv.sub',{vol:fmt(vol,cy.volumeDecimals??2),asp:fmt(asp,2)})}</small>:null}</td>;})}
+     {multi?<td className="n"><strong>{fmt(plan)}</strong></td>:null}
+     <td className={'n'+(far.length?' xl-amber':'')}>{pctTxt(vf)}{far.length?<span className="flag-icon" tabIndex={0} role="img" aria-label={t('sv.far',{pct:pctTxt(vf)})} data-tip={t('sv.far',{pct:pctTxt(vf)})}> ⚠</span>:null}</td>
+     {ed?<td className="xl-edit xl-reason"><input className="xl-in xl-text" value={noteOf(r)} aria-label={`${t('sv.col.reason')} · ${r.name}`} onChange={e=>setNotes(n=>({...n,[r.key]:e.target.value}))}/></td>
+      :<td className="xl-lock xl-reason">{noteOf(r)?<bdi>{noteOf(r)}</bdi>:''}</td>}
+    </tr>;})}
+    {!rows.length?<tr><td colSpan={12} className="sub">{t('split.noRows')}</td></tr>:null}</tbody>
+   <tfoot><tr className="xl-total">
+    <th scope="row" className="xl-person">{t('sv.total',{n:d.rows.length})}</th><td/><td/>
+    <td className="n">{d.total.actual2025.mixedUnits?'—':fmt0(d.total.actual2025.volume)}</td><td className="n">{fmt0(d.total.actual2025.value)}</td>
+    <td className="n">{d.total.closed.mixedUnits?'—':fmt0(d.total.closed.volume)}</td><td className="n">{fmt0(d.total.closed.value)}</td><td className="n">{fmt0(d.total.forecast.value)}</td>
+    {bars.map(b=><td key={b.cell} className="n">{anyPlan?fmt(b.distributed):'—'}</td>)}
+    {multi?<td className="n"><strong>{fmt(totalPlan)}</strong></td>:null}
+    <td className="n">{pctTxt(variance(totalPlan,totalF).pct)}</td><td/>
+   </tr></tfoot>
+  </table></div>
+
+  <section className="sv-trend" aria-live="polite">
+   <div className="sv-trend-head"><h3>{t('sv.trend.title')}</h3>
+    {multi?<div className="seg" role="tablist" aria-label={t('sv.trend.title')}>{d.cells.map(c=><button key={c.id} type="button" role="tab" aria-selected={c.id===tc} className={c.id===tc?'active':''} onClick={()=>setTrendCell(c.id)}>{cellName(c.id)}</button>)}</div>:null}</div>
+   {tr?.months?<div className="sv-trend-body">
+    <table className="xl-mini"><thead><tr><th scope="col">{t('split.col.month')}</th><th scope="col" className="n">%</th><th scope="col" className="n">{t('split.col.volume')} ({d.cells.find(c=>c.id===tc)?.unit})</th><th scope="col" className="n">{t('split.col.value')} ({cur})</th></tr></thead>
+     <tbody>{tr.months.map(m=><tr key={m.month}><th scope="row">{t('month.'+m.month)}</th><td className="n">{m.pct===null?'—':num(m.pct,2)}</td><td className="n">{fmt(m.volume,cy.volumeDecimals??2)}</td><td className="n">{fmt(m.value)}</td></tr>)}</tbody>
+     <tfoot><tr><th scope="row">{t('alloc.total')}</th><td className="n">{num('100',2)}</td><td className="n">{fmt(tr.total.volume,cy.volumeDecimals??2)}</td><td className="n">{fmt(tr.total.value)}</td></tr></tfoot></table>
+    <TrendChart months={tr.months} fmt={x=>`${fmt(x)} ${cur}`} label={t('sv.trend.chart',{cell:cellName(tc)})}/>
+   </div>:<p className="sub">{t('sv.trend.none')}</p>}
+  </section>
+
+  {ed?<div className="alloc-actions sv-bottom">
+   <button className="ghost" disabled={!dirty||act.busy} onClick={()=>{setDraft({});setNotes({});}}>{t('sv.cancel')}</button>
+   <span className="grow">{blocked.length?<small className="send-why">{blocked.map(whyOf).join(' · ')}</small>:null}</span>
+   <button className="primary" disabled={!!blocked.length||act.busy||saving==='saving'} onClick={send}>{t('sv.send')}</button>
+  </div>:null}
+ </section>;
+}
