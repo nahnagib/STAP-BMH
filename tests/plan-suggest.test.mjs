@@ -113,6 +113,9 @@ test('Planning rules: saved monthly patterns must add up to 100% and are offered
  assert.equal((await call('rules',{method:'POST',data:{...rules,patterns:[{name:'Spring',pct}]},s:S.Samar})).status,403);
  await ok(call('rules',{method:'POST',data:{...rules,patterns:[{name:'Spring',pct}]},s:S.Admin}),'save pattern');
  assert.deepEqual((await ok(call('rules',{s:S.Admin}),'rules')).patterns,[{name:'Spring',pct:pct.map(v=>Number(v).toFixed(2))}]);
+ // D-89: the activity log names the ranks with their screen labels, never the old codes
+ const logged=(await pool.query("SELECT comment FROM activity_log WHERE action='rules_changed' ORDER BY id DESC LIMIT 1")).rows[0].comment;
+ assert.match(logged,/Executive Sales \d/);assert.doesNotMatch(logged,/\bMid\b/);
  const d=await T.detail('فريق المعرض الرئيسي',S.Samar);assert.deepEqual(d.patterns.custom.map(p=>p.name),['Spring']);
  const r=await ok(suggest(d.node.id,S.Samar,{method:'even',pattern:'custom:Spring'}),'custom');
  assert.equal(r.children[0].months[0],'60000.000','600,000 × 10%');assert.equal((await suggest(d.node.id,S.Samar,{method:'even',pattern:'custom:Gone'})).status,422);
