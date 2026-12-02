@@ -249,3 +249,9 @@ Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test 
 - Verified: lint OK · build OK · `npm test` 265/265 (new tests/cycle-setup-wizard.test.mjs: wizard states, preview, launch-only freeze, new version after launch) · screenshots `s8-wizard-references-*`, `s8-wizard-launch-*`, `s8-wizard-launched-*` (EN/AR, 1440/900) on UAT 4315.
 - UAT data (stap_uat only): the existing draft plan "2027 H2" (Jul–Dec) was moved to Admin setup (Begin setup) to show the not-launched wizard; "2027 H1" untouched. Test accounts disabled again.
 - Next: slice 9 — Monthly / My Target. Open: check whether live references saved from a suggestion lost a digit (audit `suggestion.accepted=false` on cells the Admin did not change).
+
+## UX redesign — slice 9: Monthly Targets and My Target (2026-12-02) ✅ (commit 333f407, D-94)
+- Done: `lib/cycle/targets.mjs` (GET targets / targets/:node / targets/export, read-only from finalized monthly_target rows, scope-checked) + `app/cycle/targets-page.js` (field roles: scope + people list beside info block, 12-month chart, monthly split; Salesperson: own target, this month, history only; locked state names who still approves); shared `xl-blocks.js` also used by Split Target; Monthly menu opens once published.
+- Verified: lint OK · build OK · `npm test` 271/271 (new tests/cycle-monthly-targets.test.mjs + lock states in ux-flow; `targets` in smoke) · screenshots `s9-monthly-seniormanager-*`, `s9-mytarget-*` (EN/AR 1440/900), `s9-monthly-locked-en-1440`, `s9-mytarget-locked-ar-900` on UAT 4315.
+- UAT data (stap_uat only): "2027 H2" pushed through to FINALIZED (split by forecast, all approvals, 174 monthly rows); "2027 H1" untouched (locked shots). Test accounts disabled again.
+- Next: slice 10 — remove the old pages under "Advanced", then the E2E acceptance scenario + UX_REDESIGN_REPORT.md. Open: Admin/executives still use the old level table for monthly targets (slice 10).
