@@ -74,22 +74,31 @@ function SeasonPanel({row,cells,cellName,months,tolerance,editable,busy,onSave,o
   </div></div>;
 }
 
+const seasonList=m=>Object.entries(m).map(([k,pcts])=>{const [child,cell]=k.split('|');return {child,cell,pcts:pcts===null?null:pcts.map(v=>v===''?'0':v)};});
 export default function SplitScreen({api,cycleId,session,onGo,start=null}){
- const {t,num,company,grade,locale}=useT(),act=useAction(),rtl=locale==='ar';
+ const {t,num,company,grade,locale,date}=useT(),act=useAction(),rtl=locale==='ar';
  const [node,setNode]=useState(start),[d,setD]=useState(null),[draft,setDraft]=useState({}),[notes,setNotes]=useState({});
  const [q,setQ]=useState(''),[saving,setSaving]=useState(null),[trend,setTrend]=useState(null),[trendCell,setTrendCell]=useState(null);
  const [preview,setPreview]=useState(null),[season,setSeason]=useState(null),[seasonDraft,setSeasonDraft]=useState(null);
+ const [seasonDrafts,setSeasonDrafts]=useState({}),[ask,setAsk]=useState(null);   // D-102: seasonality kept on the screen after a send; the overwrite question
  const saveRef=useRef(null);
- const load=async(id=node)=>{const r=await api(`cycles/${cycleId}/split${id?'/'+id:''}`);setD(r);setDraft({});setNotes({});setTrend(null);setPreview(null);setSeason(null);setSeasonDraft(null);return r;};
+ // D-102: after a send, changes stay a draft on this screen (kept in this browser) until "Send it to the team"
+ const draftKey=id=>`stap.splitDraft.${cycleId}.${id}`;
+ const load=async(id=node)=>{const r=await api(`cycles/${cycleId}/split${id?'/'+id:''}`);setD(r);setTrend(null);setPreview(null);setSeason(null);setSeasonDraft(null);setAsk(null);
+  let kept=null;if(r.view?.sent&&r.view.editable){try{kept=JSON.parse(localStorage.getItem(draftKey(r.view.id))||'null');}catch{}}
+  setDraft(kept?.draft||{});setNotes(kept?.notes||{});setSeasonDrafts(kept?.season||{});return r;};
  useEffect(()=>{act.run(()=>load(node));},[node,cycleId]);
- const nChanged=Object.values(draft).reduce((n,x)=>n+Object.keys(x).length,0)+Object.keys(notes).length,dirty=nChanged>0;
+ const nChanged=Object.values(draft).reduce((n,x)=>n+Object.keys(x).length,0)+Object.keys(notes).length+Object.keys(seasonDrafts).length,dirty=nChanged>0;
+ const sentMode=!!(d?.view?.sent&&d.view.editable);
  useUnsavedChanges(dirty);
  // drafts save themselves 1.5 s after the last change
- useEffect(()=>{if(!dirty)return;const h=setTimeout(()=>saveRef.current?.(),1500);return ()=>clearTimeout(h);},[draft,notes]);
+ useEffect(()=>{if(!dirty||sentMode)return;const h=setTimeout(()=>saveRef.current?.(),1500);return ()=>clearTimeout(h);},[draft,notes]);
+ useEffect(()=>{if(!sentMode)return;try{if(dirty)localStorage.setItem(draftKey(d.view.id),JSON.stringify({draft,notes,season:seasonDrafts}));else localStorage.removeItem(draftKey(d.view.id));}catch{}},[draft,notes,seasonDrafts,sentMode]);
  // the months of the draft come from the server (debounced)
  useEffect(()=>{if(!d||d.none||(!dirty&&!seasonDraft)){setTrend(null);return;}const h=setTimeout(()=>{
   const sd=seasonDraft&&seasonDraft.pcts.every(x=>x!==''&&!Number.isNaN(Number(x)))&&Math.abs(seasonDraft.pcts.reduce((a,x)=>a+Math.round(Number(x)*100),0)-10000)<=Math.round(Number(d.cycle.seasonTolerance||0)*100)?[seasonDraft]:[];
-  api(`cycles/${cycleId}/split/${d.view.id}/preview`,{method:'POST',data:{cells:cellsOf(draft),seasonality:sd}}).then(r=>setTrend(r.trend)).catch(()=>{});},400);return ()=>clearTimeout(h);},[draft,seasonDraft]);
+  const list=[...seasonList(seasonDrafts).filter(x=>!sd.some(y=>y.child===x.child&&y.cell===x.cell)),...sd];
+  api(`cycles/${cycleId}/split/${d.view.id}/preview`,{method:'POST',data:{cells:cellsOf(draft),seasonality:list}}).then(r=>setTrend(r.trend)).catch(()=>{});},400);return ()=>clearTimeout(h);},[draft,seasonDraft,seasonDrafts]);
  if(!d)return <Notice error={act.error}/>;
  if(d.none)return <p>{t('alloc.noScope')}</p>;
  const cy=d.cycle,dp=cy.moneyDecimals??2,cur=cy.currency,v=d.view,ed=v.editable;
@@ -122,7 +131,14 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null}){
    setDraft(cur=>cur===snapD?{}:cur);setNotes(cur=>cur===snapN?{}:cur);setSaving('saved');}
   catch(e){setSaving(null);act.setError(e.message);if(e.details?.code==='STALE_SCOPE')await load(v.id);}};
  saveRef.current=save;
- const send=()=>act.run(async()=>{if(dirty)await save();const r=await api(`cycles/${cycleId}/split/${v.id}/send`,{method:'POST',data:{}});await load(v.id);act.setMessage(t('sv.sent',{names:r.sentTo.join(rtl?'، ':', ')}));});
+ // Send it to the team (D-102): before the first send the draft is saved first; after it, the draft goes with the send,
+ // and the server asks before it overwrites what the next level already has (CONFIRM_OVERWRITE → the question below).
+ const send=(confirm=false)=>act.run(async()=>{
+  if(!sentMode&&dirty)await save();
+  let r;try{r=await api(`cycles/${cycleId}/split/${v.id}/send`,{method:'POST',data:sentMode?{cells:cellsOf(draft),seasonality:seasonList(seasonDrafts),confirm}:{confirm}});}
+  catch(e){if(e.details?.code==='CONFIRM_OVERWRITE'){setAsk(e.details.changes);return;}throw e;}
+  setAsk(null);try{localStorage.removeItem(draftKey(v.id));}catch{}
+  await load(v.id);act.setMessage(t(r.kind==='RESEND'?'sv.resent':'sv.sent',{names:r.sentTo.join(rtl?'، ':', ')}));});
  // Fill for me: the server's assist per cell, shown as a preview with the new balance before it is applied
  const runFill=method=>act.run(async()=>{const per=[];for(const b of d.bars){if(b.assigned===null&&method!=='USE_FORECAST')continue;const r=await api(`cycles/${cycleId}/scopes/${b.node}/assist`,{method:'POST',data:{cell:b.cell,method}});per.push(r);}
   const vals={};for(const r of per)for(const x of r.rows){const row=d.rows.find(y=>y.cells[r.cell]?.node===x.child);if(row)vals[row.key]={...(vals[row.key]||{}),[r.cell]:x.value};}
@@ -131,9 +147,15 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null}){
  const exportXlsx=()=>act.run(async()=>{const res=await fetch(`/api/cycles/${cycleId}/scopes/${v.id}/export?lang=${locale}`,{headers:session?.role?{'x-stap-role':session.role}:{}});
   if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||res.statusText);
   const url=URL.createObjectURL(await res.blob()),a=document.createElement('a');a.href=url;a.download=`STAP-split-${v.name}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
- const seasonRow=season&&d.rows.find(r=>r.key===season);
- const saveSeason=(cell,pcts)=>act.run(async()=>{const r=seasonRow;await api(`cycles/${cycleId}/split/${v.id}/seasonality`,{method:'POST',data:{cell,child:r.cells[cell].node,pcts}});
-  const keep=season;const x=await api(`cycles/${cycleId}/split/${v.id}`);setD(x);setSeasonDraft(null);setSeason(keep);},t('sv.season.saved',{name:seasonRow?.name||''}));
+ // a row with the seasonality kept on the screen (after a send) shown as if saved
+ const withSeasonDraft=r=>{const cells={};for(const [cid,x] of Object.entries(r.cells)){const k=`${x.node}|${cid}`;
+   cells[cid]=k in seasonDrafts?{...x,season:{...x.season,pcts:seasonDrafts[k]??x.season.default,custom:seasonDrafts[k]!==null,source:seasonDrafts[k]!==null?'OWN':'PARENT',draft:true}}:x;}
+  return {...r,cells};};
+ const seasonRow=season&&d.rows.find(r=>r.key===season)&&withSeasonDraft(d.rows.find(r=>r.key===season));
+ const saveSeason=(cell,pcts)=>{const r=seasonRow;
+  if(sentMode){setSeasonDrafts(x=>({...x,[`${r.cells[cell].node}|${cell}`]:pcts}));setSeasonDraft(null);act.setMessage(t('sv.season.drafted',{name:r.name}));return;}
+  return act.run(async()=>{await api(`cycles/${cycleId}/split/${v.id}/seasonality`,{method:'POST',data:{cell,child:r.cells[cell].node,pcts}});
+   const keep=season;const x=await api(`cycles/${cycleId}/split/${v.id}`);setD(x);setSeasonDraft(null);setSeason(keep);},t('sv.season.saved',{name:r.name}));};
  const resetSeason=cell=>saveSeason(cell,null);
  const open=id=>{if(dirty){act.setError(t('sv.saveFirst'));return;}setNode(id);};
  const levelOf=r=>r.grade?grade(r.grade):t('node.'+r.type);
@@ -149,7 +171,17 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null}){
    {d.path.length>1?<nav className="sv-crumbs" aria-label={t('sv.crumbs')}><ol>{d.path.map((p,i)=><li key={p.id}>{i<d.path.length-1?<button type="button" className="link" onClick={()=>open(p.id)}><bdi>{p.name}</bdi></button>:<strong aria-current="page"><bdi>{p.name}</bdi></strong>}</li>)}</ol></nav>:null}
   </header>
   {!v.mine?<div className="notice" role="status">{v.owner?t('sv.readOnly',{name:v.owner}):t('sv.readOnlyNobody')} · {t('sv.state.'+(v.sent?'SENT':d.rows.length&&d.bars.every(b=>b.status==='NOT_STARTED')?'NOT_OPENED':'WORKING'))}</div>:null}
+  {d.banner?<div className="notice warn sv-banner" role="alert"><strong>{t('sv.banner.title',{by:d.banner.by||'',date:date(d.banner.at)})}</strong>
+   <ul>{d.banner.changes.map((c,i)=><li key={i}>{c.valueChanged?t('sv.banner.value',{cell:`${company(c.company)} ${c.channel}`,old:fmt(c.old),new:fmt(c.new),cur}):null}{c.valueChanged&&c.season?' · ':''}{c.season?t('sv.banner.season',{cell:`${company(c.company)} ${c.channel}`}):null}</li>)}</ul>
+   <span>{t('sv.banner.todo')}</span></div>:null}
   <Notice error={act.error} message={act.message}/>
+  {ask?<div className="panel sv-ask" role="alertdialog" aria-labelledby="sv-ask-title"><div className="panel-head"><h3 id="sv-ask-title">{t('sv.ask.title')}</h3></div><div className="panel-body">
+   <p>{t('sv.ask.lead')}</p>
+   <ul>{ask.map((c,i)=><li key={i}><bdi>{c.name}</bdi>: {c.valueChanged?t('sv.ask.value',{old:fmt(c.old),new:fmt(c.new),cell:`${company(c.company)} ${c.channel}`}):''}{c.valueChanged&&c.season?' · ':''}{c.season?t('sv.ask.season',{cell:`${company(c.company)} ${c.channel}`}):''} <small className="sub">({t('sv.state.'+c.state)})</small></li>)}</ul>
+   {ask.some(c=>['WORKING','SENT','SUBMITTED'].includes(c.state))?<p className="sv-ask-warn">⚠ {t('sv.ask.started',{names:[...new Set(ask.filter(c=>['WORKING','SENT','SUBMITTED'].includes(c.state)).map(c=>c.name))].join(rtl?'، ':', ')})}</p>:null}
+   <p>{t('sv.ask.question')}</p>
+   <div className="actions"><button className="primary" disabled={act.busy} onClick={()=>send(true)}>{t('sv.ask.yes')}</button><button className="ghost" disabled={act.busy} onClick={()=>setAsk(null)}>{t('common.cancel')}</button></div>
+  </div></div>:null}
 
   <div className="sv-barline">
    <div className="split-bars" role="status" aria-live="polite" aria-label={t('split.bars')}>{bars.map(b=>{const st=barState(b),mark=st==='ok'?'✓':st==='none'?'•':'⚠';
@@ -159,7 +191,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null}){
    <div className="sv-tools">
     {ed?<Menu label={t('sv.fill')}>{AUTOFILL.map(m=><button key={m} data-close className="menu-item" disabled={act.busy} onClick={()=>runFill(m)}><strong>{t('assist.'+m)}</strong><small>{t('autofill.'+m,{y:year(-1)})}</small></button>)}</Menu>:null}
     <input type="search" className="search" aria-label={t('sv.find')} placeholder={t('sv.find')} value={q} onChange={e=>setQ(e.target.value)}/>
-    {ed?<span className="xl-save" role="status">{saving==='saving'?t('sv.saving'):dirty?t('sv.unsaved',{n:nChanged}):'✓ '+t('sv.saved')}</span>:<span className="xl-save">🔒 {t('split.state.locked')}</span>}
+    {ed?<span className="xl-save" role="status">{saving==='saving'?t('sv.saving'):dirty?t(sentMode?'sv.unsent':'sv.unsaved',{n:nChanged}):sentMode?'✓ '+t('sv.sentState'):'✓ '+t('sv.saved')}</span>:<span className="xl-save">🔒 {t('split.state.locked')}</span>}
     <button className="ghost small" disabled={act.busy} onClick={exportXlsx}>{t('sv.export')}</button>
    </div>
   </div>
@@ -202,7 +234,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null}){
      {ed?<td className="xl-edit xl-reason"><input className="xl-in xl-text" value={noteOf(r)} aria-label={`${t('sv.col.reason')} · ${r.name}`} onChange={e=>setNotes(n=>({...n,[r.key]:e.target.value}))}/></td>
       :<td className="xl-lock xl-reason">{noteOf(r)?<bdi>{noteOf(r)}</bdi>:''}</td>}
      <td><button type="button" className={'small ghost sv-season-btn'+(season===r.key?' on':'')} aria-pressed={season===r.key} onClick={()=>{setSeasonDraft(null);setSeason(s=>s===r.key?null:r.key);}}>
-      {t('sv.col.season')}{Object.values(r.cells).some(x=>x.season?.custom)?<span className="sv-custom"> · {t('sv.season.custom')}</span>:null}</button></td>
+      {t('sv.col.season')}{Object.values(withSeasonDraft(r).cells).some(x=>x.season?.custom)?<span className="sv-custom"> · {t('sv.season.custom')}</span>:null}</button></td>
     </tr>;})}
     {!rows.length?<tr><td colSpan={13} className="sub">{t('split.noRows')}</td></tr>:null}</tbody>
    <tfoot><tr className="xl-total">
@@ -229,9 +261,9 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null}){
   </section>
 
   {ed?<div className="alloc-actions sv-bottom">
-   <button className="ghost" disabled={!dirty||act.busy} onClick={()=>{setDraft({});setNotes({});}}>{t('sv.cancel')}</button>
+   <button className="ghost" disabled={!dirty||act.busy} onClick={()=>{setDraft({});setNotes({});setSeasonDrafts({});setAsk(null);}}>{t('sv.cancel')}</button>
    <span className="grow">{blocked.length?<small className="send-why">{blocked.map(whyOf).join(' · ')}</small>:null}</span>
-   <button className="primary" disabled={!!blocked.length||act.busy||saving==='saving'} onClick={send}>{t('sv.send')}</button>
+   <button className="primary" disabled={!!blocked.length||act.busy||saving==='saving'||(sentMode&&!dirty)} title={sentMode&&!dirty?t('sv.nothingNew'):undefined} onClick={()=>send(false)}>{t('sv.send')}</button>
   </div>:null}
  </section>;
 }

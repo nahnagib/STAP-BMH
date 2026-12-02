@@ -97,3 +97,72 @@ test('seasonality: monthly targets follow the row and add up exactly (engine)', 
  const hire=monthsByPcts(c,flat(1,12).map(x=>D(x)),{value:D('1200'),volume:null},'2027-07-01');
  assert.equal(fixed(sum(hire.values),2),'1200.00');assert.ok(hire.values.slice(0,6).every(x=>x===0n),'no month before the start');
 });
+
+// ------------------------------------------------------------------ D-102: send, change, send again
+test('send: unbalanced is refused with the gap; balanced goes to the three Senior Managers', async()=>{
+ const v=await view(null,S.Mustapha),bar=v.bars.find(b=>b.cell===N.tkB2B),row=v.rows.find(r=>r.cells[N.tkB2B]);
+ const keep=row.cells[N.tkB2B].plan.value;
+ await ok(W.post(`split/${N.b2b.id}/save`,{cells:[{cell:N.tkB2B,version:bar.version,rows:[{child:row.cells[N.tkB2B].node,value:String(Number(keep)-1000)}]}]},S.Mustapha),'unbalance');
+ const r=await W.post(`split/${N.b2b.id}/send`,{},S.Mustapha);assert.equal(r.status,422);assert.equal(r.body.details.code,'NOT_BALANCED');
+ assert.deepEqual(r.body.details.problems.map(p=>[p.cell,p.remaining]),[[N.tkB2B,'1000.000000']]);
+ const v2=await view(null,S.Mustapha);
+ await ok(W.post(`split/${N.b2b.id}/save`,{cells:[{cell:N.tkB2B,version:v2.bars.find(b=>b.cell===N.tkB2B).version,rows:[{child:row.cells[N.tkB2B].node,value:keep}]}]},S.Mustapha),'balance again');
+ assert.equal((await W.post(`split/${N.b2b.id}/send`,{},S.Ibrahim)).status,403,'only the owner sends');
+ const s=await ok(W.post(`split/${N.b2b.id}/send`,{},S.Mustapha),'send');
+ assert.equal(s.kind,'FIRST');assert.equal(s.sentTo.length,3);
+ const after=await view(null,S.Mustapha);assert.equal(after.view.sent,true);
+ assert.ok(after.rows.every(x=>x.state==='NOT_OPENED'||x.state==='WORKING'),'received by everyone');
+ const sent=(await query("SELECT kind,snapshot FROM target_send WHERE cycle_id=$1 AND org_node_id=$2",[W.id,N.b2b.id])).rows;
+ assert.equal(sent.length,1);assert.equal(Object.keys(sent[0].snapshot).length,3,'what was sent is recorded');
+ // after a send, the seasonality goes with the next send (no direct save)
+ const r2=await W.post(`split/${N.b2b.id}/seasonality`,{cell:N.tkB2B,child:row.cells[N.tkB2B].node,pcts:null},S.Mustapha);assert.equal(r2.status,409);assert.equal(r2.body.details.code,'SENT_USE_SEND');
+});
+
+test('send again: the warning lists only the changed rows; Cancel changes nothing; Yes overwrites, reopens, notifies, banner', async()=>{
+ const v=await view(null,S.Mustapha),tk=v.bars.find(b=>b.cell===N.tkB2B);
+ const ibr=v.rows.find(r=>r.name.startsWith('Ibrahim')),mar=v.rows.find(r=>r.name.startsWith('Marwan'));
+ const iv=Number(ibr.cells[N.tkB2B].plan.value),mv=Number(mar.cells[N.tkB2B].plan.value),delta=Math.floor(mv/10);
+ // Marwan splits his part and submits it; Ibrahim starts working on his
+ const mview=await view(null,S.Marwan),mb=mview.bars[0],mrows=mview.rows.filter(r=>r.cells[mb.cell]),n=mrows.length,a=Number(mb.assigned);
+ await ok(W.post(`split/${N.marwan.id}/save`,{cells:[{cell:mb.cell,version:mb.version,rows:mrows.map((r,i)=>({child:r.cells[mb.cell].node,value:(i===n-1?a-Math.floor(a/n)*(n-1):Math.floor(a/n)).toFixed(2)}))}]},S.Marwan),'Marwan splits');
+ for(const r of mrows){const team=r.drill;if(!team)continue;   // his team has no Manager: he acts for it, splits it, submits it (D-73/D-76)
+  await ok(W.post(`scopes/${team}/acting`,{action:'start'},S.Marwan),'act');
+  const tt=await W.table(team,mb.cell,S.Marwan),people=tt.rows,ta=Number(tt.balance.assigned),k=people.length;
+  await W.allocate(team,mb.cell,people.map((p,i)=>({child:p.id,value:(i===k-1?ta-Math.floor(ta/k)*(k-1):Math.floor(ta/k)).toFixed(2)})),S.Marwan);
+  await ok(W.submit(team,S.Marwan),'team');}
+ await ok(W.submit(N.marwan.id,S.Marwan),'Marwan submits');
+ const iview=await view(null,S.Ibrahim),ib=iview.bars[0];
+ await ok(W.post(`split/${N.ibrahim.id}/save`,{cells:[{cell:ib.cell,version:ib.version,rows:[{child:iview.rows[0].cells[ib.cell].node,value:'1000'}]}]},S.Ibrahim),'Ibrahim starts');
+ // Mustapha moves 10 % of Marwan's target to Ibrahim and changes Ibrahim's seasonality
+ const even=flat(1,12);
+ const body={cells:[{cell:N.tkB2B,version:tk.version,rows:[{child:ibr.cells[N.tkB2B].node,value:(iv+delta).toFixed(2)},{child:mar.cells[N.tkB2B].node,value:(mv-delta).toFixed(2)}]}],
+  seasonality:[{child:ibr.cells[N.tkB2B].node,cell:N.tkB2B,pcts:even}]};
+ const warn=await W.post(`split/${N.b2b.id}/send`,body,S.Mustapha);
+ assert.equal(warn.status,409,JSON.stringify(warn.body));assert.equal(warn.body.details.code,'CONFIRM_OVERWRITE');
+ const ch=warn.body.details.changes;
+ assert.deepEqual(ch.map(c=>c.name).sort(),['Ibrahim Garguom','Marwan Alabbar']);
+ const ci=ch.find(c=>c.name==='Ibrahim Garguom');assert.equal(Number(ci.old),iv);assert.equal(Number(ci.new),iv+delta);assert.equal(ci.season,true);assert.equal(ci.state,'WORKING');
+ assert.equal(ch.find(c=>c.name==='Marwan Alabbar').state,'SUBMITTED');
+ // Cancel = nothing was kept downstream
+ const still=await view(null,S.Ibrahim);assert.equal(Number(still.bars[0].assigned),iv);assert.equal(still.rows[0].cells[ib.cell].season.source,'PARENT'===still.rows[0].cells[ib.cell].season.source?'PARENT':'SYSTEM');
+ assert.equal((await W.table(N.marwan.id,null,S.Admin)).scope.status,'SUBMITTED');
+ const outbox0=(await query('SELECT count(*)::int n FROM notification_outbox')).rows[0].n;
+ // Yes
+ const yes=await ok(W.post(`split/${N.b2b.id}/send`,{...body,confirm:true},S.Mustapha),'overwrite');
+ assert.equal(yes.kind,'RESEND');assert.deepEqual(yes.sentTo.sort(),['Ibrahim Garguom','Marwan Alabbar']);
+ const iv2=await view(null,S.Ibrahim);
+ assert.equal(Number(iv2.bars[0].assigned),iv+delta,'Ibrahim has the new number');assert.equal(iv2.bars[0].ok,false,'his own split is kept: the bar shows the new gap');
+ assert.equal(Number(iv2.rows[0].cells[ib.cell].plan.value),1000,'his draft split is kept');
+ assert.ok(iv2.banner,'banner on his screen');assert.equal(Number(iv2.banner.changes[0].new),iv+delta);
+ assert.deepEqual(iv2.rows[0].cells[ib.cell].season.pcts,even,'his teams start from the new seasonality');
+ const ms=(await W.table(N.marwan.id,null,S.Admin)).scope;assert.equal(ms.status,'IN_PROGRESS','Marwan\'s submission is reopened');
+ const sys=(await query("SELECT comment FROM audit_event WHERE cycle_id=$1 AND action='SCOPE_STATUS' AND entity_id=$2 ORDER BY created_at DESC LIMIT 1",[W.id,N.marwan.id])).rows[0];
+ assert.match(sys.comment,/changed/,'with a system comment');
+ const msgs=(await query("SELECT payload FROM notification_outbox WHERE template='targets-changed' ORDER BY available_at DESC LIMIT 5")).rows.map(r=>r.payload.title);
+ assert.ok(msgs.some(t=>/changed from .* to .*Please re-split/.test(t)),'people are told old → new');
+ assert.ok((await query('SELECT count(*)::int n FROM notification_outbox')).rows[0].n>outbox0);
+ assert.equal((await view(null,S.Muhaned)).banner,null,'Muhaned was not touched');
+ const rs=(await query("SELECT before,after FROM audit_event WHERE cycle_id=$1 AND action='TARGETS_RESENT'",[W.id])).rows;assert.equal(rs.length,1);
+ // nothing changed → nothing to send
+ const again=await W.post(`split/${N.b2b.id}/send`,{confirm:true},S.Mustapha);assert.equal(again.status,409);assert.equal(again.body.details.code,'NOTHING_CHANGED');
+});

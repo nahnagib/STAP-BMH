@@ -403,3 +403,8 @@ tr.xl-focus>*{outline:2px solid var(--ps-color-accent);outline-offset:-2px}
 .sv-season .actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
 .sv-season-btn.on{outline:2px solid var(--ps-color-accent)}
 .sv-custom{color:var(--ps-color-accent);font-weight:600}
+.sv-banner ul{margin:4px 0;padding-inline-start:18px}
+.sv-ask{border:2px solid var(--ps-color-alert-border);background:var(--ps-color-alert-bg)}
+.sv-ask ul{margin:4px 0 8px;padding-inline-start:18px}
+.sv-ask-warn{color:var(--ps-color-alert);font-weight:600}
+.sv-ask .actions{display:flex;gap:8px}
