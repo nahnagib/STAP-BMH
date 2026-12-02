@@ -2,7 +2,7 @@
 // cycle summary fields the menu needs. Pure functions (no browser); one API check of the summary.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {menuFor,activeItem,stepperFor,currentStep,homeFor,daysSince,menuTarget,targetShownOf,barState,sendReadiness,splitState} from '../lib/ux/flow.mjs';
+import {menuFor,activeItem,stepperFor,currentStep,homeFor,daysSince,menuTarget,targetShownOf,barState,sendReadiness,splitState,preflightItems,submitReadiness,submitState} from '../lib/ux/flow.mjs';
 import {lydPlain,lydShort} from '../lib/format.mjs';
 import {translate,MESSAGES} from '../lib/i18n/messages.mjs';
 import {cycleWorld,completeWorkforce,ok} from './cycle-world.mjs';
@@ -145,4 +145,42 @@ test('split — page states: locked, no target, under, over, balanced, sent', ()
  assert.equal(splitState({bar:under}),'under');assert.equal(splitState({bar:over}),'over');
  assert.equal(splitState({bar:ok}),'balanced');assert.equal(splitState({bar:ok,sentAt:'2026-12-01T10:00:00Z'}),'sent');
  for(const k of ['split.col.tVol','split.col.tVal','split.col.reason','split.export','split.season.title','split.legend.edit','split.state.locked'])assert.notEqual(translate('ar',k),translate('en',k),k);
+});
+
+// UX slice 5 (D-90): the Submit page states from the server's pre-flight answer (grouping and counting only).
+test('submit — blocked with problems: grouped items, count and the reason by the button', ()=>{
+ const pf={editable:true,scope:{status:'IN_PROGRESS'},reasonRequired:true,team:[{node:'t1',name:'Team A',status:'SUBMITTED'},{node:'t2',name:'Team B',status:'APPROVED'}],
+  blockers:[{code:'CHILD_NOT_APPROVED',node:'t1',status:'SUBMITTED'},{code:'NOT_RECONCILED',kind:'SPLIT_SHORT',amount:'1200000'}]};
+ const items=preflightItems(pf);
+ assert.deepEqual(items.map(i=>[i.key,i.ok]),[['team',false],['split',false],['people',null],['reasons',true]],'people not checked while the team is waiting');
+ assert.deepEqual(submitReadiness(pf),{ok:false,n:2,reason:'submit.why.n'});
+ assert.deepEqual(submitState(pf),{state:'blocked',returned:false});
+ assert.equal(submitReadiness({...pf,blockers:[pf.blockers[1]]}).reason,'submit.why.one');
+ assert.equal(translate('en','submit.why.n',{n:2}),'2 things to fix before you can submit');
+ // no levels below → no team item; reasons only when the cycle requires them; an unknown code is never hidden
+ assert.deepEqual(preflightItems({blockers:[{code:'STALE_VERSION'}],team:[]}).map(i=>[i.key,i.ok]),[['split',true],['people',true],['other',false]]);
+});
+test('submit — all green, submitted, approved, returned, not mine', ()=>{
+ const green={editable:true,scope:{status:'IN_PROGRESS'},team:[{node:'t',status:'APPROVED'}],blockers:[]};
+ assert.ok(preflightItems(green).every(i=>i.ok===true));
+ assert.deepEqual(submitReadiness(green),{ok:true,n:0,reason:null});
+ assert.deepEqual(submitState(green),{state:'ready',returned:false});
+ assert.deepEqual(submitState({...green,editable:false,scope:{status:'SUBMITTED'},blockers:[{code:'ALREADY_SUBMITTED'}]}),{state:'submitted',returned:false});
+ assert.equal(submitState({editable:false,scope:{status:'APPROVED'},blockers:[]}).state,'approved');
+ const back={...green,scope:{status:'RETURNED_FOR_REVISION'},blockers:[{code:'REASON_MISSING',node:'x'}],reasonRequired:true};
+ assert.deepEqual(submitState(back),{state:'blocked',returned:true});
+ assert.deepEqual(submitState({...back,blockers:[]}),{state:'ready',returned:true});
+ const notMine={editable:false,scope:{status:'NOT_STARTED'},blockers:[{code:'NOT_OWNER'}]};
+ assert.deepEqual(submitReadiness(notMine),{ok:false,n:0,reason:'submit.why.NOT_OWNER'});
+ assert.equal(submitState(notMine).state,'readonly');
+ for(const k of ['submit.title','submit.item.team','submit.button','submit.why.n','submit.next.admin','submit.fix'])assert.notEqual(translate('ar',k),translate('en',k),k);
+});
+test('submit — stepper and Home: once the split is done, Submit is the current step', ()=>{
+ let s=stepperFor('Director',{status:'TARGET_ALLOCATION',scopeStatus:'IN_PROGRESS',workforceDone:true,splitDone:true});
+ assert.equal(currentStep(s),'submit');assert.equal(s.find(x=>x.key==='split').state,'done');
+ assert.equal(currentStep(stepperFor('Team Leader',{status:'TARGET_ALLOCATION',scopeStatus:'IN_PROGRESS'})),'split');
+ s=stepperFor('Sales Manager',{status:'ORGANIZATIONAL_REVIEW',scopeStatus:'RETURNED_FOR_REVISION',splitDone:true});
+ assert.equal(s.find(x=>x.key==='submit').note,'step.note.returned');
+ const h=homeFor('Sales Manager',{status:'TARGET_ALLOCATION',steps:stepperFor('Sales Manager',{status:'TARGET_ALLOCATION',scopeStatus:'IN_PROGRESS',splitDone:true}),home:{published:true,mine:[{channel:'B2C'}]}});
+ assert.deepEqual(h.primary,{to:'submit',label:'home.act.submit'});assert.equal(menuTarget('submit').tab,'submit');
 });

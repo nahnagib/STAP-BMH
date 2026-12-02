@@ -5,7 +5,9 @@ import {Check,Lock,CircleDot,CornerUpLeft} from 'lucide-react';
 import {useT} from './i18n.js';
 import './flow.css';
 
-export default function Stepper({steps}){
+// D-90: an open step (done or current) with a page of its own is a link to it (onGo(menu id)).
+const GO={team:'team',split:'split',submit:'submit'};
+export default function Stepper({steps,onGo}){
  const {t}=useT();
  // the reason is written once: on the current step and on the first locked step after it (the others say "Locked")
  const firstLocked=steps.findIndex(s=>s.state==='locked');
@@ -15,7 +17,10 @@ export default function Stepper({steps}){
   const full=s.reason?t(s.reason,{prev:s.prev?t(s.prev):''}):s.note?t(s.note):null,why=s.state==='locked'&&i!==firstLocked?null:full;
   return <li key={s.key} className={'fs-'+s.state+(returned?' fs-returned':'')} aria-current={s.state==='current'?'step':undefined} title={full||undefined}>
    <span className="fs-mark" aria-hidden="true"><Icon size={16}/></span>
-   <span className="fs-text"><span className="fs-label"><span className="fs-num">{i+1}.</span> {t(s.label)}</span>
-    <small className="fs-state">{t('step.state.'+s.state)}</small>{why?<small className="fs-why">{why}</small>:null}</span>
+   {(()=>{const text=<span className="fs-text"><span className="fs-label"><span className="fs-num">{i+1}.</span> {t(s.label)}</span>
+    <small className="fs-state">{t('step.state.'+s.state)}</small>{why?<small className="fs-why">{why}</small>:null}</span>;
+    // Submit opens while splitting too: its checklist says what is left
+    const open=s.state!=='locked'||(s.key==='submit'&&steps[i-1]?.state==='current');
+    return onGo&&GO[s.key]&&open?<button type="button" className="fs-go" onClick={()=>onGo(GO[s.key])}>{text}</button>:text;})()}
   </li>;})}</ol>;
 }

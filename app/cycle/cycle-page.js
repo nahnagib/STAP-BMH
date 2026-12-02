@@ -14,15 +14,16 @@ import SetupGuide from './setup-guide.js';
 import Stepper from '../stepper.js';
 import HomeTab,{WaitingScreen} from './home-tab.js';
 import TeamTab from './team-tab.js';
+import SubmitTab from './submit-tab.js';
 import {stepperFor,menuTarget,targetShownOf,FIELD_ROLES} from '../../lib/ux/flow.mjs';
 import './cycle.css';
 
 const STEPS=['ADMIN_SETUP','WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW','ADMIN_REVIEW','PENDING_CCO','PENDING_CFO','PENDING_CEO','FINALIZED'];
 export const TABS_BY_ROLE={
  Admin:['dashboard','setup','matrix','workforce','allocation','reviews','monthly','audit'],
- Director:['dashboard','workforce','allocation','reviews','monthly','audit'],
- 'Sales Manager':['dashboard','allocation','reviews','monthly','audit'],
- 'Team Leader':['dashboard','allocation','reviews','monthly'],
+ Director:['dashboard','workforce','allocation','submit','reviews','monthly','audit'],
+ 'Sales Manager':['dashboard','allocation','submit','reviews','monthly','audit'],
+ 'Team Leader':['dashboard','allocation','submit','reviews','monthly'],
  CCO:['dashboard','reviews','matrix','allocation','monthly','audit'],CFO:['dashboard','reviews','matrix','allocation','monthly','audit'],CEO:['dashboard','reviews','matrix','allocation','monthly','audit'],
  Salesperson:['mine'],
 };
@@ -39,6 +40,12 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
  const [cycles,setCycles]=useState(null),[data,setData]=useState(null),[own,setOwn]=useState(null),[home,setHome]=useState(null),[tabState,setTabState]=useState(null),[nonce,setNonce]=useState(0);
  // the sidebar menu chooses the tab (D-84); without it the page keeps its own
  const tab=navTab??tabState,setTab=x=>{setTabState(x);onTab?.(x);};
+ // D-90: "Fix it" on Submit opens the exact place (a row on Split Target, a person on My Team, Reviews)
+ const [focus,setFocus]=useState(null);
+ const FIX_TAB={split:'allocation',team:'workforce',reviews:'reviews'};
+ const fix=f=>{setFocus({...f,n:Date.now()});setTab(FIX_TAB[f.page]);};
+ const go=id=>{setFocus(null);setTab(menuTarget(id).tab);};
+ const focusOn=page=>focus&&FIX_TAB[focus.page]===tab&&focus.page===page?focus:null;
  const field=FIELD_ROLES.includes(session.role);
  const [sel,setSel]=useState(()=>{try{return localStorage.getItem('stap.plan');}catch{return null;}});   // the chosen plan (D-82)
  const tabs=TABS_BY_ROLE[session.role]||[];
@@ -56,7 +63,7 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
  const refresh=()=>setNonce(n=>n+1);
  if(!cycles)return <div className="cycle"><Notice error={act.error}/>{t('common.loading')}</div>;
  const c=data?.cycle,idx=c?STEPS.indexOf(c.status):-1;
- const steps=c&&field?stepperFor(session.role,{status:c.status,published:c.targetPublished,scopeStatus:own?.status??null,workforceDone:c.workforceDone,targetShown:targetShownOf(home)}):[];
+ const steps=c&&field?stepperFor(session.role,{status:c.status,published:c.targetPublished,scopeStatus:own?.status??null,workforceDone:c.workforceDone,targetShown:targetShownOf(home),splitDone:!!own?.splitDone}):[];
  return <div className="cycle">
   <div className="pagehead"><div><h1>{t('app.cycle')}{c?<> · <bdi>{c.name}</bdi></>:''}</h1>
    {c?<div className="sub"><Chip kind="status" value={c.status}/> · {periodRange(t,c.period)} · {t('common.version',{v:c.currentVersion})}</div>:null}</div>
@@ -66,7 +73,7 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
   {!c?(session.role==='Admin'?<CreateCycle api={api} onDone={refresh}/>:<p>{t('cycle.none')}</p>)
   // D-85: before a field user's target is published, the waiting screen and nothing else
   :field&&!c.targetPublished?<WaitingScreen/>:<>
-   {field?<Stepper steps={steps}/>
+   {field?<Stepper steps={steps} onGo={go}/>
     :<ol className="stepper" aria-label={t('app.cycle')}>{STEPS.map((s,i)=><li key={s} className={i<idx?'done':i===idx?'current':''} aria-current={i===idx?'step':undefined}>{t('status.'+s)}</li>)}</ol>}
    {session.role==='Admin'&&c.status==='ADMIN_SETUP'&&['dashboard','setup'].includes(tab)
     ?<SetupGuide api={api} data={data} onOpen={setTab} onAccounts={()=>onAdminSetup?.('accounts')} onChange={refresh}/>
@@ -76,11 +83,12 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
    {tab==='setup'?<SetupTab api={api} data={data} onChange={refresh}/>
    :tab==='matrix'?<MatrixTab api={api} data={data} session={session} onChange={refresh}/>
    // D-86: the director's My Team; the Admin keeps the detailed page under "Advanced"
-   :tab==='workforce'&&session.role==='Director'?<TeamTab api={api} data={data} session={session} onChange={refresh} onGo={id=>setTab(menuTarget(id).tab)}/>
+   :tab==='workforce'&&session.role==='Director'?<TeamTab api={api} data={data} session={session} onChange={refresh} onGo={go} focus={focusOn('team')}/>
    :tab==='workforce'?<WorkforceTab api={api} data={data} session={session} onChange={refresh}/>
-   :tab==='allocation'?<AllocationTab api={api} data={data} session={session} onTab={setTab}/>
+   :tab==='allocation'?<AllocationTab api={api} data={data} session={session} onTab={setTab} onGo={go} focus={focusOn('split')}/>
+   :tab==='submit'&&field?<SubmitTab api={api} data={data} session={session} onFix={fix} onChange={refresh}/>
    :tab==='reviews'?<ReviewsTab api={api} data={data} session={session} onChange={refresh}/>
-   :tab==='dashboard'&&field?<HomeTab api={api} data={data} session={session} steps={steps} home={home} onGo={id=>setTab(menuTarget(id).tab)} onChange={refresh}/>
+   :tab==='dashboard'&&field?<HomeTab api={api} data={data} session={session} steps={steps} home={home} onGo={go} onChange={refresh}/>
    :tab==='dashboard'?<DashboardTab api={api} data={data} session={session} onOpen={setTab} onChange={refresh}/>
    :tab==='monthly'?<MonthlyTab api={api} data={data} session={session}/>
    :tab==='audit'?<AuditTab api={api} data={data}/>

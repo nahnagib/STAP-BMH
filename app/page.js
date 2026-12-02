@@ -69,7 +69,8 @@ function StapApp(){
  // D-84: one menu per role (max 5); steps not open yet are greyed with the reason (the server still enforces it)
  const menu=menuFor(session.role,{status:info?.status??null,published:info?.targetPublished??true,hasReviews:info?.hasReviews??true});
  const items=menu.map(m=>[m.id,t(m.label),{locked:m.locked,reason:m.reason?t(m.reason):''}]),v=allowed(view,session.role)?view:home(session.role);
- const current=activeItem(menu,{view:v,tab:cycleTab,setupTab:tab}),title=current?t('menu.'+current):t('nav.'+v);
+ // D-90: Submit is a step of the flow, not a menu item — its own title, no menu item highlighted
+ const onSubmit=v==='cycle'&&cycleTab==='submit',current=onSubmit?null:activeItem(menu,{view:v,tab:cycleTab,setupTab:tab}),title=onSubmit?t('tab.submit'):current?t('menu.'+current):t('nav.'+v);
  const go=id=>{const m=menu.find(x=>x.id===id);if(!m||m.locked)return;setView(m.view);if(m.tab)setCycleTab(m.tab);if(m.setupTab)setTab(m.setupTab);setError('');setFocus(null);};
  const tools=session.roles.length>1?<select aria-label="Acting business role" value={session.role} onChange={e=>changeRole(e.target.value)}>{session.roles.map(r=><option key={r} value={r}>{roleName(r)}</option>)}</select>:null;
  return <AppShell session={session} items={items} view={current} onNav={go} title={title} tools={tools} theme={theme} onTheme={toggleTheme} onLogout={logout} busy={busy}>

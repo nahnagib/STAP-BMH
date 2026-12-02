@@ -3,7 +3,7 @@
 // and team, a checklist from the server's workforce gate (green item by item; click a red item to see who causes
 // it), plain actions that open a small side panel, and "My team is ready" (the gate). Effective months and strength
 // come from the server. The Admin keeps the detailed page under "Advanced"; the server enforces every rule.
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {CheckCircle2,XCircle,UserPlus,Users,ArrowRightLeft,Crown,Pencil,Trash2,X,AlertTriangle,MoreHorizontal} from 'lucide-react';
 import {useT} from '../i18n.js';
 import {Notice,useAction} from './common.js';
@@ -65,11 +65,16 @@ function ActionForm({kind,m,ch,c,busy,onSubmit,onClose,companies,coName,label}){
  </form>;
 }
 
-export default function TeamTab({api,data,session,onChange,onGo}){
+export default function TeamTab({api,data,session,onChange,onGo,focus=null}){
  const {t,num,company,date}=useT(),act=useAction(),c=data.cycle;
  const [wf,setWf]=useState(null),[panel,setPanel]=useState(null),[filter,setFilter]=useState(null),[reason,setReason]=useState('');
  const load=()=>act.run(async()=>setWf(await api(`cycles/${c.id}/workforce`)));
  useEffect(()=>{load();},[c.id,c.version]);
+ // D-90: opened from "Fix it" on Submit — scroll to the person, mark them and open their edit panel
+ const focusDone=useRef(null);
+ useEffect(()=>{if(!wf||!focus?.member||focusDone.current===focus.n)return;focusDone.current=focus.n;setFilter(null);
+  requestAnimationFrame(()=>document.querySelector(`[data-member="${focus.member}"]`)?.scrollIntoView({block:'center'}));
+  const ch=wf.channels[0],m=ch?.members.find(x=>x.id===focus.member);if(m&&ch.canEdit)setPanel({kind:'edit',m});},[wf,focus?.n]);
  if(!wf)return act.error?<Notice error={act.error}/>:<div className="notice" role="status">{t('common.loading')}</div>;
  const ch=wf.channels[0];if(!ch)return <p>{t('cycle.none')}</p>;
  const editable=ch.canEdit,nodes=new Map(ch.structure.map(n=>[n.id,n]));
@@ -126,7 +131,7 @@ export default function TeamTab({api,data,session,onChange,onGo}){
   </div>
   {groups.map(g=><details key={g.id+(filter||'')} open className={'team-group'+(g.bad?' bad':'')}>
    <summary><span className="tg-title">{g.title}</span>{g.sub?<small className="sub"> · {g.sub}</small>:null}<span className="tg-count">{t('team.members',{n:g.list.length})}</span></summary>
-   {g.list.length?<ul className="team-people">{g.list.map(m=><li key={m.id}>
+   {g.list.length?<ul className="team-people">{g.list.map(m=><li key={m.id} data-member={m.id} className={focus?.member===m.id?'tp-focus':undefined}>
     <span className="tp-name"><strong>{m.name}</strong>{m.kind==='PLANNED'?<span className="badge b-hire">{t('team.badge.hire')}</span>:null}{m.isLeader?<span className="badge b-leader"><Crown size={12} aria-hidden="true"/> {t('team.badge.leader')}</span>:null}</span>
     <span className="tp-col">{m.grade?t('grade.'+m.grade):<span className="na">{t('team.noGrade')}</span>}</span>
     <span className="tp-col">{coName(m.companyId)}</span>

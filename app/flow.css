@@ -211,3 +211,28 @@
 .xl-in.xl-text{min-width:150px}
 .xl-filter select{max-width:92px}
 [dir=rtl] .xl-grid .expand{transform:scaleX(-1)}
+/* UX slice 5 (D-90): Submit — one checklist (green / red / not yet), the reason next to the button, then the confirmation. */
+.submit-page{display:flex;flex-direction:column;gap:12px;max-width:920px}
+.sb-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.sb-head h2{margin:0 0 2px}.sb-head p{margin:0}
+.sb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.sb-list>li{padding:10px 14px;border-radius:10px;border:1px solid var(--ps-color-border);background:var(--ps-color-surface)}
+.sb-list>li.ok{border-color:var(--ps-color-success-border)}.sb-list>li.ok .sb-mark{color:var(--ps-color-success)}
+.sb-list>li.bad{border-color:var(--ps-color-alert-border);background:var(--ps-color-alert-bg)}.sb-list>li.bad .sb-mark{color:var(--ps-color-alert)}
+.sb-list>li.pending .sb-mark{color:var(--ps-color-muted-text)}
+.sb-item{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sb-note{margin:4px 0 0;padding-inline-start:28px}
+.sb-probs{margin:6px 0 0;padding-inline-start:46px;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ps-color-text)}
+.sb-probs li .link{margin-inline-start:8px;font-weight:600}
+.sb-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;padding-top:4px}
+.sb-why{color:var(--ps-color-alert);font-weight:600}
+.sb-ready{display:inline-flex;align-items:center;gap:6px;color:var(--ps-color-success);font-weight:600}
+.sb-returned{display:flex;gap:8px;align-items:flex-start}.sb-returned p{margin:4px 0 0}
+.sb-done{padding:14px 18px;border-radius:12px;border:1px solid var(--ps-color-success-border);background:var(--ps-color-success-bg)}
+.sb-done h3{display:flex;align-items:center;gap:8px;margin:0 0 6px;color:var(--ps-color-success)}
+.sb-done h4{margin:10px 0 4px;font-size:14px}.sb-done p{margin:0}.sb-done ul{margin:0;padding-inline-start:20px}
+.flow-stepper .fs-go{background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;text-align:start}
+.flow-stepper .fs-go:hover .fs-label{text-decoration:underline}
+tr.xl-focus>*{outline:2px solid var(--ps-color-accent);outline-offset:-2px}
+.team-people li.tp-focus{outline:2px solid var(--ps-color-accent);border-radius:8px}
+.sb-names{display:inline;line-height:1.9}.sb-names .link{margin-inline-start:0!important;font-weight:500}

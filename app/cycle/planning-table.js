@@ -72,7 +72,7 @@ function TopBlocks({d,t,num,date,company,cy}){
    <tfoot><tr><th scope="row">{t('alloc.total')}</th><td className="n">{s.total?num(fixed(D(s.total),2),2):'—'} {s.ok?<span className="xl-ok">{t('split.season.ok')}</span>:<span className="xl-bad">⚠</span>}</td></tr></tfoot></table>:null}
  </div>;
 }
-export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[],role}){
+export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,onGo,roots=[],role,focus=null}){
  const {t,num,date,company,locale,grade}=useT(),act=useAction(),rtl=locale==='ar';
  const [d,setD]=useState(null),[cell,setCell]=useState(null),[draft,setDraft]=useState({}),[q,setQ]=useState('');
  const [saving,setSaving]=useState(null),[open,setOpen]=useState({}),autosaveRef=useRef(null);   // autosave state, expanded rows
@@ -80,7 +80,12 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[],
  const [sel,setSel]=useState(null),[filter,setFilter]=useState({grade:'',company:'',far:''});
  const undo=useRef([]),focusSnap=useRef(null),gridRef=useRef(null);   // Ctrl+Z history (this session), the draft when a cell got focus
  const load=async(cellId=cell)=>{const r=await api(`cycles/${cycleId}/scopes/${nodeId}${cellId?'?cell='+cellId:''}`);setD(r);setCell(r.cell);setDraft({});setPreview(null);setTake('');setSel(null);undo.current=[];return r;};
- useEffect(()=>{act.run(()=>load(null));},[nodeId]);
+ useEffect(()=>{act.run(()=>load(focus?.cell||null));},[nodeId]);
+ // D-90: opened from "Fix it" on Submit — select the row, scroll to it and put the cursor in the column to fix
+ const focused=useRef(false);
+ useEffect(()=>{if(!d||!focus?.row||focused.current)return;focused.current=true;setSel(focus.row);
+  requestAnimationFrame(()=>{const tr=gridRef.current?.querySelector(`[data-row="${focus.row}"]`);if(!tr)return;tr.scrollIntoView({block:'center'});
+   const el=tr.querySelector(`[data-c="${focus.col==='reason'?2:focus.col==='volume'?0:1}"]`);el?.focus();});},[d]);
  const changed=Object.keys(draft).length,dirty=changed>0;useUnsavedChanges(dirty);
  // drafts save themselves 1.5 s after the last change (the server recomputes everything)
  useEffect(()=>{if(!dirty)return;const h=setTimeout(()=>autosaveRef.current?.(),1500);return ()=>clearTimeout(h);},[draft]);
@@ -131,8 +136,6 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[],
  const send=()=>act.run(async()=>{const r=await api(`cycles/${cycleId}/scopes/${nodeId}/send`,{method:'POST',data:{}});await load();act.setMessage(t('split.send.sent',{names:r.sentTo.join(', ')}));});
  const toggle=x=>{if(open[x.id]){setOpen(o=>({...o,[x.id]:null}));return;}setOpen(o=>({...o,[x.id]:'loading'}));
   api(`cycles/${cycleId}/scopes/${x.id}?cell=${cell}`).then(r=>setOpen(o=>({...o,[x.id]:r.rows}))).catch(e=>{setOpen(o=>({...o,[x.id]:null}));act.setError(e.message);});};
- const submit=()=>act.run(async()=>{const r=await api(`cycles/${cycleId}/scopes/${nodeId}/submit`,{method:'POST',data:{version:d.scope?.version,planVersion:d.cycle.planVersion,referenceVersion:d.cycle.referenceVersion}});await load();
-  if(r?.status==='APPROVED')act.setMessage(t('alloc.autoApproved',{role:t('node.'+(d.node.slot?.by||'DIRECTOR'))}));},t('rev.submitted'));
  const acting=(id,action,name,roleN)=>act.run(async()=>{await api(`cycles/${cycleId}/scopes/${id}/acting`,{method:'POST',data:{action}});
   if(action==='start'&&id!==nodeId)onOpen?.(id);else await load();},action==='start'?t('alloc.acting.started',{role:roleN,name}):t('alloc.acting.stopped',{name}));
  const runAssist=method=>act.run(async()=>setPreview(await api(`cycles/${cycleId}/scopes/${nodeId}/assist`,{method:'POST',data:{cell,method}})));
@@ -217,7 +220,6 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[],
  const waitLine=waitingKids.length?[{code:'CHILDREN_WAITING',n:waitingKids.length,names:waitingKids.map(b=>b.name).join(locale==='ar'?'، ':', ')}]:[];
  const items=[...(dirty?[{code:'UNSAVED'}]:[]),...liveGap,...liveReasons,...waitLine,...topRest.filter(b=>!(liveGap.length&&b.code==='NOT_RECONCILED'&&b.cell===cell)&&!(dirty&&b.code==='REASON_MISSING'&&b.cell===cell))],nBlock=items.length+groups.size;
  const showCheck=!!d.submit&&!(blockersRaw.length===1&&blockersRaw[0].code==='NOT_OWNER');
- const canSubmit=d.editable&&nBlock===0;
  const steps=d.steps&&d.steps.below.total>0?d.steps:null;
  const byRole=s=>t('node.'+(s?.by||'DIRECTOR'));
  // Who splits a row and where it stands, under its name (D-78); an empty slot offers "Act as" as a button.
@@ -259,7 +261,7 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[],
   const childOver=x.childBalance?.status==='OVER_ALLOCATED',note=noteOf(x),needReason=far.length>0&&!String(note).trim();
   const c=x.columns,ed=d.editable,cls=['xl-row',far.length?'far':'',sel===x.id?'sel':'',l.changed?'changed':''].filter(Boolean).join(' ');
   return <Fragment key={x.id}>
-   <tr className={cls}>
+   <tr className={cls} data-row={x.id}>
     <th scope="row" className="xl-person" onClick={()=>setSel(s=>s===x.id?null:x.id)}><div className="name-cell">
      {x.hasChildren?<button type="button" className="link expand" aria-expanded={!!open[x.id]} aria-label={t(open[x.id]?'split.collapse':'split.expand',{name:x.name})} onClick={e=>{e.stopPropagation();toggle(x);}}>{open[x.id]?'▾':'▸'}</button>:<span className="expand"/>}
      <div className="name-text">{x.hasChildren&&onOpen?<button className="link" onClick={e=>{e.stopPropagation();onOpen(x.id);}}><bdi>{x.name}</bdi> ›</button>:<bdi>{x.name}</bdi>}{rowStatus(x)}</div>
@@ -398,7 +400,8 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,roots=[],
    <span className="grow">{d.send?.sentAt?<small className="sub">{t('split.send.sentAt',{date:date(d.send.sentAt)})}</small>:null}</span>
    <button className="ghost" disabled={!dirty||act.busy} onClick={()=>{pushUndo();setDraft({});}}>{t('common.cancel')}</button>
    {d.send?<>{!ready.ok?<small className="send-why">{t(ready.reason,{n:ready.n})}</small>:null}<button className="primary" disabled={!ready.ok||act.busy} onClick={send}>{t('split.send')}</button></>:null}
-   <span title={nBlock?t('block.tooltip',{n:nBlock}):undefined}><ConfirmButton className={d.send?'ghost':'primary'} label={t('rev.submit')} confirm={t('rev.confirmSubmit',{name:d.node.name})} disabled={!canSubmit||act.busy} onConfirm={submit}/></span>
+   {/* D-90: one place to submit — the Submit page (final check, then Submit) */}
+   {onGo?<button className={d.send?'ghost':'primary'} title={t('submit.gotoHint')} disabled={dirty||act.busy} onClick={()=>onGo('submit')}>{t('submit.goto')} {rtl?'←':'→'}</button>:null}
   </div>:null}
   {explain?<Explain api={api} cycleId={cycleId} member={explain} onClose={()=>setExplain(null)}/>:null}
  </section>;
