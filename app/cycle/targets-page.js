@@ -75,6 +75,8 @@ export function MonthlyTargets({api,data,session}){
  if(!o)return <Notice error={act.error}/>;
  if(!o.finalized)return <div className="mt"><h2 className="xl-title">{t('mt.title')}</h2><Locked locked={o.locked}/></div>;
  if(!o.scopes.length&&!o.people.length)return <p>{t('mt.none')}</p>;
+ // D-95: the Admin and the executives see the whole group (server: targets.mjs GROUP, seesAll)
+ const all=o.scopes.some(s=>s.type==='GROUP');
  const cur=o.cycle.currency,pick=x=>setSel(x),on=x=>sel&&keyOf(sel)===keyOf(x);
  const item=(x,label,sub,annual)=><li key={keyOf(x)}><button type="button" className={'mt-item'+(on(x)?' on':'')} aria-current={on(x)?'true':undefined} onClick={()=>pick(x)}>
   <span className="mt-name"><bdi>{label}</bdi>{sub?<small>{sub}</small>:null}</span>{annual?<Amount v={annual} cur={cur}/>:null}</button></li>;
@@ -83,15 +85,15 @@ export function MonthlyTargets({api,data,session}){
    <button className="ghost" disabled={ex.act.busy} onClick={()=>ex.run()}>{t('mt.export')}</button></div>
   <Notice error={act.error||ex.act.error}/>
   <div className="mt-layout">
-   <nav className="mt-list" aria-label={t('mt.people')}>
-    {o.scopes.length?<><h3>{t('mt.scope')}</h3><ul>{o.scopes.map(s=>item(s,s.name,`${company(s.company)} ${s.channel}`,null))}</ul></>:null}
-    <h3>{t('mt.people')} <small className="sub">({o.people.length})</small></h3>
+   <nav className="mt-list" aria-label={t(all?'mt.peopleAll':'mt.people')}>
+    {o.scopes.length?<><h3>{t(all?'mt.scopeAll':'mt.scope')}</h3><ul>{o.scopes.map(s=>item(s,s.type==='GROUP'?t('mt.group'):s.name,`${company(s.company)} ${s.channel}`,null))}</ul></>:null}
+    <h3>{t(all?'mt.peopleAll':'mt.people')} <small className="sub">({o.people.length})</small></h3>
     {o.people.length>8?<input type="search" className="mt-search" placeholder={t('mt.search')} aria-label={t('mt.search')} value={q} onChange={e=>setQ(e.target.value)}/>:null}
     {groups.map(g=><div key={g.name+g.type} className="mt-group">{groups.length>1?<h4><bdi>{g.name}</bdi></h4>:null}
      <ul>{g.list.map(p=>item(p,p.name,[p.grade?grade(p.grade):null,`${company(p.company)} ${p.channel}`].filter(Boolean).join(' · '),p.annual.value))}</ul></div>)}
    </nav>
    <div className="mt-main">{v&&sel&&v.id===sel.id&&v.cell===sel.cell?<>
-    <h3 className="mt-who"><bdi>{v.name}</bdi></h3>
+    <h3 className="mt-who"><bdi>{v.id==='group'?`${t('mt.group')} · ${company(v.info.company)} ${v.info.channel}`:v.name}</bdi></h3>
     <Sheet v={v} current={o.current}/></>:null}</div>
   </div>
  </div>;

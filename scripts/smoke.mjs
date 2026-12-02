@@ -4,8 +4,10 @@
 // Use test logins only (e.g. a test-database copy on 127.0.0.1:4311). Passwords are never printed.
 import fs from 'node:fs/promises';
 export const BUDGET_MS=1000;
-const PAGES={cycle:'Planning cycle',planning:'2027 planning',inbox:'Approval inbox',teams:'My teams',reports:'Reports',setup:'Admin setup',activity:'Activity log'};
-const pagesFor=role=>['cycle','planning','inbox','teams','reports',...(role==='Admin'?['setup','activity']:[])];
+const PAGES={cycle:'Planning cycle',planning:'2027 cascade (Advanced)',inbox:'Old approvals inbox (Advanced)',teams:'Teams 2026 (Advanced)',reports:'Explore / Reports',setup:'Data and Users',activity:'Audit'};
+// D-95: the pages each role can open from its menu (lib/ux/flow.mjs). Field roles and the salesperson: the planning
+// cycle only; executives: the cycle (Approve, Monthly Targets) and Explore; the Admin: everything incl. Data › Advanced.
+export const pagesFor=role=>role==='Admin'?['cycle','setup','activity','reports','teams','planning','inbox']:['CCO','CFO','CEO'].includes(role)?['cycle','reports']:['cycle'];
 
 export async function smoke(base,logins,{budget=BUDGET_MS}={}){
  const rows=[];
@@ -32,17 +34,20 @@ export async function smoke(base,logins,{budget=BUDGET_MS}={}){
     for(const n of (Array.isArray(o?.nodes)?o.nodes:[])){await call(page,`plan/nodes/${n.id}`);if(n.rights?.edit&&Number(n.assignedAnnual)>0)await call(page,`plan/nodes/${n.id}/suggest`,{method:'POST',data:{method:'default'}});}}
    if(page==='cycle'){const list=await call(page,'cycles');const c=Array.isArray(list)?list[0]:null;
     if(c){const base='cycles/'+c.id,exec=['CCO','CFO','CEO'].includes(role);
-     await call(page,base);const scopes=await call(page,base+'/scopes');
-     for(const x of (Array.isArray(scopes)?scopes:[]).slice(0,4))await call(page,`${base}/scopes/${x.id}`);
-     for(const e of ['approvals','dashboard','forecasts','monthly?level=team','targets'])await call(page,`${base}/${e}`);   // targets: D-94
-     if(role!=='Team Leader')await call(page,base+'/audit');
-     if(role==='Admin'||role==='Director'||exec)await call(page,base+'/workforce');
-     if(role==='Admin'||exec){await call(page,base+'/matrix');await call(page,base+'/gate');await call(page,base+'/approve');}   // D-92
-     if(role==='Admin'){await call(page,base+'/readiness');await call(page,base+'/tower');}}}
+     const field=['Director','Sales Manager','Team Leader'].includes(role);
+     const d=await call(page,base);const scopes=await call(page,base+'/scopes');
+     for(const x of (Array.isArray(scopes)?scopes:[]).slice(0,4))await call(page,`${base}/scopes/${x.id}`);   // Split Target / Approve drill / Advanced
+     const tg=await call(page,base+'/targets');   // Monthly Targets (D-94, D-95: whole group for Admin and executives)
+     if(tg?.finalized)for(const x of [...tg.scopes,...tg.people].slice(0,3))await call(page,`${base}/targets/${x.id}?cell=${x.cell}`);
+     if(field){for(const e of ['home','dashboard','reviews'])await call(page,`${base}/${e}`);   // Home (+ figures), Reviews
+      for(const x of (Array.isArray(scopes)?scopes:[]).filter(x=>x.allocates).slice(0,2))await call(page,`${base}/scopes/${x.id}/preflight`);}   // Submit
+     if(role==='Director'||role==='Admin')await call(page,base+'/workforce');   // My Team / Advanced workforce details
+     if(role==='Admin'||exec)await call(page,base+'/approve');   // D-92
+     if(role==='Admin'){for(const e of ['tower','gate','matrix','dashboard','audit',...(d?.cycle?.status==='ADMIN_SETUP'?['guide']:[])])await call(page,`${base}/${e}`);}}}   // Control Tower, wizard, Advanced, Audit
    if(page==='inbox')await call(page,'plan/inbox');
    if(page==='teams'){const t=await call(page,'teams');for(const x of (Array.isArray(t)?t:[]).slice(0,3))await call(page,`teams/${encodeURIComponent(x.key)}?year=2026`);}
    if(page==='reports'){for(const y of [2025,2026,2027])await call(page,`reports/targets?year=${y}`);await call(page,'reports/actuals?year=2026');await call(page,'reports/prognosis');await call(page,'reports/forecast');}
-   if(page==='setup')for(const e of ['org','rules','accounts','email','history/template'])await call(page,e);
+   if(page==='setup')for(const e of ['org','rules','accounts','email','history/template','plans'])await call(page,e);
    if(page==='activity'){await call(page,'activity');await call(page,'activity/export');}
   }
   await call('sign-out','logout',{method:'POST',data:{}});

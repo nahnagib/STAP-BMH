@@ -4,35 +4,24 @@
 import {useCallback,useEffect,useState} from 'react';
 import {useT,LanguageToggle} from '../i18n.js';
 import {Chip,Notice,useAction,periodRange} from './common.js';
-import SetupTab,{CreateCycle} from './setup-tab.js';
-import MatrixTab from './matrix-tab.js';
+import {CreateCycle} from './setup-tab.js';
 import WorkforceTab from './workforce-tab.js';
 import AllocationTab from './allocation-tab.js';
-import ReviewsTab from './reviews-tab.js';
 import ReviewPage from './review-page.js';
 import ApprovePage from './approve-page.js';
 import ControlTower from './tower-page.js';
-import {DashboardTab,MonthlyTab,AuditTab} from './reports-tabs.js';
-import SetupGuide from './setup-guide.js';
+import {DashboardTab} from './reports-tabs.js';
 import SetupWizard from './setup-wizard.js';
 import Stepper from '../stepper.js';
 import HomeTab,{WaitingScreen} from './home-tab.js';
 import TeamTab from './team-tab.js';
 import SubmitTab from './submit-tab.js';
 import {MonthlyTargets,MyTarget} from './targets-page.js';
-import {stepperFor,menuTarget,targetShownOf,FIELD_ROLES} from '../../lib/ux/flow.mjs';
+import {stepperFor,menuTarget,targetShownOf,FIELD_ROLES,ADMIN_ADVANCED_TABS,CYCLE_TABS} from '../../lib/ux/flow.mjs';
 import './cycle.css';
 
 const STEPS=['ADMIN_SETUP','WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW','ADMIN_REVIEW','PENDING_CCO','PENDING_CFO','PENDING_CEO','FINALIZED'];
-export const TABS_BY_ROLE={
- Admin:['wizard','dashboard','tower','setup','matrix','workforce','allocation','reviews','monthly','audit'],
- Director:['dashboard','workforce','allocation','submit','reviews','monthly','audit'],
- 'Sales Manager':['dashboard','allocation','submit','reviews','monthly','audit'],
- 'Team Leader':['dashboard','allocation','submit','reviews','monthly'],
- // D-92: the executives land on Approve; the other views stay secondary until slice 10
- CCO:['approve','dashboard','reviews','matrix','allocation','monthly','audit'],CFO:['approve','dashboard','reviews','matrix','allocation','monthly','audit'],CEO:['approve','dashboard','reviews','matrix','allocation','monthly','audit'],
- Salesperson:['mine'],
-};
+export const TABS_BY_ROLE=CYCLE_TABS;   // D-95: lib/ux/flow.mjs (tested)
 // What the acting role should do next at this stage (always shown under the stepper).
 function nextStep(t,role,status){
  const has=k=>t(k)!==k;
@@ -82,32 +71,25 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
    {seller?null:field?<Stepper steps={steps} onGo={go}/>
     :tab==='wizard'&&session.role==='Admin'?null   // D-93: the wizard is its own stepper
     :<ol className="stepper" aria-label={t('app.cycle')}>{STEPS.map((s,i)=><li key={s} className={i<idx?'done':i===idx?'current':''} aria-current={i===idx?'step':undefined}>{t('status.'+s)}</li>)}</ol>}
-   {tab==='wizard'&&session.role==='Admin'?null
-   :session.role==='Admin'&&c.status==='ADMIN_SETUP'&&['dashboard','setup'].includes(tab)
-    ?<SetupGuide api={api} data={data} onOpen={setTab} onAccounts={()=>onAdminSetup?.('accounts')} onChange={refresh}/>
-    :field||seller?null:<div className="notice next-step" role="status"><strong>{t('next.title')}:</strong> {nextStep(t,session.role,c.status)}</div>}
-   {/* field roles move with the sidebar menu; the Admin keeps the old tabs as "Advanced" and the executives as secondary views until slices 7–8 */}
-   {tabs.length>1&&!field?<div className="tabs" role="tablist" aria-label={session.role==='Admin'?t('menu.advanced'):undefined}>{session.role==='Admin'?<span className="tabs-label">{t('menu.advanced')}:</span>:null}{tabs.filter(k=>k!=='tower'&&k!=='wizard').map(k=><button key={k} role="tab" aria-selected={tab===k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t('tab.'+k)}</button>)}</div>:null}
+   {tab==='wizard'&&session.role==='Admin'||field||seller?null:<div className="notice next-step" role="status"><strong>{t('next.title')}:</strong> {nextStep(t,session.role,c.status)}</div>}
+   {/* D-95: everyone moves with the sidebar menu; the Admin's Monthly Targets sits beside the Control Tower and the
+       Advanced details lead back to Data › Advanced */}
+   {session.role==='Admin'&&['tower','monthly'].includes(tab)?<div className="tabs" role="tablist">{['tower','monthly'].map(k=><button key={k} role="tab" aria-selected={tab===k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t('menu.'+k)}</button>)}</div>
+    :session.role==='Admin'&&ADMIN_ADVANCED_TABS.includes(tab)?<div className="toolbar"><button type="button" className="ghost" onClick={()=>onAdminSetup?.('advanced')}>{t('adv.back')}</button><strong>{t('adv.'+tab)}</strong></div>:null}
    {tab==='wizard'&&session.role==='Admin'?<SetupWizard api={api} data={data} session={session} onChange={refresh} onTab={setTab} onAdminSetup={onAdminSetup}/>
-   :tab==='setup'?<SetupTab api={api} data={data} onChange={refresh}/>
-   :tab==='matrix'?<MatrixTab api={api} data={data} session={session} onChange={refresh}/>
-   // D-86: the director's My Team; the Admin keeps the detailed page under "Advanced"
+   // D-86: the director's My Team; the Admin keeps the detailed page under Data › Advanced (D-95)
    :tab==='workforce'&&session.role==='Director'?<TeamTab api={api} data={data} session={session} onChange={refresh} onGo={go} focus={focusOn('team')}/>
    :tab==='workforce'?<WorkforceTab api={api} data={data} session={session} onChange={refresh}/>
    :tab==='allocation'?<AllocationTab api={api} data={data} session={session} onTab={setTab} onGo={go} focus={focusOn('split')}/>
    :tab==='submit'&&field?<SubmitTab api={api} data={data} session={session} onFix={fix} onChange={refresh}/>
-   // D-91: field roles review problems first; the Admin and the executives keep the older view until slice 7
+   // D-91: field roles review problems first; the Admin and the executives use Control Tower / Approve (D-92, D-95)
    :tab==='reviews'&&field?<ReviewPage api={api} data={data} session={session} focus={focusOn('reviews')} onChange={refresh}/>
    :tab==='approve'?<ApprovePage api={api} data={data} session={session} onChange={refresh}/>
    :tab==='tower'?<ControlTower api={api} data={data} onChange={refresh}/>
-   :tab==='reviews'?<ReviewsTab api={api} data={data} session={session} onChange={refresh}/>
    :tab==='dashboard'&&field?<HomeTab api={api} data={data} session={session} steps={steps} home={home} onGo={go} onChange={refresh}/>
    :tab==='dashboard'?<DashboardTab api={api} data={data} session={session} onOpen={setTab} onChange={refresh}/>
-   // D-94: field roles see Monthly Targets (info block + monthly split + chart, each of their people); the Admin and
-   // the executives keep the level table until slice 10
-   :tab==='monthly'&&field?<MonthlyTargets api={api} data={data} session={session}/>
-   :tab==='monthly'?<MonthlyTab api={api} data={data} session={session}/>
-   :tab==='audit'?<AuditTab api={api} data={data}/>
+   // D-94/D-95: Monthly Targets for every role but the salesperson (Admin and executives: the whole group)
+   :tab==='monthly'?<MonthlyTargets api={api} data={data} session={session}/>
    :tab==='mine'?<MyTarget api={api} data={data} session={session}/>
    :<p>{t('cycle.none')}</p>}
   </>}

@@ -1,5 +1,6 @@
 'use client';
-// Phase E screens: dashboard (§24), monthly targets by level (§21) and the audit trail (§22). A salesperson's own
+// Phase E screens: dashboard (§24; field roles' Home figures, the Admin's Data › Advanced) and the cycle audit trail
+// (§22; the Admin's Audit page, D-95). Monthly targets are on Monthly Targets (targets-page.js, D-94/D-95). A salesperson's own
 // targets are on My Target (targets-page.js, D-94). Real data only: every series comes from the server's employee-level rows.
 import {useEffect,useState} from 'react';
 import {useT} from '../i18n.js';
@@ -22,7 +23,7 @@ export function DashboardTab({api,data,session,onOpen,onChange}){
  const runForecast=()=>act.run(async()=>{await api(`cycles/${c.id}/forecasts/run`,{method:'POST',data:{reason:t('guide.forecastReason')}});onChange?.();},t('guide.forecastDone'));
  // What fills an empty figure: a reason, and for the Admin the button that does it.
  const fix=r=>!admin?null:r==='NO_FORECAST_RUN'&&['ADMIN_SETUP','WORKFORCE_PLANNING','TARGET_ALLOCATION'].includes(c.status)?<button type="button" className="ghost small" disabled={act.busy} onClick={runForecast}>{t('guide.runForecast')}</button>
-  :r==='NO_REFERENCE'?<button type="button" className="ghost small" onClick={()=>onOpen?.('matrix')}>{t('guide.open')}: {t('tab.matrix')}</button>:null;
+  :r==='NO_REFERENCE'?<button type="button" className="ghost small" onClick={()=>onOpen?.('wizard')}>{t('guide.open')}: {t('menu.setup')}</button>:null;
  const card=(label,v,kind='value',field)=><div className="kpi" key={label}><span>{label}</span><strong>{kind==='pct'?pct(v):kind==='int'?v:<Num v={v} cycle={cy}/>}</strong>
   {(v===null||v===undefined)&&why[field]?<small className="why">{t('why.'+why[field])} {fix(why[field])}</small>:null}</div>;
  const [cf,cl,co]=seriesOf([...d.charts.byCompany,...d.charts.byChannel]),seriesTitle=key=>`${t(key)} · ${t(cl,{y:py(t,c.period,y+co)})}`;
@@ -44,19 +45,6 @@ export function DashboardTab({api,data,session,onOpen,onChange}){
    {d.charts.recruitment.length?<section className="panel chart"><div className="panel-head"><h3>{t('chart.recruitment')}</h3></div><div className="panel-body"><ul className="team-list">{d.charts.recruitment.sort((a,b)=>a.joining.localeCompare(b.joining)).map((r,i)=><li key={i}>{r.joining} · {r.title} · {r.grade}</li>)}</ul></div></section>:null}
   </div>
  </div>;
-}
-export function MonthlyTab({api,data,session}){
- const {t}=useT(),act=useAction(),c=data.cycle,[level,setLevel]=useState(session.role==='Salesperson'?'employee':'team'),[r,setR]=useState(null);
- useEffect(()=>{act.run(async()=>setR(await api(`cycles/${c.id}/monthly?level=${level}`)));},[c.id,level]);
- if(!r)return <Notice error={act.error}/>;
- if(!r.finalized)return <p className="sub">{t('monthly.notFinal')}</p>;
- const exportXlsx=()=>act.run(async()=>{const res=await fetch(`/api/cycles/${c.id}/monthly/export?level=${level}`,{headers:{'x-stap-role':session.role}});if(!res.ok)throw Error((await res.json()).error);const url=URL.createObjectURL(await res.blob());const a=document.createElement('a');a.href=url;a.download='STAP-monthly-targets.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
- return <section className="panel"><div className="panel-head"><h2>{t('tab.monthly')}</h2><div className="toolbar">
-  {session.role!=='Salesperson'?<label>{t('monthly.level')} <select value={level} onChange={e=>setLevel(e.target.value)}>{['employee','team','manager','director','company','channel','group'].map(l=><option key={l} value={l}>{t('level.'+l)}</option>)}</select></label>:null}
-  <button className="ghost" onClick={exportXlsx}>{t('monthly.export')}</button></div></div>
-  <div className="panel-body"><Notice error={act.error}/><div className="table-wrap sticky"><table className="six-col monthly"><thead><tr><th className="name-col">{t('col.name')}</th><th>{t('monthly.annual')}</th>{Array.from({length:12},(_,i)=><th key={i}>{t('month.'+(i+1))}</th>)}</tr></thead>
-   <tbody>{r.rows.map(x=><tr key={x.key}><th scope="row" className="name-col">{level==='company'?t('company.'+x.name):x.name}<small className="sub"> · {x.members} {t('monthly.members')}</small></th><td><Num v={x.annual.value} cycle={c.config}/></td>{x.months.map((m,i)=><td key={i}><Num v={m.value} cycle={c.config}/></td>)}</tr>)}</tbody>
-   <tfoot><tr><th className="name-col">{t('matrix.total')}</th><td><Num v={r.total} cycle={c.config}/></td><td colSpan={12}/></tr></tfoot></table></div></div></section>;
 }
 export function AuditTab({api,data}){
  const {t,date,role:roleName}=useT(),act=useAction(),c=data.cycle,[f,setF]=useState({action:'',from:'',to:'',version:''}),[r,setR]=useState(null);

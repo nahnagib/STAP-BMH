@@ -108,3 +108,33 @@ test('a manager sees each of their people and nothing outside their scope', asyn
  const r=await download('targets/export',S.Marwan);assert.equal(r.status,200);
  const wb=new ExcelJS.Workbook();await wb.xlsx.load(r.buf);assert.equal(wb.worksheets.length,o.scopes.length+o.people.length);
 });
+
+// D-95 (slice 10): the Admin and the executives see Monthly Targets for the whole group (the old level table is gone).
+test('Admin and executives: the whole group per company-channel = Σ every person; others are refused the group', async()=>{
+ for(const who of ['Admin','CEO','CFO']){
+  const o=await ok(W.get('targets',S[who]),who);
+  const group=o.scopes.filter(s=>s.type==='GROUP');
+  assert.ok(group.length>=1,who+' sees the whole group');
+  assert.deepEqual(o.scopes.slice(0,group.length).map(s=>s.type),group.map(()=>'GROUP'),'the group comes first');
+  assert.ok(o.scopes.some(s=>s.type==='DIRECTOR'),who+' sees the directors');
+  for(const g of group){
+   const v=await ok(W.get(`targets/group?cell=${g.cell}`,S[who]),'group');
+   assert.equal(v.info.level,'GROUP');assert.equal(v.cell,g.cell);assert.equal(v.months.length,12);
+   const mine=o.people.filter(p=>p.cell===g.cell);
+   assert.equal(money(v.total.value),money(sum(mine.map(p=>D(p.annual.value)))),'group = Σ every person of the company-channel');
+   assert.equal(money(sum(v.months.map(m=>D(m.value)))),money(v.total.value));
+   const dirs=o.scopes.filter(s=>s.type==='DIRECTOR'&&s.cell===g.cell);
+   const dv=[];for(const d of dirs)dv.push(D((await ok(W.get(`targets/${d.id}?cell=${d.cell}`,S[who]),'director')).total.value));
+   assert.equal(money(sum(dv)),money(v.total.value),'group = Σ directors');
+   if(v.total.volume!==null)assert.equal(fixed(D(v.total.asp),4),fixed(div(D(v.total.value),D(v.total.volume)),4),'weighted ASP');
+  }
+ }
+ for(const who of ['Mustapha','Marwan','Seller']){
+  assert.equal((await W.get('targets/group',S[who])).status,403,who);
+  assert.equal((await download('targets/export?node=group',S[who])).status,403,who);
+  assert.ok(!((await ok(W.get('targets',S[who]),who)).scopes.some(s=>s.type==='GROUP')),who+' has no group scope');
+ }
+ const r=await download('targets/export?node=group',S.Admin);assert.equal(r.status,200);
+ const wb=new ExcelJS.Workbook();await wb.xlsx.load(r.buf);
+ assert.equal(wb.worksheets.length,(await ok(W.get('targets',S.Admin),'admin')).scopes.filter(s=>s.type==='GROUP').length,'one sheet per company-channel');
+});

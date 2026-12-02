@@ -1,12 +1,11 @@
 'use client';
-// People STAP: first-run Admin setup and sign-in (with the forced change of a one-time password), then per role:
-// 2027 planning, the approval inbox, the teams in scope and reports; for the Admin also Admin setup
-// (organisation, planning rules, accounts, imports, email status) and the activity log.
+// People STAP: first-run Admin setup and sign-in (with the forced change of a one-time password), then the menu of
+// the role (lib/ux/flow.mjs menuFor): the planning cycle pages, Explore for the executives, and for the Admin
+// Data (imports, history, reports, organisation, planning rules, email, Advanced), Users and Audit (D-95).
 import {Fragment,useCallback,useEffect,useState} from 'react';
 import ActivityPage from './activity-page.js';
 import ImportPanel from './import-panel.js';
 import AccountsPanel from './accounts-panel.js';
-import PlansPanel from './plans-panel.js';
 import TeamsPage from './teams-page.js';
 import PlanningPage from './planning-page.js';
 import InboxPage from './inbox-page.js';
@@ -16,15 +15,17 @@ import HistoryPanel from './history-panel.js';
 import {request,errorOf,onOffline,reachable} from './net.js';
 import {AppShell,AuthLayout,useTheme} from './shell.js';
 import CyclePage from './cycle/cycle-page.js';
+import {AuditTab} from './cycle/reports-tabs.js';
 import {LocaleProvider,useT} from './i18n.js';
 import {menuFor,activeItem} from '../lib/ux/flow.mjs';
-// The planning cycle is the planning workspace for every role. The earlier 2027 cascade (planning, inbox) is
-// deprecated (DECISIONS.md D-21) and stays reachable for the Admin only, from Admin setup → Legacy tools; it is not in
-// the sidebar, so nobody mistakes it for the planning cycle (D-69).
-const allowed=(id,role)=>['setup','activity','planning','inbox'].includes(id)?role==='Admin':role==='Salesperson'?id==='cycle':true;
+// The planning cycle is the planning workspace for every role (D-95: only the new pages are in the menus). The
+// executives also open Explore (reports). Everything else is the Admin's: Data, Users, Audit, and under Data ›
+// Advanced the details that have no other home yet, incl. the deprecated 2027 cascade (D-21, D-69).
+const EXEC=['CCO','CFO','CEO'];
+const allowed=(id,role)=>role==='Admin'?true:EXEC.includes(role)?['cycle','reports'].includes(id):id==='cycle';
 const home=()=>'cycle';
-// D-84: the Admin's "Advanced" pages (kept until the new flow is verified, slice 10) include Teams and Reports
-const SETUP_TABS=[...['plans','org','rules','accounts','import','history','email','legacy'].map(id=>[id,'setup.tab.'+id]),['teams','nav.teams'],['reports','nav.reports']];
+// D-95: Data = imports, sales history, reports, organisation, planning rules, email, Advanced; Users = accounts.
+const DATA_TABS=[['import','setup.tab.import'],['history','setup.tab.history'],['reports','nav.reports'],['org','setup.tab.org'],['rules','setup.tab.rules'],['email','setup.tab.email'],['advanced','menu.advanced']];
 function Field({name,label,form,setForm,type='text',required=false}){return <div className="field"><label htmlFor={'f-'+name}>{label}</label><input id={'f-'+name} type={type} value={form[name]??''} required={required} autoComplete={type==='password'?'new-password':'off'} onChange={e=>setForm(f=>({...f,[name]:e.target.value}))}/></div>;}
 function EmailStatus({api}){
  const {t}=useT();
@@ -33,17 +34,29 @@ function EmailStatus({api}){
   {!c?t('common.loading'):c.configured?<p>{t('setup.email.on',{server:`${c.host}:${c.port}${c.secure?' (TLS)':''}`,from:c.from})}</p>:<p>{t('setup.email.off')}</p>}
   <p className="sub">{t('setup.email.note')}</p></div></section>;
 }
-// The deprecated 2027 cascade screens (D-21), kept reachable for the Admin but out of the sidebar (D-69).
-function LegacyTools({onOpen}){
- const {t}=useT();
- return <section className="panel"><div className="panel-head"><h2>{t('setup.tab.legacy')}</h2></div><div className="panel-body">
-  <p>{t('setup.legacy.note')}</p>
-  <div className="actions"><button className="ghost" onClick={()=>onOpen('planning')}>{t('setup.legacy.cascade')}</button><button className="ghost" onClick={()=>onOpen('inbox')}>{t('setup.legacy.inbox')}</button></div></div></section>;
+// D-95: Data › Advanced — the Admin's details that no new page offers yet (see DECISIONS.md D-95): the detailed
+// workforce page, splits by level, the plan figures, the 2026 teams list and the deprecated 2027 cascade (D-21).
+function AdvancedPanel({api,scope,onCycle,onOpen}){
+ const {t}=useT(),[teams,setTeams]=useState(false);
+ const item=(key,go)=><li key={key}><button type="button" className="ghost" onClick={go}>{t('adv.'+key)}</button> <span className="sub">{t('adv.'+key+'.note')}</span></li>;
+ return <><section className="panel"><div className="panel-head"><h2>{t('menu.advanced')}</h2></div><div className="panel-body stack">
+  <p className="sub">{t('adv.note')}</p>
+  <ul className="adv-list">{item('workforce',()=>onCycle('workforce'))}{item('allocation',()=>onCycle('allocation'))}{item('dashboard',()=>onCycle('dashboard'))}
+   {item('teams',()=>setTeams(x=>!x))}{item('cascade',()=>onOpen('planning'))}{item('inbox',()=>onOpen('inbox'))}</ul></div></section>
+  {teams?<TeamsPage api={api} scope={scope}/>:null}</>;
+}
+// D-95: the Audit page = the activity log and the planning cycle's audit trail (before/after of every change).
+function AuditPage({api,role}){
+ const {t}=useT(),[tab,setTab]=useState('activity'),[cycle,setCycle]=useState(null);
+ useEffect(()=>{if(tab!=='cycle'||cycle)return;api('cycles').then(list=>{let sel=null;try{sel=localStorage.getItem('stap.plan');}catch{}
+  setCycle(list.find(x=>x.id===sel)||list.find(x=>x.state==='ACTIVE')||list[0]||false);}).catch(()=>setCycle(false));},[tab]);
+ return <><div className="tabs" role="tablist">{['activity','cycle'].map(k=><button key={k} role="tab" aria-selected={tab===k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t('auditpage.'+k)}</button>)}</div>
+  {tab==='activity'?<ActivityPage api={api} role={role}/>:cycle===null?<p className="sub">{t('common.loading')}</p>:cycle?<AuditTab api={api} data={{cycle}}/>:<p>{t('cycle.none')}</p>}</>;
 }
 export default function App(){return <LocaleProvider><StapApp/></LocaleProvider>;}
 function StapApp(){
  const {t,role:roleName}=useT();
- const [ready,setReady]=useState(false),[needsSetup,setNeedsSetup]=useState(false),[session,setSession]=useState(null),[view,setView]=useState('cycle'),[tab,setTab]=useState('plans'),[cycleTab,setCycleTab]=useState(null),[info,setInfo]=useState(null);
+ const [ready,setReady]=useState(false),[needsSetup,setNeedsSetup]=useState(false),[session,setSession]=useState(null),[view,setView]=useState('cycle'),[tab,setTab]=useState('import'),[cycleTab,setCycleTab]=useState(null),[info,setInfo]=useState(null);
  const [error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[focus,setFocus]=useState(null),[offline,setOffline]=useState(false),[reload,setReload]=useState(0);
  const [auth,setAuth]=useState({name:'',email:'',password:''}),[pw,setPw]=useState({current:'',password:'',repeat:''});
  const [theme,toggleTheme]=useTheme(session?.user?.id);
@@ -70,7 +83,7 @@ function StapApp(){
  const menu=menuFor(session.role,{status:info?.status??null,published:info?.targetPublished??true,hasReviews:info?.hasReviews??true});
  const items=menu.map(m=>[m.id,t(m.label),{locked:m.locked,reason:m.reason?t(m.reason):''}]),v=allowed(view,session.role)?view:home(session.role);
  // D-90: Submit is a step of the flow, not a menu item — its own title, no menu item highlighted
- const onSubmit=v==='cycle'&&cycleTab==='submit',current=onSubmit?null:activeItem(menu,{view:v,tab:cycleTab,setupTab:tab}),title=onSubmit?t('tab.submit'):current?t('menu.'+current):t('nav.'+v);
+ const onSubmit=v==='cycle'&&cycleTab==='submit',current=onSubmit?null:activeItem(menu,{view:v,tab:cycleTab,setupTab:tab,role:session.role}),title=onSubmit?t('tab.submit'):current?t('menu.'+current):t('nav.'+v);
  const go=id=>{const m=menu.find(x=>x.id===id);if(!m||m.locked)return;setView(m.view);if(m.tab)setCycleTab(m.tab);if(m.setupTab)setTab(m.setupTab);setError('');setFocus(null);};
  const tools=session.roles.length>1?<select aria-label="Acting business role" value={session.role} onChange={e=>changeRole(e.target.value)}>{session.roles.map(r=><option key={r} value={r}>{roleName(r)}</option>)}</select>:null;
  return <AppShell session={session} items={items} view={current} onNav={go} title={title} tools={tools} theme={theme} onTheme={toggleTheme} onLogout={logout} busy={busy}>
@@ -78,11 +91,11 @@ function StapApp(){
   <Fragment key={reload}>{v==='cycle'?<CyclePage key={session.role} api={api} session={session} tab={cycleTab} onTab={setCycleTab} onInfo={setInfo} onAdminSetup={t=>{setView('setup');setTab(t);}}/>
   :v==='planning'?<PlanningPage key={session.role} api={api} session={session} focus={focus} onFocus={setFocus}/>
   :v==='inbox'?<InboxPage key={session.role} api={api} session={session} onOpen={openNode} onPlan={()=>openNode(null)}/>
-  :v==='teams'?<TeamsPage key={session.role} api={api} scope={session.scope}/>
   :v==='reports'?<ReportsPage key={session.role} api={api} role={session.role}/>
-  :v==='activity'?<ActivityPage api={api} role={session.role}/>
-  :<><div className="pagehead"><div><h1>{t('nav.setup')}</h1><div className="sub">{t('setup.sub')}</div></div></div>
-   <div className="tabs">{SETUP_TABS.map(([k,l])=><button key={k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t(l)}</button>)}</div>
-   {tab==='plans'?<PlansPanel api={api}/>:tab==='org'?<OrgPanel api={api}/>:tab==='rules'?<RulesPanel api={api}/>:tab==='accounts'?<AccountsPanel api={api} self={session.user.id}/>:tab==='import'?<ImportPanel api={api}/>:tab==='history'?<HistoryPanel api={api} role={session.role}/>:tab==='legacy'?<LegacyTools onOpen={setView}/>:tab==='teams'?<TeamsPage api={api} scope={session.scope}/>:tab==='reports'?<ReportsPage api={api} role={session.role}/>:<EmailStatus api={api}/>}</>}</Fragment>
+  :v==='activity'?<AuditPage api={api} role={session.role}/>
+  :tab==='accounts'?<AccountsPanel api={api} self={session.user.id}/>
+  :<><div className="tabs" role="tablist">{DATA_TABS.map(([k,l])=><button key={k} role="tab" aria-selected={tab===k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t(l)}</button>)}</div>
+   {tab==='org'?<OrgPanel api={api}/>:tab==='rules'?<RulesPanel api={api}/>:tab==='import'?<ImportPanel api={api}/>:tab==='history'?<HistoryPanel api={api} role={session.role}/>:tab==='reports'?<ReportsPage api={api} role={session.role}/>
+    :tab==='advanced'?<AdvancedPanel api={api} scope={session.scope} onCycle={k=>{setView('cycle');setCycleTab(k);}} onOpen={setView}/>:<EmailStatus api={api}/>}</>}</Fragment>
  </AppShell>;
 }

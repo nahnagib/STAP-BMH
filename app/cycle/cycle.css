@@ -224,3 +224,6 @@ button.link.small{font-size:12px}
 @media (max-width:1100px){.wizard .wiz-rail{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:560px){.wizard .wiz-rail{grid-template-columns:1fr}.wiz-summary li{grid-template-columns:24px 1fr}.wiz-summary li .sub{grid-column:2}}
 .matrix td small.sub{display:block}
+/* D-95: Data › Advanced list; the wizard's reference matrix at tablet width (slice 8 note: cramped at 900 px) */
+.adv-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}.adv-list li{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+@media (max-width:1100px){.wizard .matrix .cell-edit input,.wizard .matrix .small-input{width:100%;min-width:96px;max-width:150px}.wizard .matrix th,.wizard .matrix td{padding-inline:6px}}

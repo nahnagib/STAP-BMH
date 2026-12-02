@@ -2,7 +2,7 @@
 // cycle summary fields the menu needs. Pure functions (no browser); one API check of the summary.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {menuFor,activeItem,stepperFor,currentStep,homeFor,daysSince,menuTarget,targetShownOf,barState,sendReadiness,splitState,preflightItems,submitReadiness,submitState,reviewState,reviewMarks,problemWords,sendBackDraft,targetsLock,thisMonthOf} from '../lib/ux/flow.mjs';
+import {NEW_PAGES,CYCLE_TABS,ADMIN_ADVANCED_TABS,menuFor,activeItem,stepperFor,currentStep,homeFor,daysSince,menuTarget,targetShownOf,barState,sendReadiness,splitState,preflightItems,submitReadiness,submitState,reviewState,reviewMarks,problemWords,sendBackDraft,targetsLock,thisMonthOf} from '../lib/ux/flow.mjs';
 import {lydPlain,lydShort} from '../lib/format.mjs';
 import {translate,MESSAGES} from '../lib/i18n/messages.mjs';
 import {cycleWorld,completeWorkforce,ok} from './cycle-world.mjs';
@@ -19,9 +19,35 @@ test('menus follow the spec table, at most 5 items, Reviews only for people with
  assert.deepEqual(ids(mr),['home','split','reviews','monthly']);assert.deepEqual([mr[2].locked,mr[2].reason],[true,'lock.noReviews']);
  assert.deepEqual(ids(menuFor('Team Leader',{...open,hasReviews:false})),['home','split','monthly']);
  assert.deepEqual(ids(menuFor('Salesperson',open)),['mytarget']);
- for(const r of ['CCO','CFO','CEO'])assert.deepEqual(ids(menuFor(r,open)),['approve','explore']);
+ // D-95: the executives also open Monthly Targets (whole group)
+ for(const r of ['CCO','CFO','CEO'])assert.deepEqual(ids(menuFor(r,open)),['approve','explore','monthly']);
  assert.deepEqual(ids(menuFor('Admin',open)),['setup','tower','data','users','audit']);
  for(const r of ['Director','Sales Manager','Team Leader','Salesperson','CCO','Admin'])assert.ok(menuFor(r,open).length<=5);
+});
+// D-95 (slice 10): the old pages are gone from every menu and tab list; only the new pages remain.
+test('the menu and cycle tabs of each role contain only the new pages', ()=>{
+ const OLD_TABS=['setup','matrix','audit'],OLD_VIEWS=['planning','inbox','teams'];
+ const roles=['Director','Sales Manager','Team Leader','Salesperson','CCO','CFO','CEO','Admin'];
+ for(const role of roles)for(const status of ['ADMIN_SETUP','TARGET_ALLOCATION','FINALIZED'])for(const m of menuFor(role,{status,published:true})){
+  if(m.view==='cycle'){assert.ok(NEW_PAGES.cycle.includes(m.tab),`${role}: ${m.id} → ${m.tab}`);assert.ok(CYCLE_TABS[role].includes(m.tab),`${role} may open ${m.tab}`);}
+  else assert.ok(NEW_PAGES.views.includes(m.view),`${role}: ${m.id} → ${m.view}`);
+  assert.ok(!OLD_TABS.includes(m.tab)&&!OLD_VIEWS.includes(m.view),`${role}: ${m.id} is an old page`);
+ }
+ for(const role of roles){
+  assert.ok(CYCLE_TABS[role].every(k=>NEW_PAGES.cycle.includes(k)&&!OLD_TABS.includes(k)),role);
+  // every cycle tab is reachable: from the menu, from the Admin's Control Tower (Monthly) or Data › Advanced, or as a flow step (Submit)
+  const menuTabs=menuFor(role,{status:'FINALIZED',published:true}).map(m=>m.tab).filter(Boolean);
+  for(const k of CYCLE_TABS[role])assert.ok(menuTabs.includes(k)||k==='submit'||role==='Admin'&&(k==='monthly'||ADMIN_ADVANCED_TABS.includes(k)),`${role}: ${k} unreachable`);
+ }
+ // the executives no longer get the older secondary views (Reviews, matrix, allocation, dashboard, audit)
+ for(const r of ['CCO','CFO','CEO'])assert.deepEqual(CYCLE_TABS[r],['approve','monthly']);
+ assert.ok(!ADMIN_ADVANCED_TABS.some(k=>['setup','matrix','reviews','audit'].includes(k)));
+ // the Admin's pages that are not menu items highlight their owner
+ const a=menuFor('Admin',{status:'FINALIZED'});
+ assert.equal(activeItem(a,{view:'cycle',tab:'monthly',role:'Admin'}),'tower');
+ for(const tab of ADMIN_ADVANCED_TABS)assert.equal(activeItem(a,{view:'cycle',tab,role:'Admin'}),'data');
+ for(const view of ['planning','inbox','reports'])assert.equal(activeItem(a,{view,role:'Admin'}),'data');
+ assert.equal(activeItem(a,{view:'setup',setupTab:'advanced',role:'Admin'}),'data');
 });
 test('steps not open yet are greyed with a reason, never hidden', ()=>{
  const pre=menuFor('Director',{status:'ADMIN_SETUP',published:false});

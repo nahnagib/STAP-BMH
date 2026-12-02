@@ -46,3 +46,29 @@ New in Part A: `GET /cycles/:id/scopes/:node/preflight` (shared submission check
 Number formatting `lib/format.mjs` (`Money` in app/ux.js, `Num` in cycle/common.js); i18n `lib/i18n/messages.mjs`
 (`translate`) + `app/i18n.js` (context, toggle); stepper is inline `<ol className="stepper">` (cycle-page.js,
 reviews-tab.js) → becomes a shared component in slice 1. Roles are spelled `Sales Manager`, `Team Leader`.
+
+## Final status after slice 10 (2026-12-02, D-95)
+
+| Old screen | Final status |
+|---|---|
+| `cycle` › `dashboard` (DashboardTab) | **merged**: field roles' Home (figures under the button); executives → Explore; Admin → **kept** under Data › Advanced "Plan figures" (KPIs and charts no new page shows yet) |
+| `cycle` › stepper + next-step notice | **merged** into Home / the shared Stepper (field roles); Admin and executives keep the cycle status line + "What to do next" |
+| `cycle` › `setup` (SetupTab) + setup guide (setup-guide.js) | **removed** → Setup wizard (begin setup, configuration form `Config`, provisional acceptance, readiness, launch) |
+| `cycle` › `matrix` tab | **removed** as a tab → Setup wizard step 3 (Admin, same MatrixTab component); executives → Approve tiles + Explore |
+| `cycle` › `workforce` (WorkforceTab) | Director → **My Team**; Admin → **kept** under Data › Advanced "Workforce details" (detailed per-person editing across every channel has no other Admin home) |
+| `cycle` › `allocation` | field roles → **Split Target**; executives → Approve drill-down (read-only grid); Admin → **kept** under Data › Advanced "Splits by level" (open any level's split) |
+| `cycle` › `reviews` (reviews-tab.js) | **removed**: Submit page (submit), Reviews (field approve/return), Control Tower (Admin gate pass + send back per line), Approve (executives approve/send back); approval timeline on Reviews/Submit; plan changes in Audit |
+| `cycle` › `monthly` (MonthlyTab level table) | **removed** → Monthly Targets for every role; Admin (beside Control Tower) and executives (menu) get the whole group per company-channel + directors + everyone (`targets/group`, server scope `seesAll`) |
+| `cycle` › `mine` | **merged** into My Target (slice 9) |
+| `cycle` › `audit` (AuditTab) | **merged** into the Admin's Audit page (tab "Plan changes (audit trail)"); removed from field/executive tabs (API unchanged) |
+| `teams` (teams-page.js) | **removed** as a view and from every menu; Admin → **kept** under Data › Advanced "Teams 2026" (2026 teams with leaders and targets; no new page lists them) |
+| `reports` (4 tabs) | **Explore** (executives) and **Data › Reports** (Admin); removed for field roles |
+| `setup` › plans | **merged** into Setup wizard step 1 (plans panel) |
+| `setup` › org, rules, import, history, email | **Data** tabs (Organisation, Planning rules, Workbook import, Sales history, Email) |
+| `setup` › accounts | **Users** (alone, no tab row) |
+| `setup` › legacy (`planning`, `inbox`) | **kept** under Data › Advanced "Old 2027 cascade" / "Old approvals inbox" (deprecated D-21; read-only reference of the earlier cascade's data, nothing else shows it) |
+| `activity` | **Audit** tab "Activity log" |
+
+Menus (lib/ux/flow.mjs `menuFor`, tested in tests/ux-flow.test.mjs): Director Home · My Team · Split Target · Reviews ·
+Monthly Targets — Senior Manager / Manager the same without My Team — Salesperson My Target — CCO/CFO/CEO Approve ·
+Explore · Monthly Targets — Admin Setup · Control Tower (+ Monthly Targets tab) · Data (+ Advanced) · Users · Audit.

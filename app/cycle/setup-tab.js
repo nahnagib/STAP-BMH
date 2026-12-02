@@ -1,5 +1,6 @@
 'use client';
-// Admin: create the cycle, begin setup (copy the organisation), configuration, provisional data and launch (§14).
+// Admin: create the cycle and its configuration form (§14), used by the setup wizard (D-93); begin setup, provisional
+// acceptance and launch are wizard steps (the older Cycle setup tab was removed in slice 10, D-95).
 import {useEffect,useState} from 'react';
 import {useT} from '../i18n.js';
 import {Notice,useAction} from './common.js';
@@ -51,26 +52,4 @@ export function Config({api,data,onChange}){
    <button type="button" className="ghost" disabled={!sug||act.busy} onClick={()=>setF(sug)}>{t('sug.reset')}</button>
    <button className="primary" disabled={act.busy} onClick={save}>{!dirty&&!differs.length?t('sug.accept'):t('common.save')}</button></div>:null}
  </div></section>;
-}
-export default function SetupTab({api,data,onChange}){
- const {t,date}=useT(),act=useAction(),c=data.cycle;
- const [ready,setReady]=useState(null),[seed,setSeed]=useState(null),[reason,setReason]=useState('');
- useEffect(()=>{if(c.status==='ADMIN_SETUP')act.run(async()=>setReady(await api(`cycles/${c.id}/readiness`)));},[c.id,c.status,c.version]);
- const post=(path,body,ok)=>act.run(async()=>{const r=await api(`cycles/${c.id}/${path}`,{method:'POST',data:{version:c.version,...body}});if(path==='begin-setup')setSeed(r);onChange();return r;},ok);
- return <div className="stack">
-  <Notice error={act.error} message={act.message}/>
-  {c.provisional?<div className="notice warn" role="status">{t('cycle.provisionalNote',{date:date(c.effectiveCutoff),cutoff:date(c.historicalCutoff),year:c.planningYear-1})}</div>:null}
-  <section className="panel"><div className="panel-head"><h2>{t('app.cycle')} {c.planningYear}</h2></div><div className="panel-body">
-   <dl className="facts"><dt>{t('cycle.cutoff')}</dt><dd>{date(c.historicalCutoff)}</dd><dt>{t('cycle.effectiveCutoff')}</dt><dd>{date(c.effectiveCutoff)}{c.provisional?` · ${t('common.provisional')}`:''}</dd></dl>
-   {c.status==='DRAFT'?<button className="primary" disabled={act.busy} onClick={()=>post('begin-setup')}>{t('cycle.beginSetup')}</button>:null}
-   {seed?<><p>{t('cycle.seeded',seed.counts)}</p>{seed.exceptions.length?<details><summary>{t('cycle.exceptions')} ({seed.exceptions.length})</summary><ul>{seed.exceptions.map((e,i)=><li key={i}><code>{e.kind}</code> {e.message}</li>)}</ul></details>:null}</>:null}
-  </div></section>
-  <Config key={c.version} api={api} data={data} onChange={onChange}/>
-  {c.status==='ADMIN_SETUP'&&ready?<section className="panel"><div className="panel-head"><h2>{t('cycle.readiness')}</h2></div><div className="panel-body">
-   <ul className="checks">{ready.checks.map(x=><li key={x.code} className={x.ok?'ok':x.blocking?'bad':'warn'}><strong>{t('check.'+x.code)}</strong> — {x.detail}</li>)}</ul>
-   {c.provisional&&!c.provisionalAcceptedAt?<div className="inline-form"><input aria-label={t('cycle.acceptReason')} placeholder={t('cycle.acceptReason')} value={reason} onChange={e=>setReason(e.target.value)}/><button disabled={act.busy||!reason.trim()} onClick={()=>post('accept-provisional',{comment:reason})}>{t('cycle.acceptProvisional')}</button></div>:null}
-   {!ready.ok?<p className="sub">{t('cycle.launchBlocked')}</p>:null}
-   <button className="primary" disabled={act.busy||!ready.ok} onClick={()=>post('launch')}>{t('cycle.launch')}</button>
-  </div></section>:null}
- </div>;
 }
