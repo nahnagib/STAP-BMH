@@ -285,3 +285,9 @@ Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test 
 - Verified: lint OK (135) · build OK · `npm test` 293/293 · new tests/cycle-free-split.test.mjs; cycle-split, cycle-submit-gate, ux-flow updated for the removed rules only.
 - Proof on UAT 4315 (copy of live, plan 2027): Manager Samar put 50M on one of 6 people, others empty, no reason → submitted; Director approved (flags shown, "nothing blocks"), submitted; Admin gate all green → passed → Pending CCO. Test accounts disabled again.
 - Open: business to confirm D-98 (negatives refused, empty row stays N/A not 0, HIRE_NO_MONTH kept). Pre-existing: Director Home "Total" adds acting-level targets (110M shown for 80M); Control Tower "Problems" column uses a red icon for amber-only counts.
+
+## Launcher runs the latest commit; build number for everyone (2026-12-02) ✅ (D-99)
+- [x] Cause: live 4310 was still the 13:05 server (build `.next-a`, schema 020) — no Start STAP run after the D-96/97/98 commits; same folder/branch, nothing to merge
+- [x] `Start-STAP.ps1`: builds when the build's commit ≠ latest commit; refuses to start (loud STOP message) if it still differs; health check compares commits
+- [x] Sidebar footer shows the build number for every role (`app/shell.js`)
+- Next: the Admin runs Stop STAP.cmd → Start STAP.cmd (applies migration 021, switches to the new build), checks the footer, deletes plan 2027, creates the new plan

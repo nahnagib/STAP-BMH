@@ -36,7 +36,30 @@ function Test-STAPHealth($h) {
     $slotFile = Join-Path $stapRoot '.next-slot'; $slot = if (Test-Path -LiteralPath $slotFile) { (Get-Content -LiteralPath $slotFile -Raw).Trim() } else { '.next' }
     $idFile = Join-Path (Join-Path $stapRoot $slot) 'BUILD_ID'
     if ((Test-Path -LiteralPath $idFile) -and [string]$h.build -ne (Get-Content -LiteralPath $idFile -Raw).Trim()) { $problems += 'it serves an older build' }
+    # D-99: the build must be made from the latest commit of this folder (sidebar footer shows the same commit).
+    $head = Get-STAPHead
+    if ($head -and -not [string]$h.version.commit) { $problems += ('it does not report its build commit (an older build; the latest commit is ' + $head + ')') }
+    elseif ($head -and [string]$h.version.commit -ne $head) { $problems += ('it runs build ' + $h.version.commit + ' but the latest commit is ' + $head) }
     return $problems
+}
+# D-99: the latest commit of this folder, and the commit a build slot was made from (scripts/build.mjs writes stap-version.json).
+function Get-STAPHead {
+    try { $r = & git -C $stapRoot rev-parse --short HEAD 2>$null; if ($LASTEXITCODE -eq 0 -and $r) { return ([string]$r).Trim() } } catch {}
+    Write-Warning 'git was not found: STAP cannot check that the build matches the latest commit.'
+    return $null
+}
+function Get-STAPNewestSlotCommit {
+    $ready = Join-Path $stapRoot '.next-ready'; $current = Join-Path $stapRoot '.next-slot'
+    $slot = if (Test-Path -LiteralPath $ready) { (Get-Content -LiteralPath $ready -Raw).Trim() } elseif (Test-Path -LiteralPath $current) { (Get-Content -LiteralPath $current -Raw).Trim() } else { '.next' }
+    $info = Join-Path (Join-Path $stapRoot $slot) 'stap-version.json'
+    if (-not (Test-Path -LiteralPath $info)) { return $null }
+    try { return [string](Get-Content -LiteralPath $info -Raw | ConvertFrom-Json).commit } catch { return $null }
+}
+# Build now when the newest build is older than the code (file times) or was made from another commit than the latest.
+function Test-STAPNeedsBuild {
+    if ((& $stapNode $stapBuilder --status) -eq 'build') { return $true }
+    $head = Get-STAPHead
+    return [bool]($head -and (Get-STAPNewestSlotCommit) -ne $head)
 }
 $stapNode = (Get-Command node.exe -ErrorAction Stop).Source
 $stapBuilder = Join-Path $PSScriptRoot 'build.mjs'
@@ -51,7 +74,7 @@ if ($stapHealth) {
     # Code changed since the running build: build the new code first, while this STAP keeps serving. Only a successful
     # build stops it; a failed build leaves it running the previous version.
     if (-not $stapProblems -and (& $stapNode $stapBuilder --status) -ne 'current') { $stapProblems = @('the code changed since it was built') }
-    if ($stapProblems -and (& $stapNode $stapBuilder --status) -eq 'build') {
+    if ($stapProblems -and (Test-STAPNeedsBuild)) {
         Write-Host 'Building the new version while STAP keeps running...'
         & $stapNode $stapBuilder
         if ($LASTEXITCODE -ne 0) { throw 'The application build failed. STAP keeps running the previous version; the browser was not opened.' }
@@ -92,12 +115,14 @@ if (-not (Test-Path -LiteralPath (Join-Path $stapRoot 'node_modules\next'))) {
 & $stapNode (Join-Path $PSScriptRoot 'local\setup.mjs')
 if ($LASTEXITCODE -ne 0) { throw 'Local database setup failed. Check that Docker Desktop is running.' }
 # STAP is stopped here: switch to a ready build, or build now (scripts/build.mjs makes it current).
-$stapState = & $stapNode $stapBuilder --status
-if ($stapState -eq 'switch') { & $stapNode $stapBuilder --switch | Out-Null }
-elseif ($stapState -eq 'build') {
+if (Test-STAPNeedsBuild) {
+    Write-Host ('Building the latest code (commit ' + (Get-STAPHead) + ')...')
     & $stapNode $stapBuilder
     if ($LASTEXITCODE -ne 0) { throw 'The application build failed. Fix the error above; the previous build is kept.' }
 }
+if ((& $stapNode $stapBuilder --status) -eq 'switch') { & $stapNode $stapBuilder --switch | Out-Null }
+$stapHead = Get-STAPHead; $stapSlotCommit = Get-STAPNewestSlotCommit
+if ($stapHead -and $stapSlotCommit -ne $stapHead) { throw ('STOP: the build (' + $stapSlotCommit + ') is older than the latest commit (' + $stapHead + '). STAP was not started. Run "npm run build" in ' + $stapRoot + ' and start again.') }
 # Keep the logs of earlier runs (a crash leaves its trace): move them to logs\archive, keeping the newest 20.
 $stapLogs = Join-Path $stapData 'logs'; $stapArchive = Join-Path $stapLogs 'archive'
 New-Item -ItemType Directory -Force -Path $stapArchive | Out-Null

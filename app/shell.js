@@ -37,8 +37,8 @@ function NavItems({items,view,onNav}){return items.map(([id,label,x={}])=>{const
 export function AppShell({session,items,view,onNav,title,tools,theme,onTheme,onLogout,busy,children}){
  const {t,role:roleName}=useT();
  const [drawer,setDrawer]=useState(false),[build,setBuild]=useState(null);
- // D-97: the Admin sees which version runs (package version, commit, build time; "+ changes" = built from uncommitted code)
- useEffect(()=>{if(session.role!=='Admin')return;fetch('/api/health',{cache:'no-store'}).then(r=>r.json()).then(h=>setBuild(h.version||{})).catch(()=>{});},[session.role]);
+ // D-97/D-99: every user sees which version runs in the sidebar footer (package version, commit, build time; "+" = built from uncommitted code)
+ useEffect(()=>{fetch('/api/health',{cache:'no-store'}).then(r=>r.json()).then(h=>setBuild(h.version||{})).catch(()=>{});},[]);
  const [confirmUi,confirm]=useConfirm();
  const leave=async action=>{if(!window.dispatchEvent(new Event('stap-before-leave',{cancelable:true}))&&!(await confirm({title:'Leave with unsaved changes?',message:'Save your plan before leaving to keep your changes.',confirmLabel:'Leave without saving',danger:true})))return;action();};
  const navigate=id=>leave(()=>{if(id!==view)window.history.replaceState(null,'',window.location.pathname);onNav(id);});
