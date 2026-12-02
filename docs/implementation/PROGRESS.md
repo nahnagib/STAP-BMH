@@ -231,3 +231,9 @@ Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test 
 - Verified: lint OK · `npm test` 249/249 (smoke re-run after the final build) · build OK · screenshots `s5-submit-director-*` (EN/AR 1440/900) on UAT 4315; test accounts disabled again.
 - Next: slice 6 — Reviews (problems-first review page).
 - Open: the "team" item is blocking (D-83 rule, not new); the stepper still labels Submit "Locked" while Split is current even though the page opens (reason shown).
+
+## UX redesign — slice 6: Reviews, problems first (2026-12-02) ✅ (commit 788da61, D-91)
+- Done: `GET reviews` / `GET reviews/:node` (`lib/cycle/review.mjs`: shared submit check + changed-since-submit = red, far-from-forecast rows = amber, comparison per company-channel); `app/cycle/review-page.js` (list with problem counts, banner, comparison, Split grid read-only via `PlanningTable readOnly/marks/hideHead`, Problems filter, Excel export, Approve / Send back dialog pre-filled); approve/return take the scope `version` (409 when stale); `?review=` deep link + Submit "Review it"; stepper Submit = "Open" while splitting.
+- Verified: lint OK · build OK · `npm test` 252/252 (new tests/cycle-reviews.test.mjs + review states in ux-flow) · screenshots `s6-reviews-list-*`, `s6-reviews-page-*` (EN/AR 1440/900) on UAT 4315.
+- UAT data (stap_uat only): Mustapha split B2B to the managers; Marwan (and Muhaned's leaderless team, acting) split; Marwan's plan SUBMITTED, waiting for Mustapha's review; Muhaned's left READY with a people-total gap. Test accounts disabled again.
+- Next: slice 7 — Executive Approve + Admin Control Tower. Open: Admin/executives still use the older Reviews view (slice 7).
