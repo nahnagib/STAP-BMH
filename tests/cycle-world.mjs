@@ -35,7 +35,8 @@ export async function cycleWorld({launch=true}={}){
  W.table=(node,cell,s)=>ok(W.get(`scopes/${node}${cell?'?cell='+cell:''}`,s),'table');
  // Submit like the page does: with the scope, plan and reference versions it was built on (D-83 rule 6).
  W.submit=async(node,s,extra={})=>{const t=await W.table(node,null,S.Admin);return W.post(`scopes/${node}/submit`,{version:t.scope?.version,planVersion:t.cycle.planVersion,referenceVersion:t.cycle.referenceVersion,...extra},s);};
- W.allocate=async(node,cell,rows,s,{expect=200}={})=>{const t=await W.table(node,cell,s);const r=await W.post(`scopes/${node}/allocations`,{cell,version:t.scope?.version??1,rows},s);assert.equal(r.status,expect,JSON.stringify(r.body));return r.body;};
+ // D-88: a row far from its forecast needs a reason before Submit — the test user writes one unless the test says otherwise
+ W.allocate=async(node,cell,rows,s,{expect=200}={})=>{const t=await W.table(node,cell,s);const r=await W.post(`scopes/${node}/allocations`,{cell,version:t.scope?.version??1,rows:rows.map(x=>x.justification===undefined?{...x,justification:'Test reason'}:x)},s);assert.equal(r.status,expect,JSON.stringify(r.body));return r.body;};
  if(launch){
   await W.setReferences();
   await ok(W.post('accept-provisional',{version:await W.version(),comment:'December data arrives after the cutoff'},S.Admin),'accept');

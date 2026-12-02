@@ -13,5 +13,5 @@ export default function AllocationTab({api,data,session,onTab}){
  if(act.error)return <Notice error={act.error}/>;
  if(none)return <p>{t('alloc.noScope')}</p>;
  if(!node)return <p className="sub">{t('common.loading')}</p>;
- return <PlanningTable key={node} api={api} cycleId={c.id} nodeId={node} onOpen={setNode} onTab={onTab} roots={roots}/>;
+ return <PlanningTable key={node} api={api} cycleId={c.id} nodeId={node} onOpen={setNode} onTab={onTab} roots={roots} role={session.role}/>;
 }

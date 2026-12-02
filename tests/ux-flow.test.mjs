@@ -2,7 +2,7 @@
 // cycle summary fields the menu needs. Pure functions (no browser); one API check of the summary.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {menuFor,activeItem,stepperFor,currentStep,homeFor,daysSince,menuTarget,targetShownOf} from '../lib/ux/flow.mjs';
+import {menuFor,activeItem,stepperFor,currentStep,homeFor,daysSince,menuTarget,targetShownOf,barState,sendReadiness,splitState} from '../lib/ux/flow.mjs';
 import {lydPlain,lydShort} from '../lib/format.mjs';
 import {translate,MESSAGES} from '../lib/i18n/messages.mjs';
 import {cycleWorld,completeWorkforce,ok} from './cycle-world.mjs';
@@ -122,4 +122,27 @@ test('home — a manager without a target yet waits for the named director; step
  const given={...home,targets:[{value:'100.000000'}]};assert.equal(targetShownOf(given),true);
  steps=stepperFor('Team Leader',{status:'TARGET_ALLOCATION',published:true,scopeStatus:'NOT_STARTED',targetShown:true});
  assert.deepEqual(states(steps).slice(0,2),['target:done','split:current']);
+});
+
+// slice 4 (D-88): Split Target balance bars and the "Send to my team" readiness
+test('split — bar states (none, under, over, balanced) and send readiness', ()=>{
+ assert.equal(barState({assigned:null}),'none');
+ assert.equal(barState({assigned:'70000000',remaining:'30000000',ok:false}),'under');
+ assert.equal(barState({assigned:'70000000',remaining:'-5000',ok:false}),'over');
+ assert.equal(barState({assigned:'70000000',remaining:-5000n,ok:false}),'over');
+ assert.equal(barState({assigned:'70000000',remaining:'0',ok:true}),'ok');
+ const ok={assigned:'1',remaining:'0',ok:true},under={assigned:'1',remaining:'1',ok:false};
+ assert.deepEqual(sendReadiness([ok,ok]),{ok:true,reason:null,n:0});
+ assert.deepEqual(sendReadiness([ok,under,under]),{ok:false,reason:'split.send.why',n:2},'TEKA balanced cannot hide MAJAL short');
+ assert.equal(sendReadiness([ok],{dirty:true}).reason,'split.send.unsaved');
+ for(const k of ['split.bar.under','split.bar.over','split.bar.ok','split.send','split.send.why','split.reason.label','alloc.autofill'])assert.notEqual(translate('ar',k),translate('en',k),k);
+});
+
+test('split — page states: locked, no target, under, over, balanced, sent', ()=>{
+ const ok={assigned:'100',remaining:'0',ok:true},under={assigned:'100',remaining:'10',ok:false},over={assigned:'100',remaining:'-10',ok:false};
+ assert.equal(splitState({editable:false,bar:ok}),'locked');
+ assert.equal(splitState({noTarget:true}),'noTarget');assert.equal(splitState({bar:{assigned:null}}),'noTarget');
+ assert.equal(splitState({bar:under}),'under');assert.equal(splitState({bar:over}),'over');
+ assert.equal(splitState({bar:ok}),'balanced');assert.equal(splitState({bar:ok,sentAt:'2026-12-01T10:00:00Z'}),'sent');
+ for(const k of ['split.col.tVol','split.col.tVal','split.col.reason','split.export','split.season.title','split.legend.edit','split.state.locked'])assert.notEqual(translate('ar',k),translate('en',k),k);
 });
