@@ -72,14 +72,19 @@ function TopBlocks({d,t,num,date,company,cy}){
    <tfoot><tr><th scope="row">{t('alloc.total')}</th><td className="n">{s.total?num(fixed(D(s.total),2),2):'—'} {s.ok?<span className="xl-ok">{t('split.season.ok')}</span>:<span className="xl-bad">⚠</span>}</td></tr></tfoot></table>:null}
  </div>;
 }
-export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,onGo,roots=[],role,focus=null}){
+// D-91: the same grid read-only for Reviews (`readOnly`): no editing, no Fill / Send / Submit / Act as; `marks`
+// (reviewMarks of the server's problems: rowId → red | amber | path) colour the problem rows and the path to them,
+// and a "Problems only" filter shows just those rows.
+export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,onGo,roots=[],role,focus=null,readOnly=false,marks=null,hideHead=false}){
  const {t,num,date,company,locale,grade}=useT(),act=useAction(),rtl=locale==='ar';
  const [d,setD]=useState(null),[cell,setCell]=useState(null),[draft,setDraft]=useState({}),[q,setQ]=useState('');
  const [saving,setSaving]=useState(null),[open,setOpen]=useState({}),autosaveRef=useRef(null);   // autosave state, expanded rows
  const [preview,setPreview]=useState(null),[explain,setExplain]=useState(null),[take,setTake]=useState('');
- const [sel,setSel]=useState(null),[filter,setFilter]=useState({grade:'',company:'',far:''});
+ const [sel,setSel]=useState(null),[filter,setFilter]=useState({grade:'',company:'',far:'',problems:false});
+ const noAct=x=>x&&{...x,canAct:false};
+ const ro=r=>readOnly?{...r,editable:false,submit:null,send:null,node:{...r.node,slot:noAct(r.node.slot)},rows:r.rows.map(x=>x.slot?{...x,slot:noAct(x.slot)}:x)}:r;
  const undo=useRef([]),focusSnap=useRef(null),gridRef=useRef(null);   // Ctrl+Z history (this session), the draft when a cell got focus
- const load=async(cellId=cell)=>{const r=await api(`cycles/${cycleId}/scopes/${nodeId}${cellId?'?cell='+cellId:''}`);setD(r);setCell(r.cell);setDraft({});setPreview(null);setTake('');setSel(null);undo.current=[];return r;};
+ const load=async(cellId=cell)=>{const r=ro(await api(`cycles/${cycleId}/scopes/${nodeId}${cellId?'?cell='+cellId:''}`));setD(r);setCell(r.cell);setDraft({});setPreview(null);setTake('');setSel(null);undo.current=[];return r;};
  useEffect(()=>{act.run(()=>load(focus?.cell||null));},[nodeId]);
  // D-90: opened from "Fix it" on Submit — select the row, scroll to it and put the cursor in the column to fix
  const focused=useRef(false);
@@ -172,7 +177,9 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,onGo,root
  const gradeOf=x=>x.member?.grade?grade(x.member.grade):t('alloc.rowKind.'+x.type);
  const grades=[...new Set(d.rows.map(gradeOf))];
  const rows=d.rows.filter(x=>(!q||x.name.toLowerCase().includes(q.toLowerCase()))&&(!filter.grade||gradeOf(x)===filter.grade)
-  &&(!filter.far||(filter.far==='far'?farOf(x).length>0:farOf(x).length>0&&!String(noteOf(x)).trim())));
+  &&(!filter.far||(filter.far==='far'?farOf(x).length>0:farOf(x).length>0&&!String(noteOf(x)).trim()))&&(!filter.problems||!!marks?.[x.id]));
+ const markOf=id=>marks?.[id]||null,nMarked=marks?d.rows.filter(x=>marks[x.id]).length:0;
+ const markDot=id=>{const m=markOf(id);return m?<span className={'rv-dot rv-'+m} role="img" aria-label={t('split.mark.'+m)} title={t('split.mark.'+m)}/>:null;};
  const filtered=rows.length!==d.rows.length;
  const focusCell=(r,c)=>{const el=gridRef.current?.querySelector(`[data-r="${r}"][data-c="${c}"]`);if(el){el.focus();return true;}return false;};
 
@@ -259,10 +266,10 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,onGo,root
   const l=live(x),warns=warnsOf(x,l),far=warns.filter(w=>w.code==='ABOVE'||w.code==='BELOW'),vlike=warns.find(w=>w.code==='VOLUME_LOOKS_LIKE_VALUE');
   const flags=(x.member?.warnings||[]).filter(f=>SHOWN_FLAGS.includes(f)),vf=variance(l.value,dec(x.columns.forecast.value)).pct;
   const childOver=x.childBalance?.status==='OVER_ALLOCATED',note=noteOf(x),needReason=far.length>0&&!String(note).trim();
-  const c=x.columns,ed=d.editable,cls=['xl-row',far.length?'far':'',sel===x.id?'sel':'',l.changed?'changed':''].filter(Boolean).join(' ');
+  const c=x.columns,ed=d.editable,cls=['xl-row',far.length?'far':'',sel===x.id?'sel':'',l.changed?'changed':'',markOf(x.id)?'mark-'+markOf(x.id):''].filter(Boolean).join(' ');
   return <Fragment key={x.id}>
    <tr className={cls} data-row={x.id}>
-    <th scope="row" className="xl-person" onClick={()=>setSel(s=>s===x.id?null:x.id)}><div className="name-cell">
+    <th scope="row" className="xl-person" onClick={()=>setSel(s=>s===x.id?null:x.id)}><div className="name-cell">{markDot(x.id)}
      {x.hasChildren?<button type="button" className="link expand" aria-expanded={!!open[x.id]} aria-label={t(open[x.id]?'split.collapse':'split.expand',{name:x.name})} onClick={e=>{e.stopPropagation();toggle(x);}}>{open[x.id]?'▾':'▸'}</button>:<span className="expand"/>}
      <div className="name-text">{x.hasChildren&&onOpen?<button className="link" onClick={e=>{e.stopPropagation();onOpen(x.id);}}><bdi>{x.name}</bdi> ›</button>:<bdi>{x.name}</bdi>}{rowStatus(x)}</div>
      {x.member?<button className="link small" onClick={e=>{e.stopPropagation();setExplain(x.member.id);}}>{t('alloc.why')}</button>:null}
@@ -286,7 +293,7 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,onGo,root
      :<td className={'xl-lock xl-reason'+(far.length?' xl-amber':'')}>{note?<bdi>{note}</bdi>:''}</td>}
    </tr>
    {open[x.id]==='loading'?<tr className="sub-row"><td colSpan={13} className="sub">{t('split.loading')}</td></tr>
-    :Array.isArray(open[x.id])?open[x.id].map(y=><tr key={y.id} className="sub-row"><th scope="row" className="xl-person"><span className="sub-name">↳ <bdi>{y.name}</bdi></span></th>
+    :Array.isArray(open[x.id])?open[x.id].map(y=><tr key={y.id} className={'sub-row'+(markOf(y.id)?' mark-'+markOf(y.id):'')}><th scope="row" className="xl-person"><span className="sub-name">{markDot(y.id)}↳ <bdi>{y.name}</bdi></span></th>
      <td>{gradeOf(y)}</td><td>{company(cellRef.company)}</td>
      <td className="n">{fmt0(y.columns.actual2025.volume)}</td><td className="n">{fmt0(y.columns.actual2025.value)}</td><td className="n">{fmt0(y.columns.closed.volume)}</td><td className="n">{fmt0(y.columns.closed.value)}</td><td className="n">{fmt0(y.columns.forecast.value)}</td>
      <td className="n">{fmt(y.plan?.volume,vdp)}</td><td className="n">{fmt(y.plan?.asp,2)}</td><td className="n">{fmt(y.plan?.value)}</td><td className="n">{pctTxt(variance(dec(y.plan?.value),dec(y.columns.forecast.value)).pct)}</td><td>{y.plan?.justification?<bdi>{y.plan.justification}</bdi>:''}</td></tr>):null}
@@ -312,8 +319,8 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,onGo,root
   </div>:null}
   <header className="alloc-head">
    <div className="alloc-nav">
-    {d.path.at(-1)?<button className="link back" onClick={()=>onOpen?.(d.path.at(-1).id)}>← {t('alloc.backTo',{name:d.path.at(-1).name})}</button>:null}
-    <h2 className="xl-title"><bdi>{d.node.name}</bdi></h2>
+    {d.path.at(-1)&&!hideHead?<button className="link back" onClick={()=>onOpen?.(d.path.at(-1).id)}>← {t('alloc.backTo',{name:d.path.at(-1).name})}</button>:null}
+    {hideHead?null:<h2 className="xl-title"><bdi>{d.node.name}</bdi></h2>}
     <span className="grow"/>
     {scopeOpts.length>1?<label className="scope-pick">{t('alloc.scopePath')}
      <select value={nodeId} onChange={e=>e.target.value&&e.target.value!==nodeId&&onOpen?.(e.target.value)}>{scopeOpts.map(o=><option key={o.id} value={o.id}>{'  '.repeat(o.depth)+o.name}</option>)}</select></label>:null}
@@ -339,11 +346,12 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,onGo,root
   <div className="xl-toolbar">
    {d.editable&&!d.noTarget?<Menu label={t('alloc.autofill')}><p className="sub">{t('alloc.autofillFor',{n:d.rows.length})}</p>
     {AUTOFILL.map(m=><button key={m} data-close className="menu-item" disabled={act.busy} onClick={()=>runAssist(m)}><strong>{t('assist.'+m)}</strong><small>{t('autofill.'+m,{y:yl(-1)})}</small></button>)}</Menu>:null}
+   {marks?<label className={'rv-filter'+(filter.problems?' on':'')}><input type="checkbox" checked={filter.problems} onChange={e=>setFilter(f=>({...f,problems:e.target.checked}))}/> {t('split.filter.problems')} ({nMarked})</label>:null}
    <input type="search" className="search" aria-label={t('split.searchPerson')} placeholder={t('split.searchPerson')} value={q} onChange={e=>setQ(e.target.value)}/>
-   {filtered?<span className="sub">{t('split.filtered',{n:rows.length,total:d.rows.length})} <button className="link small" onClick={()=>{setQ('');setFilter({grade:'',company:'',far:''});}}>{t('split.clearFilters')}</button></span>:null}
+   {filtered?<span className="sub">{t('split.filtered',{n:rows.length,total:d.rows.length})} <button className="link small" onClick={()=>{setQ('');setFilter({grade:'',company:'',far:'',problems:false});}}>{t('split.clearFilters')}</button></span>:null}
    <span className="grow"/>
    {d.editable?<span className="xl-save" role="status">{saving==='saving'?t('split.saving'):dirty?t('alloc.unsavedN',{n:changed}):'✓ '+t('split.saved')}</span>:<span className="xl-save">🔒 {t('split.state.locked')}</span>}
-   <span className="xl-legend"><span className="lg-edit">{t('split.legend.edit')}</span><span className="lg-calc">{t('split.legend.calc')}</span><span className="lg-lock">{t('split.legend.lock')}</span></span>
+   <span className="xl-legend">{readOnly?null:<span className="lg-edit">{t('split.legend.edit')}</span>}<span className="lg-calc">{t('split.legend.calc')}</span><span className="lg-lock">{t('split.legend.lock')}</span></span>
    <button className="ghost" disabled={act.busy} onClick={exportXlsx}>{t('split.export')}</button>
   </div>
 

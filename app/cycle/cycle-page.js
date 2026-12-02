@@ -9,6 +9,7 @@ import MatrixTab from './matrix-tab.js';
 import WorkforceTab from './workforce-tab.js';
 import AllocationTab from './allocation-tab.js';
 import ReviewsTab from './reviews-tab.js';
+import ReviewPage from './review-page.js';
 import {DashboardTab,MonthlyTab,AuditTab,MineTab} from './reports-tabs.js';
 import SetupGuide from './setup-guide.js';
 import Stepper from '../stepper.js';
@@ -87,6 +88,8 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
    :tab==='workforce'?<WorkforceTab api={api} data={data} session={session} onChange={refresh}/>
    :tab==='allocation'?<AllocationTab api={api} data={data} session={session} onTab={setTab} onGo={go} focus={focusOn('split')}/>
    :tab==='submit'&&field?<SubmitTab api={api} data={data} session={session} onFix={fix} onChange={refresh}/>
+   // D-91: field roles review problems first; the Admin and the executives keep the older view until slice 7
+   :tab==='reviews'&&field?<ReviewPage api={api} data={data} session={session} focus={focusOn('reviews')} onChange={refresh}/>
    :tab==='reviews'?<ReviewsTab api={api} data={data} session={session} onChange={refresh}/>
    :tab==='dashboard'&&field?<HomeTab api={api} data={data} session={session} steps={steps} home={home} onGo={go} onChange={refresh}/>
    :tab==='dashboard'?<DashboardTab api={api} data={data} session={session} onOpen={setTab} onChange={refresh}/>

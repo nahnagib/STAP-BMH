@@ -2,7 +2,7 @@
 // cycle summary fields the menu needs. Pure functions (no browser); one API check of the summary.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {menuFor,activeItem,stepperFor,currentStep,homeFor,daysSince,menuTarget,targetShownOf,barState,sendReadiness,splitState,preflightItems,submitReadiness,submitState} from '../lib/ux/flow.mjs';
+import {menuFor,activeItem,stepperFor,currentStep,homeFor,daysSince,menuTarget,targetShownOf,barState,sendReadiness,splitState,preflightItems,submitReadiness,submitState,reviewState,reviewMarks,problemWords,sendBackDraft} from '../lib/ux/flow.mjs';
 import {lydPlain,lydShort} from '../lib/format.mjs';
 import {translate,MESSAGES} from '../lib/i18n/messages.mjs';
 import {cycleWorld,completeWorkforce,ok} from './cycle-world.mjs';
@@ -54,10 +54,10 @@ test('stepper — Director plans the team, then splits', ()=>{
  s=stepperFor('Director',{status:'WORKFORCE_PLANNING',published:true,workforceDone:true});
  assert.equal(currentStep(s),null,'team done, waiting for the other directors');assert.equal(s[1].state,'done');
  s=stepperFor('Director',{status:'TARGET_ALLOCATION',published:true,scopeStatus:'IN_PROGRESS'});
- assert.deepEqual(states(s),['target:done','team:done','split:current','submit:locked','approved:locked']);
+ assert.deepEqual(states(s),['target:done','team:done','split:current','submit:open','approved:locked']);
 });
 test('stepper — empty (not started), returned, submitted, approved, finalized; managers have no team step', ()=>{
- assert.deepEqual(states(stepperFor('Sales Manager',{status:'TARGET_ALLOCATION',published:true,scopeStatus:null})),['target:done','split:current','submit:locked','approved:locked']);
+ assert.deepEqual(states(stepperFor('Sales Manager',{status:'TARGET_ALLOCATION',published:true,scopeStatus:null})),['target:done','split:current','submit:open','approved:locked']);
  const ret=stepperFor('Team Leader',{status:'ORGANIZATIONAL_REVIEW',published:true,scopeStatus:'RETURNED_FOR_REVISION'});
  assert.equal(ret[1].state,'current');assert.equal(ret[1].note,'step.note.returned');
  const sub=stepperFor('Team Leader',{status:'ORGANIZATIONAL_REVIEW',published:true,scopeStatus:'SUBMITTED'});
@@ -183,4 +183,28 @@ test('submit — stepper and Home: once the split is done, Submit is the current
  assert.equal(s.find(x=>x.key==='submit').note,'step.note.returned');
  const h=homeFor('Sales Manager',{status:'TARGET_ALLOCATION',steps:stepperFor('Sales Manager',{status:'TARGET_ALLOCATION',scopeStatus:'IN_PROGRESS',splitDone:true}),home:{published:true,mine:[{channel:'B2C'}]}});
  assert.deepEqual(h.primary,{to:'submit',label:'home.act.submit'});assert.equal(menuTarget('submit').tab,'submit');
+});
+
+// UX slice 6 (D-91): Reviews, problems first — page states, row marks, plain words and the Send back draft.
+test('reviews — looks good, problems (amber / red), approved, sent back, not sent', ()=>{
+ const far={code:'FAR_FROM_FORECAST',severity:'amber',node:'p1',name:'Aisha',path:['t1'],company:'MAJAAL',channel:'B2C',pct:'42.5',basis:'FORECAST'};
+ const red={code:'NOT_RECONCILED',severity:'red',node:'t1',name:'Team 1',path:[],kind:'SPLIT_SHORT',amount:'1200',company:'MAJAAL',channel:'B2C'};
+ const R=(status,problems=[])=>({node:{name:'Team 1'},scope:{status},problems});
+ assert.deepEqual(reviewState(R('SUBMITTED')),{state:'good',n:0,red:0,tone:'green'});
+ assert.deepEqual(reviewState(R('SUBMITTED',[far])),{state:'attention',n:1,red:0,tone:'amber'});
+ assert.deepEqual(reviewState(R('SUBMITTED',[far,red])),{state:'attention',n:2,red:1,tone:'red'});
+ assert.equal(reviewState(R('APPROVED',[far])).state,'approved');
+ assert.equal(reviewState(R('RETURNED_FOR_REVISION',[far])).state,'sentBack');
+ assert.equal(reviewState(R('IN_PROGRESS')).state,'notSent');
+ // the row with the problem gets its colour, the rows above it the path; red wins over amber and path
+ assert.deepEqual(reviewMarks([far,red]),{p1:'amber',t1:'red'});
+ assert.deepEqual(reviewMarks([far]),{p1:'amber',t1:'path'});
+ const say=(k,v)=>translate('en',k,v),o={say,locale:'en',short:v=>v,pct:v=>`+${v}%`};
+ assert.equal(problemWords(far,o),'Aisha (MAJAAL B2C) is +42.5% from the forecast');
+ assert.equal(problemWords({...far,reason:'New showroom'},o),'Aisha (MAJAAL B2C) is +42.5% from the forecast — reason: “New showroom”');
+ assert.equal(problemWords(red,o),'MAJAAL B2C: 1200 LYD still to split');
+ assert.equal(problemWords({code:'X',messages:{en:'Server words',ar:'كلمات'}},{...o,locale:'ar'}),'كلمات');
+ assert.equal(sendBackDraft(R('SUBMITTED',[far,red]),o),['Please revise Team 1:','- Aisha (MAJAAL B2C) is +42.5% from the forecast','- MAJAAL B2C: 1200 LYD still to split'].join('\n'));
+ assert.equal(sendBackDraft(R('SUBMITTED'),o),'Please revise Team 1: ');
+ for(const k of ['rv.good','rv.attention.n','rv.approved','rv.sentBack','rv.approve','rv.sendBack','rv.dlg.title','rev.p.FAR','rev.draft.head','split.filter.problems','step.state.open'])assert.notEqual(translate('ar',k),translate('en',k),k);
 });

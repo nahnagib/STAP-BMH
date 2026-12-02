@@ -236,3 +236,52 @@
 tr.xl-focus>*{outline:2px solid var(--ps-color-accent);outline-offset:-2px}
 .team-people li.tp-focus{outline:2px solid var(--ps-color-accent);border-radius:8px}
 .sb-names{display:inline;line-height:1.9}.sb-names .link{margin-inline-start:0!important;font-weight:500}
+/* D-91 stepper: a step that can be opened but is not the current one (Submit while splitting) */
+.flow-stepper .fs-open .fs-state{color:var(--ps-color-accent)}
+/* UX slice 6 (D-91): Reviews, problems first */
+.rv-page{display:flex;flex-direction:column;gap:14px;min-width:0}
+.rv-page h2{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rv-top .back{font-weight:600}
+.rv-list{width:100%;border-collapse:collapse}
+.rv-list th,.rv-list td{padding:10px 12px;border-bottom:1px solid var(--ps-color-border);text-align:start;vertical-align:middle}
+.rv-list thead th{font-size:12px;color:var(--ps-color-muted-text);font-weight:600}
+.rv-list tr.waiting{background:var(--ps-color-accent-bg)}
+.rv-list th .link{font-weight:700}
+.rv-tag{display:inline-block;margin-inline-start:8px;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--ps-color-accent);color:var(--ps-color-on-accent)}
+.rv-count{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;white-space:nowrap}
+.rv-count.red{color:var(--ps-color-alert)}.rv-count.amber{color:var(--ps-color-watch-text)}.rv-count.green{color:var(--ps-color-success)}.rv-count.muted{color:var(--ps-color-muted-text);font-weight:400}
+.rv-banner{padding:14px 18px;border-radius:12px;border:1px solid var(--ps-color-border);background:var(--ps-color-surface)}
+.rv-banner.tone-green{border-color:var(--ps-color-success-border);background:var(--ps-color-success-bg)}
+.rv-banner.tone-green .rv-banner-head>svg,.rv-banner.tone-green h3{color:var(--ps-color-success)}
+.rv-banner.tone-amber{border-color:var(--ps-color-watch-border);background:var(--ps-color-watch-bg)}
+.rv-banner.tone-amber .rv-banner-head>svg,.rv-banner.tone-amber h3{color:var(--ps-color-watch-text)}
+.rv-banner.tone-red{border-color:var(--ps-color-alert-border);background:var(--ps-color-alert-bg)}
+.rv-banner.tone-red .rv-banner-head>svg,.rv-banner.tone-red h3{color:var(--ps-color-alert)}
+.rv-banner-head{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.rv-banner-head>svg{flex:none;margin-top:2px}
+.rv-banner-head h3{margin:0 0 2px;font-size:17px}.rv-banner-head p{margin:0}
+.rv-banner-head .grow{flex:1}
+.rv-actions{display:flex;gap:8px;flex-wrap:wrap}
+.rv-problems{list-style:none;margin:10px 0 0;padding:0;padding-inline-start:32px;display:flex;flex-direction:column;gap:5px;font-size:14px}
+.rv-problems li{display:flex;align-items:baseline;gap:8px}
+.rv-comment{margin:10px 0 0;padding:8px 12px;border-inline-start:3px solid var(--ps-color-alert);background:var(--ps-color-surface);white-space:pre-wrap;border-radius:4px}
+.rv-dot{display:inline-block;flex:none;width:9px;height:9px;border-radius:50%;margin-inline-end:6px;vertical-align:middle}
+.rv-dot.rv-red{background:var(--ps-color-alert)}.rv-dot.rv-amber{background:#d99a00}.rv-dot.rv-path{background:transparent;border:2px solid var(--ps-color-alert)}
+.rv-compare h3,.rv-grid h3{margin:0 0 6px;font-size:15px}
+.rv-cmp td.n,.rv-cmp tbody th{white-space:nowrap}.rv-cmp thead th{white-space:normal;vertical-align:bottom}
+.rv-cmp .rv-off{color:var(--ps-color-alert);font-weight:700}
+.rv-pct.neg{color:var(--ps-color-alert)}
+.rv-moves{white-space:normal!important}
+.rv-move{display:inline-block;margin-inline-end:12px}
+.rv-dialog{max-width:620px;width:calc(100% - 32px)}
+.rv-dialog textarea{width:100%;font:inherit;padding:8px;border:1px solid var(--ps-color-border);border-radius:8px;resize:vertical}
+.rv-dialog .field{display:flex;flex-direction:column;gap:4px;margin-top:10px}
+.rv-dlg-scope{margin:6px 0 0}
+.rv-filter{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--ps-color-border);border-radius:8px;font-size:13px;cursor:pointer}
+.rv-filter.on{border-color:var(--ps-color-alert-border);background:var(--ps-color-alert-bg)}
+.xl-grid tr.mark-red>th.xl-person,.xl-grid tr.mark-red>td{box-shadow:inset 0 0 0 9999px rgba(200,40,40,.07)}
+.xl-grid tr.mark-amber>th.xl-person{box-shadow:inset 0 0 0 9999px rgba(217,154,0,.10)}
+.xl-grid tr.mark-path>th.xl-person{box-shadow:inset 3px 0 0 var(--ps-color-alert)}
+[dir=rtl] .xl-grid tr.mark-path>th.xl-person{box-shadow:inset -3px 0 0 var(--ps-color-alert)}
+@media(max-width:700px){.rv-actions{width:100%}.rv-actions button{flex:1}.rv-problems{padding-inline-start:0}}
+.rv-list td.sub{white-space:nowrap}
