@@ -42,21 +42,54 @@ export function TrendChart({months,label,fmt}){
  </svg></figure>;
 }
 
+// D-101: the seasonality of one row (person / team) in one company-channel: 12 months in %, the live total, Save only
+// when it is 100.00 (within the configured tolerance), Reset to default, Cancel. Read-only below my level.
+function SeasonPanel({row,cells,cellName,months,tolerance,editable,busy,onSave,onReset,onClose,onDraft}){
+ const {t,num}=useT();
+ const first=cells.find(c=>row.cells[c.id])?.id,[cell,setCell]=useState(first);
+ const s=row.cells[cell]?.season,[vals,setVals]=useState(()=>s?.pcts||[]);
+ useEffect(()=>{setVals(row.cells[cell]?.season?.pcts||[]);},[cell,row.key]);
+ useEffect(()=>{onDraft?.(cell,vals);},[vals,cell]);
+ const cents=v=>Math.round(Number(v||0)*100),total=vals.reduce((a,v)=>a+cents(v),0),tol=Math.round(Number(tolerance||0)*100);
+ const bad=vals.find(v=>v!==''&&(!/^\d{1,3}(\.\d{0,2})?$/.test(String(v))||Number(v)>100));
+ const ok=!bad&&Math.abs(total-10000)<=tol;
+ const why=bad!==undefined?t('sv.season.why.value'):!ok?t('sv.season.why.total',{total:num(total/100,2)}):'';
+ return <div className="panel sv-season" role="dialog" aria-label={t('sv.season.title',{name:row.name})}>
+  <div className="panel-head"><h3>{t('sv.season.title',{name:row.name})}</h3>
+   {s?.custom?<span className="chip chip-info">{t('sv.season.custom')}</span>:<span className="chip chip-muted">{t('sv.season.src.'+(s?.source||'SYSTEM'))}</span>}</div>
+  <div className="panel-body">
+   {cells.filter(c=>row.cells[c.id]).length>1?<div className="seg" role="tablist">{cells.filter(c=>row.cells[c.id]).map(c=><button key={c.id} type="button" role="tab" aria-selected={c.id===cell} className={c.id===cell?'active':''} onClick={()=>setCell(c.id)}>{cellName(c.id)}</button>)}</div>:<p className="sub">{cellName(cell)}</p>}
+   <table className="xl-mini"><thead><tr><th scope="col">{t('split.col.month')}</th><th scope="col" className="n">%</th><th scope="col" className="n">{t('sv.season.default')}</th></tr></thead>
+    <tbody>{months.map(m=><tr key={m}><th scope="row">{t('month.'+m)}</th>
+     <td className="n">{editable?<input className="xl-in sv-pct" dir="ltr" inputMode="decimal" aria-label={`${t('month.'+m)} %`} value={vals[m-1]??''} onFocus={e=>e.target.select()}
+      onChange={e=>{const x=e.target.value.replace(/[^\d.]/g,'');setVals(v=>v.map((y,i)=>i===m-1?x:y));}}/>:num(vals[m-1],2)}</td>
+     <td className="n sub">{num(s?.default?.[m-1],2)}</td></tr>)}</tbody>
+    <tfoot><tr><th scope="row">{t('alloc.total')}</th><td className="n"><strong>{num(total/100,2)}</strong> {ok?<span className="xl-ok">{t('split.season.ok')}</span>:<span className="xl-bad">⚠</span>}</td><td/></tr></tfoot></table>
+   {editable?<div className="actions">
+    <button className="primary" disabled={!ok||busy} title={why||undefined} onClick={()=>onSave(cell,vals.map(v=>v===''?'0':v))}>{t('common.save')}</button>
+    {why?<small className="send-why">{why}</small>:null}
+    <button className="ghost" disabled={busy||!s?.custom} onClick={()=>onReset(cell)}>{t('sv.season.reset')}</button>
+    <button className="ghost" onClick={onClose}>{t('common.cancel')}</button></div>
+   :<div className="actions"><button className="ghost" onClick={onClose}>{t('common.close')}</button></div>}
+  </div></div>;
+}
+
 export default function SplitScreen({api,cycleId,session,onGo,start=null}){
  const {t,num,company,grade,locale}=useT(),act=useAction(),rtl=locale==='ar';
  const [node,setNode]=useState(start),[d,setD]=useState(null),[draft,setDraft]=useState({}),[notes,setNotes]=useState({});
  const [q,setQ]=useState(''),[saving,setSaving]=useState(null),[trend,setTrend]=useState(null),[trendCell,setTrendCell]=useState(null);
- const [preview,setPreview]=useState(null);
+ const [preview,setPreview]=useState(null),[season,setSeason]=useState(null),[seasonDraft,setSeasonDraft]=useState(null);
  const saveRef=useRef(null);
- const load=async(id=node)=>{const r=await api(`cycles/${cycleId}/split${id?'/'+id:''}`);setD(r);setDraft({});setNotes({});setTrend(null);setPreview(null);return r;};
+ const load=async(id=node)=>{const r=await api(`cycles/${cycleId}/split${id?'/'+id:''}`);setD(r);setDraft({});setNotes({});setTrend(null);setPreview(null);setSeason(null);setSeasonDraft(null);return r;};
  useEffect(()=>{act.run(()=>load(node));},[node,cycleId]);
  const nChanged=Object.values(draft).reduce((n,x)=>n+Object.keys(x).length,0)+Object.keys(notes).length,dirty=nChanged>0;
  useUnsavedChanges(dirty);
  // drafts save themselves 1.5 s after the last change
  useEffect(()=>{if(!dirty)return;const h=setTimeout(()=>saveRef.current?.(),1500);return ()=>clearTimeout(h);},[draft,notes]);
  // the months of the draft come from the server (debounced)
- useEffect(()=>{if(!d||d.none||!dirty){setTrend(null);return;}const h=setTimeout(()=>{
-  api(`cycles/${cycleId}/split/${d.view.id}/preview`,{method:'POST',data:{cells:cellsOf(draft)}}).then(r=>setTrend(r.trend)).catch(()=>{});},400);return ()=>clearTimeout(h);},[draft]);
+ useEffect(()=>{if(!d||d.none||(!dirty&&!seasonDraft)){setTrend(null);return;}const h=setTimeout(()=>{
+  const sd=seasonDraft&&seasonDraft.pcts.every(x=>x!==''&&!Number.isNaN(Number(x)))&&Math.abs(seasonDraft.pcts.reduce((a,x)=>a+Math.round(Number(x)*100),0)-10000)<=Math.round(Number(d.cycle.seasonTolerance||0)*100)?[seasonDraft]:[];
+  api(`cycles/${cycleId}/split/${d.view.id}/preview`,{method:'POST',data:{cells:cellsOf(draft),seasonality:sd}}).then(r=>setTrend(r.trend)).catch(()=>{});},400);return ()=>clearTimeout(h);},[draft,seasonDraft]);
  if(!d)return <Notice error={act.error}/>;
  if(d.none)return <p>{t('alloc.noScope')}</p>;
  const cy=d.cycle,dp=cy.moneyDecimals??2,cur=cy.currency,v=d.view,ed=v.editable;
@@ -98,6 +131,10 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null}){
  const exportXlsx=()=>act.run(async()=>{const res=await fetch(`/api/cycles/${cycleId}/scopes/${v.id}/export?lang=${locale}`,{headers:session?.role?{'x-stap-role':session.role}:{}});
   if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||res.statusText);
   const url=URL.createObjectURL(await res.blob()),a=document.createElement('a');a.href=url;a.download=`STAP-split-${v.name}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+ const seasonRow=season&&d.rows.find(r=>r.key===season);
+ const saveSeason=(cell,pcts)=>act.run(async()=>{const r=seasonRow;await api(`cycles/${cycleId}/split/${v.id}/seasonality`,{method:'POST',data:{cell,child:r.cells[cell].node,pcts}});
+  const keep=season;const x=await api(`cycles/${cycleId}/split/${v.id}`);setD(x);setSeasonDraft(null);setSeason(keep);},t('sv.season.saved',{name:seasonRow?.name||''}));
+ const resetSeason=cell=>saveSeason(cell,null);
  const open=id=>{if(dirty){act.setError(t('sv.saveFirst'));return;}setNode(id);};
  const levelOf=r=>r.grade?grade(r.grade):t('node.'+r.type);
  const rows=d.rows.filter(r=>!q||r.name.toLowerCase().includes(q.toLowerCase()));
@@ -145,7 +182,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null}){
     <th scope="col" className="n">{t('sv.col.forecast',{y:year(0)})}</th>
     {d.cells.map(c=><th key={c.id} scope="col" className="n xl-h-edit">{t('sv.col.target',{y:year(0)})}<small>{cellName(c.id)} · {cur}</small></th>)}
     {multi?<th scope="col" className="n">{t('sv.col.rowTotal')}<small>{cur}</small></th>:null}
-    <th scope="col" className="n">{t('sv.col.vsF')}</th><th scope="col" className="xl-reason">{t('sv.col.reason')}</th>
+    <th scope="col" className="n">{t('sv.col.vsF')}</th><th scope="col" className="xl-reason">{t('sv.col.reason')}</th><th scope="col">{t('sv.col.season')}</th>
    </tr></thead>
    <tbody>{rows.map(r=>{const far=farOf(r),plan=rowPlan(r),vf=variance(plan,dec(r.totals.forecast.value)).pct,notSplit=!ed&&plan===null;
     return <tr key={r.key} className={'xl-row'+(far.length?' far':'')}>
@@ -164,18 +201,22 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null}){
      <td className={'n'+(far.length?' xl-amber':'')}>{pctTxt(vf)}{far.length?<span className="flag-icon" tabIndex={0} role="img" aria-label={t('sv.far',{pct:pctTxt(vf)})} data-tip={t('sv.far',{pct:pctTxt(vf)})}> ⚠</span>:null}</td>
      {ed?<td className="xl-edit xl-reason"><input className="xl-in xl-text" value={noteOf(r)} aria-label={`${t('sv.col.reason')} · ${r.name}`} onChange={e=>setNotes(n=>({...n,[r.key]:e.target.value}))}/></td>
       :<td className="xl-lock xl-reason">{noteOf(r)?<bdi>{noteOf(r)}</bdi>:''}</td>}
+     <td><button type="button" className={'small ghost sv-season-btn'+(season===r.key?' on':'')} aria-pressed={season===r.key} onClick={()=>{setSeasonDraft(null);setSeason(s=>s===r.key?null:r.key);}}>
+      {t('sv.col.season')}{Object.values(r.cells).some(x=>x.season?.custom)?<span className="sv-custom"> · {t('sv.season.custom')}</span>:null}</button></td>
     </tr>;})}
-    {!rows.length?<tr><td colSpan={12} className="sub">{t('split.noRows')}</td></tr>:null}</tbody>
+    {!rows.length?<tr><td colSpan={13} className="sub">{t('split.noRows')}</td></tr>:null}</tbody>
    <tfoot><tr className="xl-total">
     <th scope="row" className="xl-person">{t('sv.total',{n:d.rows.length})}</th><td/><td/>
     <td className="n">{d.total.actual2025.mixedUnits?'—':fmt0(d.total.actual2025.volume)}</td><td className="n">{fmt0(d.total.actual2025.value)}</td>
     <td className="n">{d.total.closed.mixedUnits?'—':fmt0(d.total.closed.volume)}</td><td className="n">{fmt0(d.total.closed.value)}</td><td className="n">{fmt0(d.total.forecast.value)}</td>
     {bars.map(b=><td key={b.cell} className="n">{anyPlan?fmt(b.distributed):'—'}</td>)}
     {multi?<td className="n"><strong>{fmt(totalPlan)}</strong></td>:null}
-    <td className="n">{pctTxt(variance(totalPlan,totalF).pct)}</td><td/>
+    <td className="n">{pctTxt(variance(totalPlan,totalF).pct)}</td><td/><td/>
    </tr></tfoot>
   </table></div>
 
+  {seasonRow?<SeasonPanel key={seasonRow.key} row={seasonRow} cells={d.cells} cellName={cellName} months={d.months} tolerance={cy.seasonTolerance} editable={ed} busy={act.busy}
+   onSave={saveSeason} onReset={resetSeason} onClose={()=>{setSeason(null);setSeasonDraft(null);}} onDraft={(cell,pcts)=>{setTrendCell(cell);if(ed)setSeasonDraft({child:seasonRow.cells[cell].node,cell,pcts});}}/>:null}
   <section className="sv-trend" aria-live="polite">
    <div className="sv-trend-head"><h3>{t('sv.trend.title')}</h3>
     {multi?<div className="seg" role="tablist" aria-label={t('sv.trend.title')}>{d.cells.map(c=><button key={c.id} type="button" role="tab" aria-selected={c.id===tc} className={c.id===tc?'active':''} onClick={()=>setTrendCell(c.id)}>{cellName(c.id)}</button>)}</div>:null}</div>
