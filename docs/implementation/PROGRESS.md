@@ -219,3 +219,9 @@ Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test 
 - Verified: lint OK · `npm test` 236/236 (incl. new tests/rank-labels.test.mjs) · build OK.
 - Next: slice 4 Split Target in Excel style (finish-stap Step 3); the WIP is back as uncommitted changes.
 - Open: business to confirm the Arabic labels (تنفيذي مبيعات · أول / مساعد · مدير · مدير أول); legacy Lead grade keeps "Lead"/"قيادي".
+
+## UX redesign — slice 4: Split Target in the Excel style (2026-12-02) ✅ (commit 6b81509, D-88)
+- Done: workbook-style page (info block, seasonality, balance bars, 12-column grid, monthly split, Excel keys/paste/undo, filters, Fill for me, autosave, Send to my team); server `lib/cycle/split.mjs` (seasonality + months from the distribution engine, Excel export); Submit check `REASON_MISSING` (config `farReasonRequired`).
+- Verified: lint OK · `npm test` 244/244 · build OK · screenshots `s4-split-director-*` (EN/AR 1440/900) and `s4-split-seniormanager-*` on UAT 4315 (Mohamed's MAJAL-B2C split left over-allocated there for testers); test accounts on 4315 disabled again.
+- Next: slice 5 — Submit (pre-flight checklist page; move Submit off the split page).
+- Open: business to confirm a reason is required again for far rows (D-88 partly reverses D-72; switch `farReasonRequired`); "no target" text for a Senior Manager names the Admin when the director is outside their view (pre-existing).
