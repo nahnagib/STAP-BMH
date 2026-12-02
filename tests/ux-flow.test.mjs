@@ -175,15 +175,15 @@ test('split — page states: locked, no target, under, over, balanced, sent', ()
 
 // UX slice 5 (D-90): the Submit page states from the server's pre-flight answer (grouping and counting only).
 test('submit — blocked with problems: grouped items, count and the reason by the button', ()=>{
- const pf={editable:true,scope:{status:'IN_PROGRESS'},reasonRequired:true,team:[{node:'t1',name:'Team A',status:'SUBMITTED'},{node:'t2',name:'Team B',status:'APPROVED'}],
+ const pf={editable:true,scope:{status:'IN_PROGRESS'},team:[{node:'t1',name:'Team A',status:'SUBMITTED'},{node:'t2',name:'Team B',status:'APPROVED'}],
   blockers:[{code:'CHILD_NOT_APPROVED',node:'t1',status:'SUBMITTED'},{code:'NOT_RECONCILED',kind:'SPLIT_SHORT',amount:'1200000'}]};
  const items=preflightItems(pf);
- assert.deepEqual(items.map(i=>[i.key,i.ok]),[['team',false],['split',false],['people',null],['reasons',true]],'people not checked while the team is waiting');
+ assert.deepEqual(items.map(i=>[i.key,i.ok]),[['team',false],['split',false],['people',null]],'people not checked while the team is waiting; no reasons item (D-98)');
  assert.deepEqual(submitReadiness(pf),{ok:false,n:2,reason:'submit.why.n'});
  assert.deepEqual(submitState(pf),{state:'blocked',returned:false});
  assert.equal(submitReadiness({...pf,blockers:[pf.blockers[1]]}).reason,'submit.why.one');
  assert.equal(translate('en','submit.why.n',{n:2}),'2 things to fix before you can submit');
- // no levels below → no team item; reasons only when the cycle requires them; an unknown code is never hidden
+ // no levels below → no team item; an unknown code is never hidden
  assert.deepEqual(preflightItems({blockers:[{code:'STALE_VERSION'}],team:[]}).map(i=>[i.key,i.ok]),[['split',true],['people',true],['other',false]]);
 });
 test('submit — all green, submitted, approved, returned, not mine', ()=>{
@@ -193,7 +193,7 @@ test('submit — all green, submitted, approved, returned, not mine', ()=>{
  assert.deepEqual(submitState(green),{state:'ready',returned:false});
  assert.deepEqual(submitState({...green,editable:false,scope:{status:'SUBMITTED'},blockers:[{code:'ALREADY_SUBMITTED'}]}),{state:'submitted',returned:false});
  assert.equal(submitState({editable:false,scope:{status:'APPROVED'},blockers:[]}).state,'approved');
- const back={...green,scope:{status:'RETURNED_FOR_REVISION'},blockers:[{code:'REASON_MISSING',node:'x'}],reasonRequired:true};
+ const back={...green,scope:{status:'RETURNED_FOR_REVISION'},blockers:[{code:'NOT_RECONCILED',kind:'SPLIT_SHORT',amount:'1'}]};
  assert.deepEqual(submitState(back),{state:'blocked',returned:true});
  assert.deepEqual(submitState({...back,blockers:[]}),{state:'ready',returned:true});
  const notMine={editable:false,scope:{status:'NOT_STARTED'},blockers:[{code:'NOT_OWNER'}]};

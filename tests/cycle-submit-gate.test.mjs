@@ -133,7 +133,7 @@ test('a reference change after submission returns the director with a system com
  assert.deepEqual(codes(r),['STALE_VERSION']);
 });
 
-test('D-83 / D-75: an empty target blocks, an explicit 0 is allowed; a hire with no eligible month gets 0 automatically and never blocks', async()=>{
+test('D-83 / D-98: an empty target counts as 0 and does not block, an explicit 0 is allowed; a hire with no eligible month gets 0 automatically and never blocks', async()=>{
  const X=await cycleWorld(),T=X.S;await completeWorkforce(X);
  const team=await X.team('MJ-BEN-BC-01'),dir=await X.director(42),mc=X.cell('MAJAAL','B2C');
  // the planned hire of Samar's team now joins too late to work any month (probation 3)
@@ -153,10 +153,11 @@ test('D-83 / D-75: an empty target blocks, an explicit 0 is allowed; a hire with
  // a value typed for the hire is still stored as 0
  await X.allocate(team.id,mc,[{child:hireRow.id,value:'5000'}],T.Samar);
  assert.equal((await query('SELECT value::text v FROM allocation WHERE cycle_id=$1 AND org_node_id=$2 AND company_channel_id=$3',[X.id,hireRow.id,mc])).rows[0].v,'0.000000');
- // clearing the second person's target (empty, not 0) blocks
+ // clearing the second person's target (empty, not 0): no blocker (D-98), a flag says it counts as 0, nothing is written
  await X.allocate(team.id,mc,[{child:people[1].id,value:null}],T.Samar);
- const r=await X.submit(team.id,T.Samar);assert.equal(r.status,422);
- assert.deepEqual(r.body.details.problems.map(p=>[p.code,p.name]),[['MISSING_TARGET',people[1].name]]);
- await X.allocate(team.id,mc,[{child:people[1].id,value:'0'}],T.Samar);
- await ok(X.submit(team.id,T.Samar),'submits with an explicit 0');
+ t=await X.table(team.id,mc,T.Samar);
+ assert.deepEqual(t.submit.blockers,[],'an empty row does not block');
+ assert.ok(t.submit.flags.some(f=>f.code==='NO_PLAN_FOR_CHILD'&&f.node===people[1].id),'flagged: counts as 0');
+ assert.equal((await query('SELECT count(*)::int n FROM allocation WHERE cycle_id=$1 AND org_node_id=$2 AND company_channel_id=$3',[X.id,people[1].id,mc])).rows[0].n,0,'no 0 written');
+ await ok(X.submit(team.id,T.Samar),'submits with an empty row');
 });

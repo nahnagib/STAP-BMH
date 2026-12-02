@@ -56,18 +56,17 @@ test('the page carries the info block, a seasonality that adds up to 100 and mon
  const person=empty.rows.find(r=>!r.plan);if(person)assert.deepEqual(empty.monthly.rows[person.id],{months:null,note:'NO_TARGET'},'no target, no months (never zero)');
 });
 
-test('a row far from its forecast needs a reason before Submit (server check, D-88)', async()=>{
+test('a row far from its forecast is a flag only; the reason is optional (D-98 reverses D-88)', async()=>{
  const mj=W.cell('MAJAAL','B2C'),t=await W.table(N.samar.id,mj,S.Samar);
  const kids=t.rows.filter(r=>r.type==='EMPLOYEE_ASSIGNMENT'),total=Number(t.balance.assigned);
  // everything on the first person, nothing on the others: both far from their forecasts, no reason written
  const rows=kids.map((k,i)=>({child:k.id,value:i===0?String(total):'0',justification:''}));
  await W.allocate(N.samar.id,mj,rows,S.Samar);
- let b=(await W.table(N.samar.id,mj,S.Samar)).submit.blockers.filter(x=>x.code==='REASON_MISSING');
- assert.ok(b.length>=1,'far rows without a reason block');assert.ok(b.every(x=>x.messages.en&&x.messages.ar&&x.node));
- const r=await W.submit(N.samar.id,S.Samar);assert.equal(r.status,422);assert.ok(r.body.details.problems.some(p=>p.code==='REASON_MISSING'));
- await W.allocate(N.samar.id,mj,rows.map(x=>({...x,justification:'New showroom opens in March'})),S.Samar);
- b=(await W.table(N.samar.id,mj,S.Samar)).submit.blockers.filter(x=>x.code==='REASON_MISSING');
- assert.deepEqual(b,[],'a one-line reason clears it');
+ const after=await W.table(N.samar.id,mj,S.Samar);
+ assert.deepEqual(after.submit.blockers.filter(x=>x.code==='REASON_MISSING'),[],'no reason needed');
+ assert.ok(after.submit.flags.some(f=>f.code==='FAR_FROM_FORECAST'),'the amber flag stays as information');
+ const r=await W.submit(N.samar.id,S.Samar);
+ assert.ok(!(r.body?.details?.problems||[]).some(p=>p.code==='REASON_MISSING'),'Submit is not refused for a missing reason');
 });
 
 // The Excel export: server side, scope-checked, one sheet per scope and company-channel, numbers as numbers.

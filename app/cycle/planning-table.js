@@ -8,7 +8,7 @@
 // Every figure shown while typing is a preview from the same engine functions the server uses (lib/engine); saved and
 // submitted values are always recomputed on the server; seasonality and months come from the server's engines.
 // Earlier rules kept: rows are the scope's direct children (D-72); an empty manager / Team Leader slot is edited only
-// while acting for it (D-73); Value is the only hard rule (D-75) plus a reason on far rows (D-88); top-down (D-76).
+// while acting for it (D-73); Value is the only hard rule (D-75); a reason on far rows is optional (D-98); top-down (D-76).
 import {Fragment,useEffect,useRef,useState} from 'react';
 import {useT} from '../i18n.js';
 import {useUnsavedChanges} from '../ux.js';
@@ -27,13 +27,13 @@ const dec=s=>s===null||s===undefined||s===''?null:typeof s==='bigint'?s:D(s);
 const clean=(s,dp)=>{let x=String(s).replace(/[^\d.]/g,'');const i=x.indexOf('.');if(i>=0)x=x.slice(0,i+1)+x.slice(i+1).replace(/\./g,'').slice(0,dp);return x;};
 const group=s=>{if(s===''||s===null||s===undefined)return '';const [i,f]=String(s).split('.');const g=(i||'0').replace(/^0+(?=\d)/,'').replace(/\B(?=(\d{3})+(?!\d))/g,',');return f!==undefined?`${g}.${f}`:g;};
 
-function NumberInput({value,onChange,dp,label,warn,grid,onKeyDown,onPaste,onFocus}){
+function NumberInput({value,onChange,dp,label,warn,grid,onKeyDown,onPaste,onFocus,onNegative}){
  const ref=useRef(null),caret=useRef(null);
  // keep the caret after the same digit while separators are inserted
  useEffect(()=>{const el=ref.current;if(caret.current===null||!el||document.activeElement!==el)return;let n=0,pos=0;const s=el.value;while(pos<s.length&&n<caret.current){if(/[\d.]/.test(s[pos]))n++;pos++;}el.setSelectionRange(pos,pos);caret.current=null;});
  return <input ref={ref} dir="ltr" inputMode="decimal" aria-label={label} className={'xl-in'+(warn?' warn':'')} value={group(value)} {...grid}
   onKeyDown={onKeyDown} onPaste={onPaste} onFocus={e=>{e.target.select();onFocus?.();}}
-  onChange={e=>{const el=e.target;caret.current=el.value.slice(0,el.selectionStart).replace(/[^\d.]/g,'').length;onChange(clean(el.value,dp));}}/>;
+  onChange={e=>{const el=e.target;if(/[-−]/.test(el.value))onNegative?.();caret.current=el.value.slice(0,el.selectionStart).replace(/[^\d.]/g,'').length;onChange(clean(el.value,dp));}}/>;
 }
 function Explain({api,cycleId,member,onClose}){
  const {t,date,num}=useT(),act=useAction(),[d,setD]=useState(null);
@@ -196,14 +196,12 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,onGo,root
   case 'ACT_AS_FIRST':return t('block.ACT_AS_FIRST',{name:b.name||''});
   case 'STAGE':return t('block.STAGE',{status:t('status.'+b.status)});
   case 'ALREADY_SUBMITTED':return t('block.ALREADY_SUBMITTED',{status:t('scope.'+b.status)});
-  case 'REASON_MISSING':return t('split.reason.missing',{name:b.name||'',cell:cellName(b)});
   case 'CHILDREN_WAITING':return t('split.block.children',{n:b.n,names:b.names});
   default:return b.messages?.[locale]||(t('block.'+b.code)!=='block.'+b.code?t('block.'+b.code):b.message);}};
  const fixBtn=(label,fn)=><button className="ghost small" disabled={act.busy} onClick={fn}>{label}</button>;
  const fixOf=b=>{
   if(b.code==='NOT_RECONCILED'&&b.cell===cell&&d.editable&&anyPlan)return fixBtn(t('block.fix.scale'),scaleToFit);
-  if(b.cell&&b.cell!==cell&&['NOT_RECONCILED','REASON_MISSING'].includes(b.code))return fixBtn(t('block.fix.openCell',{cell:cellName(b)}),()=>act.run(()=>load(b.cell)));
-  if(b.code==='REASON_MISSING'&&d.editable){const i=rows.findIndex(x=>x.id===b.node);return i>=0?fixBtn(t('split.reason.fix'),()=>focusCell(i,2)):null;}
+  if(b.cell&&b.cell!==cell&&b.code==='NOT_RECONCILED')return fixBtn(t('block.fix.openCell',{cell:cellName(b)}),()=>act.run(()=>load(b.cell)));
   if(b.code==='NO_ASSIGNED_TARGET'&&b.parent?.id)return fixBtn(t('alloc.openName',{name:b.parent.name}),()=>onOpen?.(b.parent.id));
   if(b.code==='ACT_AS_FIRST'&&slot.canAct)return fixBtn(t('alloc.slot.act.'+slot.actingAs),()=>acting(nodeId,'start',d.node.name,roleName(slot)));
   return null;};
@@ -220,13 +218,12 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,onGo,root
   if(g.items.some(b=>b.code==='NO_ASSIGNED_TARGET'))return null;   // fill that team's row on this page
   if(s?.empty&&s.canAct&&!s.acting)return fixBtn(t('alloc.slot.act.'+s.actingAs),()=>acting(g.id,'start',g.name,roleName(s)));
   return fixBtn(t('block.fix.open'),()=>onOpen?.(g.id));};
- // live versions of the two checks the page can see while typing: this cell's gap and its missing reasons
+ // live version of the one check the page can see while typing: this cell's gap (D-98: a reason is optional)
  const liveGap=dirty&&gap?[{code:'NOT_RECONCILED',direction:over?'OVER':'UNDER',amount:absD(bal.remaining),pct:gapPct,cell}]:[];
- const liveReasons=dirty&&d.editable?d.rows.filter(x=>farOf(x).length&&!String(noteOf(x)).trim()).map(x=>({code:'REASON_MISSING',cell,company:cellRef.company,channel:cellRef.channel,node:x.id,name:x.name})):[];
  // levels below that are not approved yet: one line with their names, not one line each
  const waitingKids=top.filter(b=>b.code==='CHILD_NOT_APPROVED'),topRest=top.filter(b=>b.code!=='CHILD_NOT_APPROVED');
  const waitLine=waitingKids.length?[{code:'CHILDREN_WAITING',n:waitingKids.length,names:waitingKids.map(b=>b.name).join(locale==='ar'?'، ':', ')}]:[];
- const items=[...(dirty?[{code:'UNSAVED'}]:[]),...liveGap,...liveReasons,...waitLine,...topRest.filter(b=>!(liveGap.length&&b.code==='NOT_RECONCILED'&&b.cell===cell)&&!(dirty&&b.code==='REASON_MISSING'&&b.cell===cell))],nBlock=items.length+groups.size;
+ const items=[...(dirty?[{code:'UNSAVED'}]:[]),...liveGap,...waitLine,...topRest.filter(b=>!(liveGap.length&&b.code==='NOT_RECONCILED'&&b.cell===cell))],nBlock=items.length+groups.size;
  const showCheck=!!d.submit&&!(blockersRaw.length===1&&blockersRaw[0].code==='NOT_OWNER');
  const steps=d.steps&&d.steps.below.total>0?d.steps:null;
  const byRole=s=>t('node.'+(s?.by||'DIRECTOR'));
@@ -259,14 +256,16 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,onGo,root
   if(lines.length<=1&&!text.includes('\t'))return;   // one value: the browser pastes it
   e.preventDefault();pushUndo();
   const p=col==='volume'?vdp:dp,nd={...draft};let n=0;
-  lines.forEach((ln,k)=>{const x=rows[ri+k];if(!x)return;nd[x.id]={...(nd[x.id]||{}),raw:clean(ln.split('\t')[0].replace(/,/g,''),p),typed:col};n++;});
-  setDraft(nd);act.setMessage(t('split.pasted',{n}));};
+  let neg=0;lines.forEach((ln,k)=>{const x=rows[ri+k];if(!x)return;const v=ln.split('\t')[0];if(/^\s*[-−(]/.test(v)){neg++;return;}   // D-98: a negative is refused, never turned positive
+   nd[x.id]={...(nd[x.id]||{}),raw:clean(v.replace(/,/g,''),p),typed:col};n++;});
+  setDraft(nd);act.setMessage(t('split.pasted',{n}));if(neg)act.setError(t('split.negative.pasted',{n:neg}));};
+ const negTyped=()=>act.setError(t('split.negative.typed'));   // D-98: input hygiene only — a target cannot be negative
  const cellProps=(ri,ci)=>({'data-r':ri,'data-c':ci});
  const onCellFocus=x=>()=>{focusSnap.current=draft;setSel(x.id);};
  const line=(x,ri)=>{
   const l=live(x),warns=warnsOf(x,l),far=warns.filter(w=>w.code==='ABOVE'||w.code==='BELOW'),vlike=warns.find(w=>w.code==='VOLUME_LOOKS_LIKE_VALUE');
   const flags=(x.member?.warnings||[]).filter(f=>SHOWN_FLAGS.includes(f)),vf=variance(l.value,dec(x.columns.forecast.value)).pct;
-  const childOver=x.childBalance?.status==='OVER_ALLOCATED',note=noteOf(x),needReason=far.length>0&&!String(note).trim();
+  const childOver=x.childBalance?.status==='OVER_ALLOCATED',note=noteOf(x),farRow=far.length>0;
   const c=x.columns,ed=d.editable,cls=['xl-row',far.length?'far':'',sel===x.id?'sel':'',l.changed?'changed':'',markOf(x.id)?'mark-'+markOf(x.id):''].filter(Boolean).join(' ');
   return <Fragment key={x.id}>
    <tr className={cls} data-row={x.id}>
@@ -281,15 +280,15 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,onGo,root
     <td className="xl-calc n">{fmt0(c.actual2025.volume)}</td><td className="xl-calc n">{fmt0(c.actual2025.value)}</td>
     <td className="xl-calc n">{fmt0(c.closed.volume)}</td><td className="xl-calc n">{fmt0(c.closed.value)}</td>
     <td className="xl-calc n">{fmt0(c.forecast.value)}</td>
-    {ed?<td className="xl-edit"><NumberInput value={inputOf(x,'volume')} dp={vdp} warn={!!vlike} label={`${t('split.col.tVol')} · ${x.name}`} grid={cellProps(ri,0)} onFocus={onCellFocus(x)} onKeyDown={keyOf(ri,0)} onPaste={pasteOf(ri,'volume')} onChange={changeOf(x,'volume')}/></td>
+    {ed?<td className="xl-edit"><NumberInput value={inputOf(x,'volume')} dp={vdp} warn={!!vlike} label={`${t('split.col.tVol')} · ${x.name}`} grid={cellProps(ri,0)} onFocus={onCellFocus(x)} onKeyDown={keyOf(ri,0)} onPaste={pasteOf(ri,'volume')} onNegative={negTyped} onChange={changeOf(x,'volume')}/></td>
      :<td className="xl-lock n">{fmt(l.volume,vdp)}</td>}
     <td className="xl-lock n" title={t('split.aspLocked')}>{fmt(x.plan?.asp??d.scopeAsp,2)}</td>
-    {ed?<td className="xl-edit"><NumberInput value={inputOf(x,'value')} dp={dp} label={`${t('split.col.tVal')} · ${x.name}`} grid={cellProps(ri,1)} onFocus={onCellFocus(x)} onKeyDown={keyOf(ri,1)} onPaste={pasteOf(ri,'value')} onChange={changeOf(x,'value')}/></td>
+    {ed?<td className="xl-edit"><NumberInput value={inputOf(x,'value')} dp={dp} label={`${t('split.col.tVal')} · ${x.name}`} grid={cellProps(ri,1)} onFocus={onCellFocus(x)} onKeyDown={keyOf(ri,1)} onPaste={pasteOf(ri,'value')} onNegative={negTyped} onChange={changeOf(x,'value')}/></td>
      :<td className="xl-lock n">{fmt(l.value)}</td>}
     <td className={'xl-calc n'+(far.length?' xl-amber':'')}>{pctTxt(vf)}{far.map((w,i)=><span key={i} className="flag-icon" tabIndex={0} role="img" aria-label={flagReason(w)} data-tip={flagReason(w)}> ⚠</span>)}
      {vlike?<span className="flag-icon" tabIndex={0} role="img" aria-label={vlText(vlike,x)} data-tip={vlText(vlike,x)}> ⚠</span>:null}
      {childOver?<span className="flag-icon" tabIndex={0} role="img" aria-label={t('balance.OVER_ALLOCATED')} data-tip={t('warn.childOver',{distributed:fmt(x.childBalance.distributed),over:fmt(-dec(x.childBalance.remaining))})}> ⚠</span>:null}</td>
-    {ed?<td className={'xl-edit xl-reason'+(needReason?' xl-amber need':'')}><input className="xl-in xl-text" value={note} aria-label={`${t('split.col.reason')} · ${x.name}`} placeholder={needReason?t('split.reason.required'):''}
+    {ed?<td className={'xl-edit xl-reason'+(farRow&&!String(note).trim()?' xl-amber need':'')}><input className="xl-in xl-text" value={note} aria-label={`${t('split.col.reason')} · ${x.name}`} placeholder={farRow?t('split.reason.optional'):''}
       {...cellProps(ri,2)} onFocus={e=>{e.target.select();onCellFocus(x)();}} onKeyDown={keyOf(ri,2)} onChange={e=>changeOf(x,'reason')(e.target.value)}/></td>
      :<td className={'xl-lock xl-reason'+(far.length?' xl-amber':'')}>{note?<bdi>{note}</bdi>:''}</td>}
    </tr>

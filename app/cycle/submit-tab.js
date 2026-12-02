@@ -36,7 +36,6 @@ export default function SubmitTab({api,data,session,onFix,onChange}){
   if((p.code==='NOT_RECONCILED'||p.code==='EMPLOYEE_TOTAL_MISMATCH')&&p.kind&&p.amount!==null&&p.amount!==undefined)return amountLine(p);
   if(p.code==='CHILD_NOT_APPROVED'){const k=teamById.get(p.node)||{name:p.name},s=p.status;
    return <span>{t(s==='SUBMITTED'||s==='UNDER_REVIEW'?'submit.p.child.SUBMITTED':s==='RETURNED_FOR_REVISION'?'submit.p.child.RETURNED_FOR_REVISION':'submit.p.child.open',{name:who(k)})}</span>;}
-  if(p.code==='REASON_MISSING')return <span>{t('split.reason.missing',{cell:cellName(p),name:p.name||''})}</span>;
   return <span>{p.messages?.[locale]||p.message}</span>;};
  // the levels below that hold the submit up: one line per situation, each name a link to where it moves on
  const childGroups=ps=>{const g=new Map();for(const p of ps){const k=p.status==='SUBMITTED'||p.status==='UNDER_REVIEW'?'SUBMITTED':p.status==='RETURNED_FOR_REVISION'?'RETURNED_FOR_REVISION':'open';
