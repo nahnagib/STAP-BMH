@@ -10,6 +10,8 @@ import WorkforceTab from './workforce-tab.js';
 import AllocationTab from './allocation-tab.js';
 import ReviewsTab from './reviews-tab.js';
 import ReviewPage from './review-page.js';
+import ApprovePage from './approve-page.js';
+import ControlTower from './tower-page.js';
 import {DashboardTab,MonthlyTab,AuditTab,MineTab} from './reports-tabs.js';
 import SetupGuide from './setup-guide.js';
 import Stepper from '../stepper.js';
@@ -21,11 +23,12 @@ import './cycle.css';
 
 const STEPS=['ADMIN_SETUP','WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW','ADMIN_REVIEW','PENDING_CCO','PENDING_CFO','PENDING_CEO','FINALIZED'];
 export const TABS_BY_ROLE={
- Admin:['dashboard','setup','matrix','workforce','allocation','reviews','monthly','audit'],
+ Admin:['dashboard','tower','setup','matrix','workforce','allocation','reviews','monthly','audit'],
  Director:['dashboard','workforce','allocation','submit','reviews','monthly','audit'],
  'Sales Manager':['dashboard','allocation','submit','reviews','monthly','audit'],
  'Team Leader':['dashboard','allocation','submit','reviews','monthly'],
- CCO:['dashboard','reviews','matrix','allocation','monthly','audit'],CFO:['dashboard','reviews','matrix','allocation','monthly','audit'],CEO:['dashboard','reviews','matrix','allocation','monthly','audit'],
+ // D-92: the executives land on Approve; the other views stay secondary until slice 10
+ CCO:['approve','dashboard','reviews','matrix','allocation','monthly','audit'],CFO:['approve','dashboard','reviews','matrix','allocation','monthly','audit'],CEO:['approve','dashboard','reviews','matrix','allocation','monthly','audit'],
  Salesperson:['mine'],
 };
 // What the acting role should do next at this stage (always shown under the stepper).
@@ -80,7 +83,7 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
     ?<SetupGuide api={api} data={data} onOpen={setTab} onAccounts={()=>onAdminSetup?.('accounts')} onChange={refresh}/>
     :field?null:<div className="notice next-step" role="status"><strong>{t('next.title')}:</strong> {nextStep(t,session.role,c.status)}</div>}
    {/* field roles move with the sidebar menu; the Admin keeps the old tabs as "Advanced" and the executives as secondary views until slices 7–8 */}
-   {tabs.length>1&&!field?<div className="tabs" role="tablist" aria-label={session.role==='Admin'?t('menu.advanced'):undefined}>{session.role==='Admin'?<span className="tabs-label">{t('menu.advanced')}:</span>:null}{tabs.map(k=><button key={k} role="tab" aria-selected={tab===k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t('tab.'+k)}</button>)}</div>:null}
+   {tabs.length>1&&!field?<div className="tabs" role="tablist" aria-label={session.role==='Admin'?t('menu.advanced'):undefined}>{session.role==='Admin'?<span className="tabs-label">{t('menu.advanced')}:</span>:null}{tabs.filter(k=>k!=='tower').map(k=><button key={k} role="tab" aria-selected={tab===k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t('tab.'+k)}</button>)}</div>:null}
    {tab==='setup'?<SetupTab api={api} data={data} onChange={refresh}/>
    :tab==='matrix'?<MatrixTab api={api} data={data} session={session} onChange={refresh}/>
    // D-86: the director's My Team; the Admin keeps the detailed page under "Advanced"
@@ -90,6 +93,8 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
    :tab==='submit'&&field?<SubmitTab api={api} data={data} session={session} onFix={fix} onChange={refresh}/>
    // D-91: field roles review problems first; the Admin and the executives keep the older view until slice 7
    :tab==='reviews'&&field?<ReviewPage api={api} data={data} session={session} focus={focusOn('reviews')} onChange={refresh}/>
+   :tab==='approve'?<ApprovePage api={api} data={data} session={session} onChange={refresh}/>
+   :tab==='tower'?<ControlTower api={api} data={data} onChange={refresh}/>
    :tab==='reviews'?<ReviewsTab api={api} data={data} session={session} onChange={refresh}/>
    :tab==='dashboard'&&field?<HomeTab api={api} data={data} session={session} steps={steps} home={home} onGo={go} onChange={refresh}/>
    :tab==='dashboard'?<DashboardTab api={api} data={data} session={session} onOpen={setTab} onChange={refresh}/>

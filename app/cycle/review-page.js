@@ -7,12 +7,13 @@
 // go through the workflow engine (approve / return routes) with the scope version shown; Send back opens a dialog
 // pre-filled with the plan and the detected problems (editable, required). Everything shown comes from the server
 // (GET reviews, GET reviews/:node); nothing is re-checked here.
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useState} from 'react';
 import {CheckCircle2,AlertTriangle,XCircle,CornerUpLeft,Clock} from 'lucide-react';
 import {useT} from '../i18n.js';
 import {useConfirm,usePageParam} from '../ux.js';
 import {Chip,Notice,useAction} from './common.js';
 import PlanningTable from './planning-table.js';
+import {SendBack,Timeline} from './approval-bits.js';
 import {lydPlain,lydShort} from '../../lib/format.mjs';
 import {reviewState,reviewMarks,problemWords,sendBackDraft} from '../../lib/ux/flow.mjs';
 
@@ -33,24 +34,6 @@ function Count({p}){
  if(p.problems===null)return <span className="rv-count muted">{t('rv.problems.notSent')}</span>;
  if(!p.problems)return <span className="rv-count green"><CheckCircle2 size={14} aria-hidden="true"/> {t('rv.problems.none')}</span>;
  return <span className={'rv-count '+(p.red?'red':'amber')}><AlertTriangle size={14} aria-hidden="true"/> {p.red?t('rv.problems.red',{n:p.red}):t('rv.problems.n',{n:p.problems})}</span>;
-}
-
-function SendBack({r,draft,busy,onSend,onClose}){
- const {t}=useT(),[text,setText]=useState(draft),ref=useRef(null),area=useRef(null);
- useEffect(()=>{ref.current?.showModal();area.current?.focus();},[]);
- const empty=!text.trim();
- return <dialog ref={ref} className="confirm-dialog rv-dialog" aria-labelledby="rv-dlg-title" onCancel={e=>{e.preventDefault();onClose();}}>
-  <form onSubmit={e=>{e.preventDefault();if(!empty)onSend(text.trim());}}>
-   <div className="dialog-body">
-    <h2 id="rv-dlg-title">{t('rv.dlg.title',{name:r.node.holder||r.node.name})}</h2>
-    <p className="rv-dlg-scope"><span className="sub">{t('rv.dlg.scope')}:</span> <strong><bdi>{r.node.name}</bdi></strong></p>
-    <label className="field"><span>{t('rv.dlg.comment')}</span>
-     <textarea ref={area} rows={8} required value={text} onChange={e=>setText(e.target.value)} aria-describedby="rv-dlg-hint"/></label>
-    <p id="rv-dlg-hint" className="sub">{empty?t('rv.dlg.empty'):t('rv.dlg.hint')}</p>
-   </div>
-   <div className="dialog-actions"><button type="button" className="ghost" onClick={onClose}>{t('common.cancel')}</button>
-    <button type="submit" className="danger" disabled={empty||busy}>{t('rv.sendBack')}</button></div>
-  </form></dialog>;
 }
 
 function Review({api,c,session,nodeId,onBack,onChange}){
@@ -92,6 +75,7 @@ function Review({api,c,session,nodeId,onBack,onChange}){
    {r.problems.length>SHOWN&&st.state!=='sentBack'?<button className="link small" onClick={()=>setAll(x=>!x)}>{all?t('rv.less'):t('rv.more',{n:r.problems.length})}</button>:null}
   </div>
 
+  <Timeline items={r.timeline}/>
   {/* their total against what I gave them */}
   {r.comparison.length?<section className="rv-compare"><h3>{t('rv.cmp.title')}</h3><div className="table-wrap"><table className="xl-mini rv-cmp">
    <thead><tr><th scope="col">{t('rv.cmp.cell')}</th><th scope="col" className="n">{t('rv.cmp.given')} ({cur})</th><th scope="col" className="n">{t('rv.cmp.total')} ({cur})</th><th scope="col" className="n">{t('rv.cmp.diff')}</th>
@@ -106,7 +90,7 @@ function Review({api,c,session,nodeId,onBack,onChange}){
   {/* the same grid as Split Target, read-only, problems marked */}
   <section className="rv-grid"><h3>{t('rv.grid')}</h3>
    <PlanningTable key={gridNode+'|'+r.scope.version} api={api} cycleId={c.id} nodeId={gridNode} role={session.role} readOnly marks={marks} hideHead={gridNode===nodeId} onOpen={setGridNode}/></section>
-  {dlg?<SendBack r={r} draft={sendBackDraft(r,words)} busy={act.busy} onSend={sendBack} onClose={()=>setDlg(false)}/>:null}
+  {dlg?<SendBack name={r.node.holder||r.node.name} plan={r.node.name} draft={sendBackDraft(r,words)} busy={act.busy} onSend={sendBack} onClose={()=>setDlg(false)}/>:null}
  </section>;
 }
 

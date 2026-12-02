@@ -37,8 +37,8 @@ export async function smoke(base,logins,{budget=BUDGET_MS}={}){
      for(const e of ['approvals','dashboard','forecasts','monthly?level=team'])await call(page,`${base}/${e}`);
      if(role!=='Team Leader')await call(page,base+'/audit');
      if(role==='Admin'||role==='Director'||exec)await call(page,base+'/workforce');
-     if(role==='Admin'||exec){await call(page,base+'/matrix');await call(page,base+'/gate');}
-     if(role==='Admin')await call(page,base+'/readiness');}}
+     if(role==='Admin'||exec){await call(page,base+'/matrix');await call(page,base+'/gate');await call(page,base+'/approve');}   // D-92
+     if(role==='Admin'){await call(page,base+'/readiness');await call(page,base+'/tower');}}}
    if(page==='inbox')await call(page,'plan/inbox');
    if(page==='teams'){const t=await call(page,'teams');for(const x of (Array.isArray(t)?t:[]).slice(0,3))await call(page,`teams/${encodeURIComponent(x.key)}?year=2026`);}
    if(page==='reports'){for(const y of [2025,2026,2027])await call(page,`reports/targets?year=${y}`);await call(page,'reports/actuals?year=2026');await call(page,'reports/prognosis');await call(page,'reports/forecast');}

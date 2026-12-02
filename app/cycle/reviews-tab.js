@@ -6,6 +6,7 @@ import {useEffect,useState} from 'react';
 import {useT} from '../i18n.js';
 import {useConfirm} from '../ux.js';
 import {Chip,Notice,useAction,ConfirmButton} from './common.js';
+import {GatePanel} from './tower-page.js';
 
 // Rows far from the forecast (D-72): shown so approvers can ask; they never block approval.
 function FlagList({flags}){
@@ -46,8 +47,8 @@ export default function ReviewsTab({api,data,session,onChange}){
    {box.waiting.filter(w=>w.stage==='SCOPE').map(w=><div key={w.id} className="review-item"><div><strong>{w.nodeName}</strong> · {w.submittedBy} · {date(w.submittedAt)}</div><FlagList flags={w.flags}/>
     <div className="toolbar"><ConfirmButton label={t('rev.approve')} confirm={t('rev.confirmScopeApprove',{name:w.nodeName})} disabled={act.busy} onConfirm={()=>post(`scopes/${w.node}/approve`,{},t('rev.approved'))}/>
      <ReturnForm api={api} c={c} scopes={[]} fixed={w.node} onDone={refresh}/></div></div>)}
-   {session.role==='Admin'&&gate?<div className="stack"><h3>{t('rev.gate')}</h3><ul className="checks">{gate.checks.map(x=><li key={x.code} className={x.ok?'ok':'bad'}><strong>{t('gate.'+x.code)}</strong> — {x.detail}</li>)}</ul>
-    <ConfirmButton label={t('rev.passGate')} confirm={t('rev.confirmGate')} disabled={act.busy||!gate.ok} onConfirm={()=>post('gate',{},t('rev.approved'))}/>
+   {session.role==='Admin'&&gate?<div className="stack">{/* D-92: the same gate display as the Control Tower */}
+    <GatePanel api={api} c={c} gate={gate} atGate status={c.status} canSendBack onDone={refresh} cur={data.cycle.currency||'LYD'}/>
     <ReturnForm api={api} c={c} scopes={returnable} onDone={refresh}/></div>:null}
    {(myStage||(session.role==='Admin'&&gate))&&box.flags?.length?<FlagList flags={box.flags}/>:null}
    {myStage?<div className="stack"><h3>{t('rev.executive')} · {t('stage.'+session.role)}</h3>{session.role==='CEO'?<p className="sub">{t('rev.finalizeNote')}</p>:null}

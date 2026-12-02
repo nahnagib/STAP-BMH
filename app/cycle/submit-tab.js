@@ -8,6 +8,7 @@ import {Fragment,useEffect,useState} from 'react';
 import {CheckCircle2,XCircle,Clock,CornerUpLeft} from 'lucide-react';
 import {useT} from '../i18n.js';
 import {Notice,useAction,ConfirmButton} from './common.js';
+import {Timeline} from './approval-bits.js';
 import {lydPlain,lydShort} from '../../lib/format.mjs';
 import {preflightItems,submitReadiness,submitState} from '../../lib/ux/flow.mjs';
 
@@ -84,5 +85,6 @@ export default function SubmitTab({api,data,session,onFix,onChange}){
     {state!=='readonly'?<span aria-describedby={ready.ok?undefined:'sb-why'}><ConfirmButton label={t('submit.button')} confirm={t('submit.confirm',{name:pf.node.name})} disabled={!ready.ok||act.busy} onConfirm={submit}/></span>:null}
    </div>
   </>}
+  <Timeline items={pf.timeline}/>
  </section>;
 }
