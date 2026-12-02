@@ -237,3 +237,9 @@ Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test 
 - Verified: lint OK · build OK · `npm test` 252/252 (new tests/cycle-reviews.test.mjs + review states in ux-flow) · screenshots `s6-reviews-list-*`, `s6-reviews-page-*` (EN/AR 1440/900) on UAT 4315.
 - UAT data (stap_uat only): Mustapha split B2B to the managers; Marwan (and Muhaned's leaderless team, acting) split; Marwan's plan SUBMITTED, waiting for Mustapha's review; Muhaned's left READY with a people-total gap. Test accounts disabled again.
 - Next: slice 7 — Executive Approve + Admin Control Tower. Open: Admin/executives still use the older Reviews view (slice 7).
+
+## UX redesign — slice 7: executive Approve + Admin Control Tower (2026-12-02) ✅ (commit b0d8ea3, D-92)
+- Done: `lib/cycle/tower.mjs` (`GET approve` for the executives and the Admin, `GET tower` for the Admin only): problems at the level where they are made, with owner and path; company × channel tiles; CCO → CFO → CEO line. Pages `app/cycle/approve-page.js` (tiles → drill down → "Send back to <owner>", read-only grid, Approve) and `app/cycle/tower-page.js` (gate panel with formatted numbers, difference, owner and send back per line, also used in the older Reviews view; step and time on it per person; problems by owner). Approval timeline back on Reviews and Submit.
+- Verified: lint OK · build OK · `npm test` 256/256 (new tests/cycle-approve-tower.test.mjs; /approve and /tower added to the smoke run) · screenshots `s7-approve-*` and `s7-tower-*` (EN/AR, 1440/900) on UAT 4315. UAT data was not changed: the plan is still in ORGANIZATIONAL_REVIEW, so the screenshots show red tiles and a closed gate. Test accounts were disabled again.
+- Next: slice 8, the Admin setup wizard.
+- Open: the executives' "my turn / all green" state has tests but no screenshot (it needs the UAT plan pushed through the gate). Problems by owner can be long when many child plans have no target yet.
