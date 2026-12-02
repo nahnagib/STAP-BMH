@@ -2,7 +2,7 @@
 // cycle summary fields the menu needs. Pure functions (no browser); one API check of the summary.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {menuFor,activeItem,stepperFor,currentStep,homeFor,daysSince,menuTarget,targetShownOf,barState,sendReadiness,splitState,preflightItems,submitReadiness,submitState,reviewState,reviewMarks,problemWords,sendBackDraft} from '../lib/ux/flow.mjs';
+import {menuFor,activeItem,stepperFor,currentStep,homeFor,daysSince,menuTarget,targetShownOf,barState,sendReadiness,splitState,preflightItems,submitReadiness,submitState,reviewState,reviewMarks,problemWords,sendBackDraft,targetsLock,thisMonthOf} from '../lib/ux/flow.mjs';
 import {lydPlain,lydShort} from '../lib/format.mjs';
 import {translate,MESSAGES} from '../lib/i18n/messages.mjs';
 import {cycleWorld,completeWorkforce,ok} from './cycle-world.mjs';
@@ -28,7 +28,7 @@ test('steps not open yet are greyed with a reason, never hidden', ()=>{
  assert.equal(pre.length,5);
  assert.deepEqual(pre.filter(x=>x.locked).map(x=>[x.id,x.reason]),[['team','lock.notPublished'],['split','lock.notPublished'],['reviews','lock.notPublished'],['monthly','lock.notPublished']]);
  const wf=menuFor('Director',{status:'WORKFORCE_PLANNING',published:true});
- assert.deepEqual(wf.filter(x=>x.locked).map(x=>[x.id,x.reason]),[['split','lock.splitOpens'],['reviews','lock.splitOpens'],['monthly','lock.monthlyAfterCeo']]);
+ assert.deepEqual(wf.filter(x=>x.locked).map(x=>[x.id,x.reason]),[['split','lock.splitOpens'],['reviews','lock.splitOpens']],'D-94: Monthly opens once published; the page shows the locked state');
  assert.deepEqual(menuFor('Sales Manager',{status:'FINALIZED',published:true}).filter(x=>x.locked),[]);
  assert.ok(menuFor('Admin',{status:'DRAFT',published:false}).every(x=>!x.locked),'the Admin is never locked out');
  for(const k of ['lock.notPublished','lock.splitOpens','lock.monthlyAfterCeo'])for(const l of ['en','ar'])assert.ok(MESSAGES[l][k],l+' '+k);
@@ -207,4 +207,19 @@ test('reviews — looks good, problems (amber / red), approved, sent back, not s
  assert.equal(sendBackDraft(R('SUBMITTED',[far,red]),o),['Please revise Team 1:','- Aisha (MAJAAL B2C) is +42.5% from the forecast','- MAJAAL B2C: 1200 LYD still to split'].join('\n'));
  assert.equal(sendBackDraft(R('SUBMITTED'),o),'Please revise Team 1: ');
  for(const k of ['rv.good','rv.attention.n','rv.approved','rv.sentBack','rv.approve','rv.sendBack','rv.dlg.title','rev.p.FAR','rev.draft.head','split.filter.problems','step.state.open'])assert.notEqual(translate('ar',k),translate('en',k),k);
+});
+
+// D-94: Monthly Targets / My Target before finalization — the page says why and who still has to approve.
+test('Monthly Targets locked states name who still has to approve; "this month" picks the server month', ()=>{
+ const line=(a,b,c)=>[{stage:'CCO',status:a,holders:['Cara']},{stage:'CFO',status:b,holders:['Fadi']},{stage:'CEO',status:c,holders:['Emad']}];
+ let l=targetsLock({status:'TARGET_ALLOCATION',executive:line(null,null,null)});
+ assert.deepEqual([l.key,l.stage,l.left.map(x=>x.stage)],['mt.lock.planning',null,['CCO','CFO','CEO']]);
+ l=targetsLock({status:'ADMIN_REVIEW',executive:line(null,null,null)});assert.equal(l.key,'mt.lock.admin');
+ l=targetsLock({status:'PENDING_CFO',executive:line('APPROVED','PENDING',null)});
+ assert.deepEqual([l.key,l.stage,l.holders,l.left.map(x=>x.stage)],['mt.lock.exec','CFO',['Fadi'],['CFO','CEO']]);
+ assert.equal(targetsLock(null),null);
+ const months=[{month:1,value:'10'},{month:2,value:'20'}];
+ assert.equal(thisMonthOf({month:2,kind:'this'},months).value,'20');assert.equal(thisMonthOf(null,months),null);
+ for(const k of ['mt.lock.planning','mt.lock.admin','mt.lock.exec','mt.lock.finalizing','mt.lock.title','mt.thisMonth','mt.firstMonth','mt.annual','mt.people','mt.chart','mt.export','my.title','my.history'])
+  for(const L of ['en','ar'])assert.ok(MESSAGES[L][k],L+' '+k);
 });

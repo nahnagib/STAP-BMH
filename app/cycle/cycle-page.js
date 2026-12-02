@@ -12,13 +12,14 @@ import ReviewsTab from './reviews-tab.js';
 import ReviewPage from './review-page.js';
 import ApprovePage from './approve-page.js';
 import ControlTower from './tower-page.js';
-import {DashboardTab,MonthlyTab,AuditTab,MineTab} from './reports-tabs.js';
+import {DashboardTab,MonthlyTab,AuditTab} from './reports-tabs.js';
 import SetupGuide from './setup-guide.js';
 import SetupWizard from './setup-wizard.js';
 import Stepper from '../stepper.js';
 import HomeTab,{WaitingScreen} from './home-tab.js';
 import TeamTab from './team-tab.js';
 import SubmitTab from './submit-tab.js';
+import {MonthlyTargets,MyTarget} from './targets-page.js';
 import {stepperFor,menuTarget,targetShownOf,FIELD_ROLES} from '../../lib/ux/flow.mjs';
 import './cycle.css';
 
@@ -51,7 +52,7 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
  const fix=f=>{setFocus({...f,n:Date.now()});setTab(FIX_TAB[f.page]);};
  const go=id=>{setFocus(null);setTab(menuTarget(id).tab);};
  const focusOn=page=>focus&&FIX_TAB[focus.page]===tab&&focus.page===page?focus:null;
- const field=FIELD_ROLES.includes(session.role);
+ const field=FIELD_ROLES.includes(session.role),seller=session.role==='Salesperson';
  const [sel,setSel]=useState(()=>{try{return localStorage.getItem('stap.plan');}catch{return null;}});   // the chosen plan (D-82)
  const tabs=TABS_BY_ROLE[session.role]||[];
  const load=useCallback(async()=>{
@@ -78,13 +79,13 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
   {!c?(session.role==='Admin'?<CreateCycle api={api} onDone={refresh}/>:<p>{t('cycle.none')}</p>)
   // D-85: before a field user's target is published, the waiting screen and nothing else
   :field&&!c.targetPublished?<WaitingScreen/>:<>
-   {field?<Stepper steps={steps} onGo={go}/>
+   {seller?null:field?<Stepper steps={steps} onGo={go}/>
     :tab==='wizard'&&session.role==='Admin'?null   // D-93: the wizard is its own stepper
     :<ol className="stepper" aria-label={t('app.cycle')}>{STEPS.map((s,i)=><li key={s} className={i<idx?'done':i===idx?'current':''} aria-current={i===idx?'step':undefined}>{t('status.'+s)}</li>)}</ol>}
    {tab==='wizard'&&session.role==='Admin'?null
    :session.role==='Admin'&&c.status==='ADMIN_SETUP'&&['dashboard','setup'].includes(tab)
     ?<SetupGuide api={api} data={data} onOpen={setTab} onAccounts={()=>onAdminSetup?.('accounts')} onChange={refresh}/>
-    :field?null:<div className="notice next-step" role="status"><strong>{t('next.title')}:</strong> {nextStep(t,session.role,c.status)}</div>}
+    :field||seller?null:<div className="notice next-step" role="status"><strong>{t('next.title')}:</strong> {nextStep(t,session.role,c.status)}</div>}
    {/* field roles move with the sidebar menu; the Admin keeps the old tabs as "Advanced" and the executives as secondary views until slices 7–8 */}
    {tabs.length>1&&!field?<div className="tabs" role="tablist" aria-label={session.role==='Admin'?t('menu.advanced'):undefined}>{session.role==='Admin'?<span className="tabs-label">{t('menu.advanced')}:</span>:null}{tabs.filter(k=>k!=='tower'&&k!=='wizard').map(k=><button key={k} role="tab" aria-selected={tab===k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t('tab.'+k)}</button>)}</div>:null}
    {tab==='wizard'&&session.role==='Admin'?<SetupWizard api={api} data={data} session={session} onChange={refresh} onTab={setTab} onAdminSetup={onAdminSetup}/>
@@ -102,9 +103,12 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
    :tab==='reviews'?<ReviewsTab api={api} data={data} session={session} onChange={refresh}/>
    :tab==='dashboard'&&field?<HomeTab api={api} data={data} session={session} steps={steps} home={home} onGo={go} onChange={refresh}/>
    :tab==='dashboard'?<DashboardTab api={api} data={data} session={session} onOpen={setTab} onChange={refresh}/>
+   // D-94: field roles see Monthly Targets (info block + monthly split + chart, each of their people); the Admin and
+   // the executives keep the level table until slice 10
+   :tab==='monthly'&&field?<MonthlyTargets api={api} data={data} session={session}/>
    :tab==='monthly'?<MonthlyTab api={api} data={data} session={session}/>
    :tab==='audit'?<AuditTab api={api} data={data}/>
-   :tab==='mine'?<MineTab api={api} data={data}/>
+   :tab==='mine'?<MyTarget api={api} data={data} session={session}/>
    :<p>{t('cycle.none')}</p>}
   </>}
  </div>;

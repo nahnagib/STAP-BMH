@@ -13,6 +13,7 @@ import {Fragment,useEffect,useRef,useState} from 'react';
 import {useT} from '../i18n.js';
 import {useUnsavedChanges} from '../ux.js';
 import {Chip,Flags,Notice,useAction,ConfirmButton,py} from './common.js';
+import {KvTable,MonthTable} from './xl-blocks.js';
 import {D,fixed,cmp,absD,mul,div} from '../../lib/engine/decimal.mjs';
 import {variance,planFromInput,planWarnings} from '../../lib/engine/calc.mjs';
 import {balance,proportional} from '../../lib/engine/reconcile.mjs';
@@ -65,7 +66,7 @@ function TopBlocks({d,t,num,date,company,cy}){
   i.notes?.sentAt?t('split.send.sentAt',{date:date(i.notes.sentAt)}):null].filter(Boolean).join(' · ');
  const kv=[['plan',<bdi>{i.plan}</bdi>],['year',<bdi dir="ltr">{i.year}</bdi>],['company',company(i.company)],['channel',i.channel],['level',t('node.'+i.level)],['owner',i.owner?<bdi>{i.owner}</bdi>:'—'],['status',<Chip kind="scope" value={i.status}/>],['notes',notes||'—']];
  return <div className="xl-top">
-  <table className="xl-kv" aria-label={t('split.info.title')}><tbody>{kv.map(([k,v])=><tr key={k}><th scope="row">{t('split.info.'+k)}</th><td>{v}</td></tr>)}</tbody></table>
+  <KvTable rows={kv} label={t('split.info.title')}/>
   {s?<table className="xl-mini xl-season"><caption>{t('split.season.title')}{s.level&&s.level!=='COMPANY_CHANNEL'?<small className="sub"> · {t('split.season.level.'+s.level)}</small>:null}</caption>
    <thead><tr><th scope="col">{t('split.col.month')}</th><th scope="col" className="n">{t('split.col.pct')}</th></tr></thead>
    <tbody>{s.months.map(m=><tr key={m.month}><th scope="row">{t('month.'+m.month)}</th><td className="n">{num(fixed(D(m.pct),2),2)}</td></tr>)}</tbody>
@@ -390,9 +391,7 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,onGo,root
   <section className="xl-months" aria-live="polite">
    <h3>{selRow?<>{t('split.month.of')} <bdi>{selRow.name}</bdi></>:<>{t('split.month.scope')} <bdi>{d.node.name}</bdi></>}{selRow?<button className="link small" onClick={()=>setSel(null)}>{t('split.month.whole')}</button>:null}</h3>
    {selDirty?<p className="sub">{t('split.month.saved')}</p>:null}
-   {mon?.months?<table className="xl-mini"><thead><tr><th scope="col">{t('split.col.month')}</th><th scope="col" className="n">{t('split.col.pct')}</th><th scope="col" className="n">{t('split.col.volume')} ({unit})</th><th scope="col" className="n">{t('split.col.value')} ({cur})</th></tr></thead>
-    <tbody>{mon.months.map(m=><tr key={m.month}><th scope="row">{t('month.'+m.month)}</th><td className="n">{m.pct===null?'—':num(fixed(D(m.pct),2),2)}</td><td className="n">{fmt(m.volume,vdp)}</td><td className="n">{fmt(m.value)}</td></tr>)}</tbody>
-    <tfoot><tr><th scope="row">{t('alloc.total')}</th><td className="n">{num('100',2)}</td><td className="n">{fmt(mon.total.volume,vdp)}</td><td className="n">{fmt(mon.total.value)}</td></tr></tfoot></table>
+   {mon?.months?<MonthTable months={mon.months} total={mon.total} unit={unit} cur={cur} fmt={fmt} vdp={vdp}/>
    :<p className="sub">{t('split.month.none.'+(mon?.note||'NO_TARGET'))}</p>}
   </section>
 

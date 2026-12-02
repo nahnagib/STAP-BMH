@@ -34,7 +34,7 @@ export async function smoke(base,logins,{budget=BUDGET_MS}={}){
     if(c){const base='cycles/'+c.id,exec=['CCO','CFO','CEO'].includes(role);
      await call(page,base);const scopes=await call(page,base+'/scopes');
      for(const x of (Array.isArray(scopes)?scopes:[]).slice(0,4))await call(page,`${base}/scopes/${x.id}`);
-     for(const e of ['approvals','dashboard','forecasts','monthly?level=team'])await call(page,`${base}/${e}`);
+     for(const e of ['approvals','dashboard','forecasts','monthly?level=team','targets'])await call(page,`${base}/${e}`);   // targets: D-94
      if(role!=='Team Leader')await call(page,base+'/audit');
      if(role==='Admin'||role==='Director'||exec)await call(page,base+'/workforce');
      if(role==='Admin'||exec){await call(page,base+'/matrix');await call(page,base+'/gate');await call(page,base+'/approve');}   // D-92

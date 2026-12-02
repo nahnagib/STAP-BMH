@@ -334,3 +334,39 @@ tr.xl-focus>*{outline:2px solid var(--ps-color-accent);outline-offset:-2px}
 .ap-owner-sum{list-style:none}.ap-owner-sum::-webkit-details-marker{display:none}
 .ap-owner-sum::before{content:'▸';color:var(--ps-color-muted-text)}details[open]>.ap-owner-sum::before{content:'▾'}
 [dir=rtl] .ap-owner-sum::before{content:'◂'}
+/* D-94: Monthly Targets / My Target — list of my scope and people beside the sheet; 12-month bars */
+.mt{display:flex;flex-direction:column;gap:10px}
+.mt-bar-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.mt-layout{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:16px;align-items:start}
+.mt-list{border:1px solid var(--ps-color-border,#d9dee5);border-radius:8px;background:var(--ps-color-surface);padding:8px;max-height:calc(100vh - 220px);overflow:auto;position:sticky;top:8px}
+.mt-list h3{margin:6px 4px 4px;font-size:13px}.mt-list h4{margin:8px 4px 2px;font-size:12px;color:var(--ps-color-muted-text);font-weight:600}
+.mt-list ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.mt-item{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;padding:5px 8px;border:1px solid transparent;border-radius:6px;background:none;text-align:start;cursor:pointer;font:inherit;color:inherit;min-height:0}
+.mt-item:hover{background:var(--ps-color-surface-2,#f2f4f7)}.mt-item.on{border-color:var(--ps-color-accent);background:color-mix(in srgb,var(--ps-color-accent) 8%,var(--ps-color-surface))}
+.mt-name{display:flex;flex-direction:column;min-width:0}.mt-name small{color:var(--ps-color-muted-text);font-size:11.5px}
+.mt-item .n{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;font-size:12.5px}
+.mt-search{width:100%;margin:2px 0 6px}
+.mt-main{min-width:0;display:flex;flex-direction:column;gap:8px}.mt-who{margin:0;font-size:15px}
+.mt-sheet{display:flex;flex-direction:column;gap:12px}
+.mt-heads{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:flex-end}
+.mt-head{display:flex;flex-direction:column;gap:2px}.mt-head>span{font-size:12px;color:var(--ps-color-muted-text)}
+.mt-head strong{font-size:22px;font-variant-numeric:tabular-nums}.mt-head strong small{font-size:12px;font-weight:500;color:var(--ps-color-muted-text)}
+.mt-head .n,.mt-chart .mt-val{direction:ltr;unicode-bidi:isolate}
+.mt-export{margin-inline-start:auto}
+.mt-top{flex-wrap:wrap}.mt-top .xl-kv{flex:0 1 380px}
+.mt-chart{margin:0;flex:1 1 420px;min-width:300px}.mt-chart figcaption{font-weight:700;font-size:12.5px;margin-bottom:4px}
+.mt-bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(26px,1fr));gap:4px;height:180px;align-items:stretch}
+.mt-bar{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+.mt-bar .mt-val{font-size:10.5px;color:var(--ps-color-muted-text);white-space:nowrap}
+.mt-col{flex:1;width:100%;display:flex;align-items:flex-end;background:var(--ps-color-surface-2,#f4f6f8);border-radius:3px}
+.mt-col span{display:block;width:100%;background:color-mix(in srgb,var(--ps-color-accent) 30%,var(--ps-color-surface));border-radius:3px 3px 0 0;min-height:1px}
+.mt-bar.hi .mt-col span{background:var(--ps-color-accent)}.mt-bar.hi small{font-weight:700}
+.mt-bar small{font-size:11px;white-space:nowrap}
+.xl-mini tr.xl-hi th,.xl-mini tr.xl-hi td{background:color-mix(in srgb,var(--ps-color-accent) 10%,var(--ps-color-surface));font-weight:600}
+.mt-locked{border:1px solid var(--ps-color-border,#d9dee5);border-inline-start:4px solid var(--ps-color-muted-text);border-radius:8px;padding:14px 16px;background:var(--ps-color-surface);display:flex;flex-direction:column;gap:6px;max-width:860px}
+.mt-locked h2{margin:0;font-size:17px;display:flex;align-items:center;gap:8px}.mt-locked p{margin:0}
+.mt-history{display:flex;flex-direction:column;gap:6px}.mt-history h3{margin:4px 0;font-size:14px}
+.mt-history .xl-kv{flex:none;align-self:flex-start;min-width:360px}
+.mt-history .xl-kv td{text-align:end;min-width:120px}
+@media(max-width:1000px){.mt-layout{grid-template-columns:1fr}.mt-list{position:static;max-height:260px}.mt-bars{height:150px}.mt-bar .mt-val{display:none}}
+.mt .n{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}

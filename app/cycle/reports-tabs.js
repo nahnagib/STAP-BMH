@@ -1,6 +1,6 @@
 'use client';
-// Phase E screens: dashboard (§24), monthly targets by level (§21), audit trail (§22), and a salesperson's own
-// targets (§23). Real data only: every series comes from the server's employee-level rows.
+// Phase E screens: dashboard (§24), monthly targets by level (§21) and the audit trail (§22). A salesperson's own
+// targets are on My Target (targets-page.js, D-94). Real data only: every series comes from the server's employee-level rows.
 import {useEffect,useState} from 'react';
 import {useT} from '../i18n.js';
 import {Notice,Num,useAction,py} from './common.js';
@@ -72,17 +72,4 @@ export function AuditTab({api,data}){
    <tbody>{r.rows.map(x=><tr key={x.id}><td>{date(x.created_at)}</td><td>{x.actor_name} ({roleName(x.acting_role)})</td><td><code>{x.action}</code></td><td>{x.entity_type}</td><td>{x.plan_version??''}</td><td>{x.comment||''}</td>
     <td><details><summary>JSON</summary><pre className="json">{JSON.stringify({before:x.before,after:x.after},null,1)}</pre></details></td></tr>)}</tbody></table></div>:null}
  </div></section>;
-}
-export function MineTab({api,data}){
- const {t}=useT(),act=useAction(),c=data.cycle,[r,setR]=useState(null);
- useEffect(()=>{act.run(async()=>setR(await api(`cycles/${c.id}/mine`)));},[c.id]);
- if(!r)return <Notice error={act.error}/>;
- if(!r.rows.length)return <p>{t('mine.none')}</p>;
- return <div className="stack">{r.rows.map((x,i)=><section key={i} className="panel"><div className="panel-head"><h2>{x.name} · {t('company.'+x.company)} {x.channel}</h2></div><div className="panel-body stack">
-  <div className="kpis"><div className="kpi"><span>{t('kpi.actual2025',{y:py(t,c.period,r.year-2)})}</span><strong><Num v={x.history.actual2025} cycle={c.config}/></strong></div>
-   <div className="kpi"><span>{t('kpi.closed',{y:py(t,c.period,r.year-1)})}</span><strong><Num v={x.history.closed} cycle={c.config}/></strong></div>
-   {x.forecast!==undefined?<div className="kpi"><span>{t('kpi.forecast',{y:py(t,c.period,r.year)})}</span><strong><Num v={x.forecast} cycle={c.config}/></strong></div>:null}
-   <div className="kpi"><span>{t('mine.annual')}</span><strong>{x.annual?<Num v={x.annual.value} cycle={c.config}/>:t('monthly.notFinal')}</strong></div></div>
-  {x.months.length?<div className="table-wrap"><table><thead><tr>{x.months.map(m=><th key={m.month}>{t('month.'+m.month)}</th>)}</tr></thead><tbody><tr>{x.months.map(m=><td key={m.month}><Num v={m.value} cycle={c.config}/></td>)}</tr></tbody></table></div>:null}
- </div></section>)}</div>;
 }
