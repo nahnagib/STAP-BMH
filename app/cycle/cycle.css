@@ -197,3 +197,30 @@ button.link.small{font-size:12px}
 .plans-panel .inline-edit{display:inline-flex;gap:var(--ps-space-2);align-items:center}
 .plans-panel dialog .dialog-body{display:grid;gap:var(--ps-space-3)}
 .cycle .plan-pick{display:flex;align-items:center;gap:var(--ps-space-2)}
+/* Admin setup wizard (D-93, setup-wizard.js) */
+.wizard .wiz-rail{list-style:none;margin:0 0 var(--ps-space-3,12px);padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.wiz-rail button{width:100%;display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--ps-color-border,#d9dee5);border-radius:10px;background:var(--ps-color-surface);text-align:start;font-size:13px;color:var(--ps-color-text);cursor:pointer}
+.wiz-rail button:disabled{cursor:default;opacity:.6}
+.wiz-rail li.active button{border-color:var(--ps-color-accent,#2f6fdf);box-shadow:0 0 0 1px var(--ps-color-accent,#2f6fdf)}
+.wiz-label{flex:1;line-height:1.25}
+.wiz-mark{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:12px;background:var(--ps-color-canvas,#eef1f5)}
+.tone-good .wiz-mark{background:color-mix(in srgb,var(--ps-color-success) 28%,transparent)}
+.tone-bad .wiz-mark{background:color-mix(in srgb,var(--ps-color-alert) 22%,transparent)}
+.tone-warn .wiz-mark{background:color-mix(in srgb,var(--ps-color-watch) 30%,transparent)}
+.tone-info .wiz-mark{background:color-mix(in srgb,var(--ps-color-accent) 22%,transparent)}
+.wiz-flag{flex:none;font-weight:700;color:var(--ps-color-alert)}.tone-warn .wiz-flag{color:var(--ps-color-watch)}
+.wiz-step h3{margin:0 0 var(--ps-space-2,8px);font-size:16px}
+.wiz-step>.panel{box-shadow:none}
+.wiz-status{padding:8px 12px;margin-bottom:var(--ps-space-3,12px);border-inline-start:4px solid var(--ps-color-border);background:var(--ps-color-surface-2,#f4f6f9);border-radius:6px}
+.wiz-status ul{margin:4px 0 0;padding-inline-start:18px}
+.wiz-status.tone-good{border-inline-start-color:var(--ps-color-success)}.wiz-status.tone-bad{border-inline-start-color:var(--ps-color-alert)}
+.wiz-status.tone-warn{border-inline-start-color:var(--ps-color-watch)}.wiz-status.tone-info{border-inline-start-color:var(--ps-color-accent)}
+.wiz-more{margin-top:var(--ps-space-3,12px)}.wiz-more>summary{cursor:pointer;font-weight:600;padding:6px 0}
+.wiz-summary{list-style:none;padding:0;margin:0 0 var(--ps-space-3,12px);display:flex;flex-direction:column;gap:6px}
+.wiz-summary li{display:grid;grid-template-columns:24px max-content 1fr;gap:10px;align-items:center}
+.linklike{background:none;border:0;padding:0;color:var(--ps-color-accent);font-weight:600;cursor:pointer;text-decoration:underline}
+.wiz-nav{display:flex;justify-content:space-between;gap:8px;margin-top:var(--ps-space-4,16px);padding-top:var(--ps-space-3,12px);border-top:1px solid var(--ps-color-border,#d9dee5)}
+.wiz-season td.num,.wiz-season th.num{text-align:end;font-variant-numeric:tabular-nums}
+@media (max-width:1100px){.wizard .wiz-rail{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:560px){.wizard .wiz-rail{grid-template-columns:1fr}.wiz-summary li{grid-template-columns:24px 1fr}.wiz-summary li .sub{grid-column:2}}
+.matrix td small.sub{display:block}

@@ -25,7 +25,7 @@ const fromCycle=c=>({historicalCutoffDate:c.historicalCutoff,lookbackDays:String
 const fromSuggestion=s=>({historicalCutoffDate:s.historicalCutoffDate,lookbackDays:String(s.lookbackDays),probationMonths:String(s.probationMonths),effectiveMonthsPolicy:s.effectiveMonthsPolicy,
  Junior:s.gradeWeights.Junior,Mid:s.gradeWeights.Mid,Senior:s.gradeWeights.Senior,tolerance:s.tolerance,currency:s.currency,referenceYears:s.referenceYears.join(', '),varianceJustificationPct:s.varianceJustificationPct,referenceGrowthPct:s.referenceGrowthPct});
 const same=(a,b)=>{const x=String(a??'').trim(),y=String(b??'').trim();return x===y||(x!==''&&y!==''&&!isNaN(Number(x))&&Number(x)===Number(y));};
-function Config({api,data,onChange}){
+export function Config({api,data,onChange}){
  const {t,date}=useT(),act=useAction(),c=data.cycle,editable=['DRAFT','ADMIN_SETUP'].includes(c.status);
  const [f,setF]=useState(fromCycle(c)),[sug,setSug]=useState(null);
  useEffect(()=>{act.run(async()=>{const r=await api(`cycles/${c.id}/suggestions`);setSug(fromSuggestion(r.config.suggested));});},[c.id,c.version]);

@@ -14,6 +14,7 @@ import ApprovePage from './approve-page.js';
 import ControlTower from './tower-page.js';
 import {DashboardTab,MonthlyTab,AuditTab,MineTab} from './reports-tabs.js';
 import SetupGuide from './setup-guide.js';
+import SetupWizard from './setup-wizard.js';
 import Stepper from '../stepper.js';
 import HomeTab,{WaitingScreen} from './home-tab.js';
 import TeamTab from './team-tab.js';
@@ -23,7 +24,7 @@ import './cycle.css';
 
 const STEPS=['ADMIN_SETUP','WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW','ADMIN_REVIEW','PENDING_CCO','PENDING_CFO','PENDING_CEO','FINALIZED'];
 export const TABS_BY_ROLE={
- Admin:['dashboard','tower','setup','matrix','workforce','allocation','reviews','monthly','audit'],
+ Admin:['wizard','dashboard','tower','setup','matrix','workforce','allocation','reviews','monthly','audit'],
  Director:['dashboard','workforce','allocation','submit','reviews','monthly','audit'],
  'Sales Manager':['dashboard','allocation','submit','reviews','monthly','audit'],
  'Team Leader':['dashboard','allocation','submit','reviews','monthly'],
@@ -78,13 +79,16 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
   // D-85: before a field user's target is published, the waiting screen and nothing else
   :field&&!c.targetPublished?<WaitingScreen/>:<>
    {field?<Stepper steps={steps} onGo={go}/>
+    :tab==='wizard'&&session.role==='Admin'?null   // D-93: the wizard is its own stepper
     :<ol className="stepper" aria-label={t('app.cycle')}>{STEPS.map((s,i)=><li key={s} className={i<idx?'done':i===idx?'current':''} aria-current={i===idx?'step':undefined}>{t('status.'+s)}</li>)}</ol>}
-   {session.role==='Admin'&&c.status==='ADMIN_SETUP'&&['dashboard','setup'].includes(tab)
+   {tab==='wizard'&&session.role==='Admin'?null
+   :session.role==='Admin'&&c.status==='ADMIN_SETUP'&&['dashboard','setup'].includes(tab)
     ?<SetupGuide api={api} data={data} onOpen={setTab} onAccounts={()=>onAdminSetup?.('accounts')} onChange={refresh}/>
     :field?null:<div className="notice next-step" role="status"><strong>{t('next.title')}:</strong> {nextStep(t,session.role,c.status)}</div>}
    {/* field roles move with the sidebar menu; the Admin keeps the old tabs as "Advanced" and the executives as secondary views until slices 7–8 */}
-   {tabs.length>1&&!field?<div className="tabs" role="tablist" aria-label={session.role==='Admin'?t('menu.advanced'):undefined}>{session.role==='Admin'?<span className="tabs-label">{t('menu.advanced')}:</span>:null}{tabs.filter(k=>k!=='tower').map(k=><button key={k} role="tab" aria-selected={tab===k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t('tab.'+k)}</button>)}</div>:null}
-   {tab==='setup'?<SetupTab api={api} data={data} onChange={refresh}/>
+   {tabs.length>1&&!field?<div className="tabs" role="tablist" aria-label={session.role==='Admin'?t('menu.advanced'):undefined}>{session.role==='Admin'?<span className="tabs-label">{t('menu.advanced')}:</span>:null}{tabs.filter(k=>k!=='tower'&&k!=='wizard').map(k=><button key={k} role="tab" aria-selected={tab===k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t('tab.'+k)}</button>)}</div>:null}
+   {tab==='wizard'&&session.role==='Admin'?<SetupWizard api={api} data={data} session={session} onChange={refresh} onTab={setTab} onAdminSetup={onAdminSetup}/>
+   :tab==='setup'?<SetupTab api={api} data={data} onChange={refresh}/>
    :tab==='matrix'?<MatrixTab api={api} data={data} session={session} onChange={refresh}/>
    // D-86: the director's My Team; the Admin keeps the detailed page under "Advanced"
    :tab==='workforce'&&session.role==='Director'?<TeamTab api={api} data={data} session={session} onChange={refresh} onGo={go} focus={focusOn('team')}/>
