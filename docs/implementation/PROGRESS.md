@@ -225,3 +225,9 @@ Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test 
 - Verified: lint OK · `npm test` 244/244 · build OK · screenshots `s4-split-director-*` (EN/AR 1440/900) and `s4-split-seniormanager-*` on UAT 4315 (Mohamed's MAJAL-B2C split left over-allocated there for testers); test accounts on 4315 disabled again.
 - Next: slice 5 — Submit (pre-flight checklist page; move Submit off the split page).
 - Open: business to confirm a reason is required again for far rows (D-88 partly reverses D-72; switch `farReasonRequired`); "no target" text for a Senior Manager names the Admin when the director is outside their view (pre-existing).
+
+## UX redesign — slice 5: Submit page (2026-12-02) ✅ (commit 315e97f, D-90)
+- Done: Submit page for Director / Senior Manager / Manager (`app/cycle/submit-tab.js`) from `GET scopes/:node/preflight` (`lib/cycle/preflight.mjs` = the shared submit check + where to fix each problem); team item with names, Fix-it deep links (Split row / My Team person / Reviews), disabled button with reason, confirmation naming the reviewer; Submit removed from Split ("Next: Submit"); stepper Submit step + Home button.
+- Verified: lint OK · `npm test` 249/249 (smoke re-run after the final build) · build OK · screenshots `s5-submit-director-*` (EN/AR 1440/900) on UAT 4315; test accounts disabled again.
+- Next: slice 6 — Reviews (problems-first review page).
+- Open: the "team" item is blocking (D-83 rule, not new); the stepper still labels Submit "Locked" while Split is current even though the page opens (reason shown).
