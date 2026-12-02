@@ -12,7 +12,7 @@ import {CheckCircle2,AlertTriangle,XCircle,CornerUpLeft,Clock} from 'lucide-reac
 import {useT} from '../i18n.js';
 import {useConfirm,usePageParam} from '../ux.js';
 import {Chip,Notice,useAction} from './common.js';
-import PlanningTable from './planning-table.js';
+import SplitScreen from './split-screen.js';
 import {SendBack,Timeline} from './approval-bits.js';
 import {lydPlain,lydShort} from '../../lib/format.mjs';
 import {reviewState,reviewMarks,problemWords,sendBackDraft} from '../../lib/ux/flow.mjs';
@@ -38,9 +38,9 @@ function Count({p}){
 
 function Review({api,c,session,nodeId,onBack,onChange}){
  const {t,date,company,locale,num}=useT(),act=useAction(),[ui,confirm]=useConfirm();
- const [r,setR]=useState(null),[all,setAll]=useState(false),[dlg,setDlg]=useState(false),[gridNode,setGridNode]=useState(nodeId);
+ const [r,setR]=useState(null),[all,setAll]=useState(false),[dlg,setDlg]=useState(false);
  const load=async()=>{const x=await api(`cycles/${c.id}/reviews/${nodeId}`);setR(x);return x;};
- useEffect(()=>{setR(null);setGridNode(nodeId);act.run(load);},[nodeId,c.version]);
+ useEffect(()=>{setR(null);act.run(load);},[nodeId,c.version]);
  if(!r)return act.error?<><button className="link back" onClick={onBack}>← {t('rv.back')}</button><Notice error={act.error}/></>:<p className="sub">{t('common.loading')}</p>;
  const cur=r.cycle.currency||'LYD',st=reviewState(r),marks=reviewMarks(r.problems);
  const words={say:t,locale,company,short:v=>lydShort(v),pct:v=>v===null||v===undefined?'—':`${Number(v)>0?'+':''}${num(v,1)}%`,cur};
@@ -77,7 +77,7 @@ function Review({api,c,session,nodeId,onBack,onChange}){
 
   <Timeline items={r.timeline}/>
   {/* their total against what I gave them */}
-  {r.comparison.length?<section className="rv-compare"><h3>{t('rv.cmp.title')}</h3><div className="table-wrap"><table className="xl-mini rv-cmp">
+  {r.comparison.length?<section className="rv-compare"><h3>{t('rv.cmp.title')} <Chip kind="scope" value={r.scope.status}/>{r.canAct?<small className="sub"> · {t('rv.waitingYou')}</small>:null}</h3><div className="table-wrap"><table className="xl-mini rv-cmp">
    <thead><tr><th scope="col">{t('rv.cmp.cell')}</th><th scope="col" className="n">{t('rv.cmp.given')} ({cur})</th><th scope="col" className="n">{t('rv.cmp.total')} ({cur})</th><th scope="col" className="n">{t('rv.cmp.diff')}</th>
     <th scope="col" className="n">{t('rv.cmp.growth')}</th><th scope="col" className="n">{t('rv.cmp.vsF')}</th><th scope="col">{t('rv.cmp.biggest')}</th></tr></thead>
    <tbody>{r.comparison.map(x=>{const off=x.difference!==null&&Number(x.difference)!==0;return <tr key={x.cell}>
@@ -87,9 +87,9 @@ function Review({api,c,session,nodeId,onBack,onChange}){
     <td className="rv-moves">{x.biggest.length?x.biggest.map(m=><span key={m.node} className="rv-move" title={t('submit.exact',{amount:lydPlain(m.plan),cur})}><bdi>{m.name}</bdi> <Pct v={m.pct}/></span>):<span className="sub">—</span>}</td></tr>;})}</tbody>
   </table></div></section>:null}
 
-  {/* the same grid as Split Target, read-only, problems marked */}
+  {/* split-redesign Part 6: the same table and trend as Split my target, read-only (drill-down by name), problems marked */}
   <section className="rv-grid"><h3>{t('rv.grid')}</h3>
-   <PlanningTable key={gridNode+'|'+r.scope.version} api={api} cycleId={c.id} nodeId={gridNode} role={session.role} readOnly marks={marks} hideHead={gridNode===nodeId} onOpen={setGridNode}/></section>
+   <SplitScreen key={nodeId+'|'+r.scope.version} api={api} cycleId={c.id} session={session} start={nodeId} readOnly marks={marks}/></section>
   {dlg?<SendBack name={r.node.holder||r.node.name} plan={r.node.name} draft={sendBackDraft(r,words)} busy={act.busy} onSend={sendBack} onClose={()=>setDlg(false)}/>:null}
  </section>;
 }

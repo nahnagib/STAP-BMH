@@ -384,19 +384,6 @@ tr.xl-focus>*{outline:2px solid var(--ps-color-accent);outline-offset:-2px}
 .sv-tools .search{max-width:180px}
 .sv-grid .sv-sub{display:block;padding:0 8px 3px;font-size:11px;color:var(--xl-grey-ink);text-align:right;direction:ltr;white-space:nowrap}
 .sv-grid td.xl-lock .sv-sub{padding:0}
-.sv-trend{display:flex;flex-direction:column;gap:8px}
-.sv-trend-head{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
-.sv-trend-head h3{margin:0;font-size:15px}
-.sv-trend .seg{display:inline-flex;border:1px solid var(--ps-color-border);border-radius:6px;overflow:hidden}
-.sv-trend .seg button{border:0;border-radius:0;padding:3px 10px;background:var(--ps-color-surface)}
-.sv-trend .seg button.active{background:var(--ps-color-accent);color:var(--ps-color-on-accent)}
-.sv-trend-body{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
-.sv-chart{margin:0;flex:1 1 320px;max-width:520px}
-.sv-chart svg{width:100%;height:160px;background:var(--ps-color-surface);border:1px solid var(--ps-color-border);border-radius:6px}
-.sv-chart .axis{stroke:var(--ps-color-border);stroke-width:1}
-.sv-chart .line{stroke:var(--ps-color-accent);stroke-width:2;vector-effect:non-scaling-stroke}
-.sv-chart .dot{fill:var(--ps-color-accent)}
-.sv-chart .lbl{font-size:9px;fill:var(--ps-color-muted-text)}
 .sv-season{max-width:520px}
 .sv-season .panel-head{display:flex;align-items:center;gap:10px}
 .sv-season .sv-pct{min-width:70px;width:80px}
@@ -410,3 +397,32 @@ tr.xl-focus>*{outline:2px solid var(--ps-color-accent);outline-offset:-2px}
 .sv-ask .actions{display:flex;gap:8px}
 .sv-roles{display:inline-flex;align-items:center;gap:6px;font-size:13px;margin-top:4px}
 .sv-roles select{min-width:240px}
+/* Monthly trend, full width (split-redesign Part 1.4, D-104): chart and months-as-columns table share the columns */
+.mtr{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;align-self:stretch}
+.mtr-head{display:flex;flex-wrap:wrap;align-items:center;gap:12px;width:100%}
+.mtr-head .grow{flex:1}
+.mtr-head h3{margin:0;font-size:15px}
+.mtr .seg{display:inline-flex;border:1px solid var(--ps-color-border);border-radius:6px;overflow:hidden}
+.mtr .seg button{border:0;border-radius:0;padding:3px 12px;background:var(--ps-color-surface);min-height:0}
+.mtr .seg button.active{background:var(--ps-color-accent);color:var(--ps-color-on-accent)}
+.mtr-legend{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ps-color-neutral-text)}
+.mtr-key{display:inline-block;width:14px;height:10px;margin-inline-start:8px}
+.mtr-key.plan{background:var(--ps-color-accent);opacity:.75}
+.mtr-key.last{height:0;border-top:2px dashed var(--ps-color-last-year)}
+.mtr-scroll{width:100%;min-width:0;max-width:100%;overflow-x:auto}
+.mtr-body{position:relative;background:var(--ps-color-surface);border:1px solid var(--ps-color-border);border-radius:8px;padding:6px 0 0}
+.mtr-chart{display:block}
+.mtr-grid{stroke:var(--ps-color-border);stroke-width:1}
+.mtr-axis{font-size:11px;fill:var(--ps-color-muted-text)}
+.mtr-bar{fill:var(--ps-color-accent);opacity:.72}
+.mtr-bar.on{opacity:1}
+.mtr-last{stroke:var(--ps-color-last-year);stroke-width:1.5;stroke-dasharray:5 4}
+.mtr-last-dot{fill:var(--ps-color-last-year)}
+.mtr-tip{position:absolute;top:8px;z-index:4;width:180px;display:flex;flex-direction:column;gap:2px;padding:6px 10px;font-size:12px;background:var(--ps-color-surface);border:1px solid var(--ps-color-border);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.12);pointer-events:none}
+.mtr-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:11px;font-variant-numeric:tabular-nums}
+.mtr-table th,.mtr-table td{padding:4px 3px;border-top:1px solid var(--ps-color-border);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mtr-table thead th{font-weight:600;color:var(--ps-color-neutral-text)}
+.mtr-table .mtr-rowh{position:sticky;inset-inline-start:0;z-index:1;text-align:start;white-space:normal;padding-inline-start:8px;background:var(--ps-color-surface);font-weight:600}
+.mtr-table .mtr-total{font-weight:700;background:var(--ps-color-muted-bg)}
+.mtr-table .on{background:var(--ps-color-accent-bg)}
+.sv{min-width:0;max-width:100%}.sv>*{min-width:0;max-width:100%}

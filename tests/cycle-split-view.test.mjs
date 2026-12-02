@@ -166,3 +166,17 @@ test('send again: the warning lists only the changed rows; Cancel changes nothin
  // nothing changed → nothing to send
  const again=await W.post(`split/${N.b2b.id}/send`,{confirm:true},S.Mustapha);assert.equal(again.status,409);assert.equal(again.body.details.code,'NOTHING_CHANGED');
 });
+
+// ------------------------------------------------------------------ D-104: the full-width monthly trend
+test('trend: "Both" adds the cells up exactly; last year\'s actual by month, months after the cutoff missing (not 0)', async()=>{
+ const v=await view(null,S.Mustapha);
+ const cells=v.bars.map(b=>v.trend[b.cell]),all=v.trend.ALL;
+ assert.ok(all?.months,'a Both series when the user owns two cells');
+ assert.equal(Number(all.total.value).toFixed(2),cells.reduce((s,x)=>s+Number(x.total.value),0).toFixed(2));
+ assert.equal(all.months.reduce((s,m)=>s+Math.round(Number(m.pct)*100),0),10000,'% adds up to 100.00');
+ if(new Set(v.cells.map(c=>c.unit)).size>1)assert.equal(all.total.volume,null,'two units: no total volume');
+ else assert.equal(Number(all.total.volume).toFixed(2),cells.reduce((s,x)=>s+Number(x.total.volume),0).toFixed(2),'one unit: volumes add up');
+ for(const id of [...v.bars.map(b=>b.cell),'ALL']){const ly=v.lastYear[id];assert.equal(ly.year,2026);assert.equal(ly.months.length,12);}
+ const ly=v.lastYear.ALL.months;
+ assert.ok(Number(ly[0].value)>0,'January 2026 has sales');assert.equal(ly[11].value,null,'December 2026 is not loaded yet: missing, not 0');
+});

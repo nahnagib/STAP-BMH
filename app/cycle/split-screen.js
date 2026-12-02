@@ -14,6 +14,7 @@ import {D,fixed,cmp,absD,mul,div,sum} from '../../lib/engine/decimal.mjs';
 import {variance,planWarnings} from '../../lib/engine/calc.mjs';
 import {balance} from '../../lib/engine/reconcile.mjs';
 import {barState} from '../../lib/ux/flow.mjs';
+import MonthlyTrend from './monthly-trend.js';
 
 const AUTOFILL=['USE_FORECAST','PROPORTIONAL_FORECAST','PROPORTIONAL_HISTORY','EQUAL'];
 const dec=s=>s===null||s===undefined||s===''?null:typeof s==='bigint'?s:D(s);
@@ -29,17 +30,6 @@ function NumberInput({value,onChange,dp,label,onNegative,disabled}){
 function Menu({label,children,disabled}){
  const ref=useRef(null);
  return <details className={'menu'+(disabled?' disabled':'')} ref={ref}><summary aria-disabled={disabled||undefined}>{label} ▾</summary><div className="menu-pop" onClick={e=>{if(e.target.closest('[data-close]'))ref.current.open=false;}}>{children}</div></details>;
-}
-// Value by month as a small line chart (display only: the numbers are the server's trend).
-export function TrendChart({months,label,fmt}){
- const {t}=useT(),vals=months.map(m=>Number(m.value)||0),max=Math.max(1,...vals),W=360,H=120,P=18,step=months.length>1?(W-2*P)/(months.length-1):0;
- const pts=vals.map((v,i)=>[P+i*step,H-P-(v/max)*(H-2*P)]);
- return <figure className="sv-chart"><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} preserveAspectRatio="none">
-  <line x1={P} y1={H-P} x2={W-P} y2={H-P} className="axis"/>
-  <polyline points={pts.map(p=>p.join(',')).join(' ')} className="line" fill="none"/>
-  {pts.map((p,i)=><circle key={i} cx={p[0]} cy={p[1]} r="3" className="dot"><title>{`${t('month.'+months[i].month)}: ${fmt(months[i].value)}`}</title></circle>)}
-  {months.map((m,i)=><text key={m.month} x={P+i*step} y={H-4} textAnchor="middle" className="lbl">{t('month.'+m.month)}</text>)}
- </svg></figure>;
 }
 
 // D-101: the seasonality of one row (person / team) in one company-channel: 12 months in %, the live total, Save only
@@ -75,21 +65,30 @@ function SeasonPanel({row,cells,cellName,months,tolerance,editable,busy,onSave,o
 }
 
 const seasonList=m=>Object.entries(m).map(([k,pcts])=>{const [child,cell]=k.split('|');return {child,cell,pcts:pcts===null?null:pcts.map(v=>v===''?'0':v)};});
-export default function SplitScreen({api,cycleId,session,onGo,start=null}){
+// readOnly (Reviews, split-redesign Part 6): the same screen without editing, Send or the draft; `marks` (reviewMarks of
+// the server's problems, node id → red | amber | path) colour the rows and add a "Problems only" filter.
+export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnly=false,marks=null}){
  const {t,num,company,grade,locale,date}=useT(),act=useAction(),rtl=locale==='ar';
  const [node,setNode]=useState(start),[d,setD]=useState(null),[draft,setDraft]=useState({}),[notes,setNotes]=useState({});
- const [q,setQ]=useState(''),[saving,setSaving]=useState(null),[trend,setTrend]=useState(null),[trendCell,setTrendCell]=useState(null);
+ const [q,setQ]=useState(''),[saving,setSaving]=useState(null),[trend,setTrend]=useState(null),[problemsOnly,setProblemsOnly]=useState(false);
  const [preview,setPreview]=useState(null),[season,setSeason]=useState(null),[seasonDraft,setSeasonDraft]=useState(null);
  const [seasonDrafts,setSeasonDrafts]=useState({}),[ask,setAsk]=useState(null),[actAsk,setActAsk]=useState(null);   // + D-103: act for a level without an owner   // D-102: seasonality kept on the screen after a send; the overwrite question
  const saveRef=useRef(null);
  // D-102: after a send, changes stay a draft on this screen (kept in this browser) until "Send it to the team"
- const draftKey=id=>`stap.splitDraft.${cycleId}.${id}`;
+ const draftKey=id=>`stap.splitDraft.${cycleId}.${session?.user?.id||'-'}.${id}`;   // per person and view: never another user's draft
  const load=async(id=node)=>{const r=await api(`cycles/${cycleId}/split${id?'/'+id:''}`);setD(r);setTrend(null);setPreview(null);setSeason(null);setSeasonDraft(null);setAsk(null);setActAsk(null);
   let kept=null;if(r.view?.sent&&r.view.editable){try{kept=JSON.parse(localStorage.getItem(draftKey(r.view.id))||'null');}catch{}}
-  setDraft(kept?.draft||{});setNotes(kept?.notes||{});setSeasonDrafts(kept?.season||{});return r;};
+  // a kept draft only holds what still differs from the server (a copy left behind after a send shows nothing)
+  const same=(a,b)=>{try{return (a===''||a===null?null:fixed(D(String(a)),6))===(b===null||b===undefined?null:fixed(D(String(b)),6));}catch{return false;}};
+  const dr={};for(const [k,cells] of Object.entries(kept?.draft||{})){const row=r.rows?.find(x=>x.key===k);if(!row)continue;
+   for(const [cid,val] of Object.entries(cells))if(row.cells[cid]&&!same(val,row.cells[cid].plan?.value))dr[k]={...(dr[k]||{}),[cid]:val};}
+  const nt=Object.fromEntries(Object.entries(kept?.notes||{}).filter(([k,x])=>{const row=r.rows?.find(y=>y.key===k);return row&&(x||'')!==(row.justification||'');}));
+  const sd=Object.fromEntries(Object.entries(kept?.season||{}).filter(([k,x])=>{const [child,cid]=k.split('|');const row=r.rows?.find(y=>y.cells[cid]?.node===child);const cur=row?.cells[cid]?.season;
+   return cur&&(x===null?cur.custom:!cur.custom||x.map(v=>Number(v).toFixed(2)).join()!==cur.pcts.join());}));
+  setDraft(dr);setNotes(nt);setSeasonDrafts(sd);return r;};
  useEffect(()=>{act.run(()=>load(node));},[node,cycleId]);
  const nChanged=Object.values(draft).reduce((n,x)=>n+Object.keys(x).length,0)+Object.keys(notes).length+Object.keys(seasonDrafts).length,dirty=nChanged>0;
- const sentMode=!!(d?.view?.sent&&d.view.editable);
+ const sentMode=!!(d?.view?.sent&&d.view.editable&&!readOnly);
  useUnsavedChanges(dirty);
  // drafts save themselves 1.5 s after the last change
  useEffect(()=>{if(!dirty||sentMode)return;const h=setTimeout(()=>saveRef.current?.(),1500);return ()=>clearTimeout(h);},[draft,notes]);
@@ -101,7 +100,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null}){
   api(`cycles/${cycleId}/split/${d.view.id}/preview`,{method:'POST',data:{cells:cellsOf(draft),seasonality:list}}).then(r=>setTrend(r.trend)).catch(()=>{});},400);return ()=>clearTimeout(h);},[draft,seasonDraft,seasonDrafts]);
  if(!d)return <Notice error={act.error}/>;
  if(d.none)return <p>{t('alloc.noScope')}</p>;
- const cy=d.cycle,dp=cy.moneyDecimals??2,cur=cy.currency,v=d.view,ed=v.editable;
+ const cy=d.cycle,dp=cy.moneyDecimals??2,cur=cy.currency,v=d.view,ed=v.editable&&!readOnly;
  const fmt=(x,p=dp)=>x===null||x===undefined?'—':num(fixed(dec(x),p),p);
  const fmt0=x=>x===null||x===undefined?'—':num(fixed(dec(x),0),0);
  const pctTxt=x=>x===null||x===undefined?'—':`${cmp(x,0n)>0?'+':''}${num(fixed(x,1),1)}%`;
@@ -162,8 +161,10 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null}){
  const levelOf=r=>r.grade?grade(r.grade):t('node.'+r.type);
  // D-103 / D-89: the role of a level by its type — a manager level is run by a Senior Manager, a team by a Manager
  function roleOf(type){return t(type==='DIRECTOR'?'node.DIRECTOR':type==='MANAGER'?'alloc.role.MANAGER':'alloc.role.TEAM_LEADER');}
- const rows=d.rows.filter(r=>!q||r.name.toLowerCase().includes(q.toLowerCase()));
- const multi=d.cells.length>1,tc=trendCell&&d.cells.some(c=>c.id===trendCell)?trendCell:d.cells[0]?.id,tr=(trend||d.trend)?.[tc];
+ const markOf=r=>{if(!marks)return null;const ms=Object.values(r.cells).map(x=>marks[x.node]).filter(Boolean);return ms.includes('red')?'red':ms.includes('amber')?'amber':ms[0]||null;};
+ const nMarked=marks?d.rows.filter(markOf).length:0;
+ const rows=d.rows.filter(r=>(!q||r.name.toLowerCase().includes(q.toLowerCase()))&&(!problemsOnly||markOf(r)));
+ const multi=d.cells.length>1;
  const farOf=r=>planWarnings({value:rowPlan(r),forecast:dec(r.totals.forecast.value),closed:dec(r.totals.closed.value)},d.planWarning).filter(w=>w.code==='ABOVE'||w.code==='BELOW');
  const anyPlan=d.rows.some(r=>rowPlan(r)!==null),totalPlan=anyPlan?sum(bars.map(b=>b.distributed).filter(x=>x!==null)):null,totalF=dec(d.total.forecast.value);
  const own=d.path.at(-1);
@@ -177,7 +178,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null}){
    {d.path.length>1?<nav className="sv-crumbs" aria-label={t('sv.crumbs')}><ol>{d.path.map((p,i)=><li key={p.id}>{i<d.path.length-1?<button type="button" className="link" onClick={()=>open(p.id)}><bdi>{p.name}</bdi></button>:<strong aria-current="page"><bdi>{p.name}</bdi></strong>}{p.acting?<small className="sub"> ({t('sv.actingAs',{role:roleOf(p.type)})})</small>:null}</li>)}</ol></nav>:null}
   </header>
   {!v.mine?<div className="notice" role="status">{v.owner?t('sv.readOnly',{name:v.owner}):t('sv.readOnlyNobody')} · {t('sv.state.'+(v.sent?'SENT':d.rows.length&&d.bars.every(b=>b.status==='NOT_STARTED')?'NOT_OPENED':'WORKING'))}</div>:null}
-  {d.banner?<div className="notice warn sv-banner" role="alert"><strong>{t('sv.banner.title',{by:d.banner.by||'',date:date(d.banner.at)})}</strong>
+  {d.banner&&!readOnly?<div className="notice warn sv-banner" role="alert"><strong>{t('sv.banner.title',{by:d.banner.by||'',date:date(d.banner.at)})}</strong>
    <ul>{d.banner.changes.map((c,i)=><li key={i}>{c.valueChanged?t('sv.banner.value',{cell:`${company(c.company)} ${c.channel}`,old:fmt(c.old),new:fmt(c.new),cur}):null}{c.valueChanged&&c.season?' · ':''}{c.season?t('sv.banner.season',{cell:`${company(c.company)} ${c.channel}`}):null}</li>)}</ul>
    <span>{t('sv.banner.todo')}</span></div>:null}
   <Notice error={act.error} message={act.message}/>
@@ -200,6 +201,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null}){
      <span className="sb-progress" aria-hidden="true"><span style={{width:pc+'%'}}/></span></div>;})}</div>
    <div className="sv-tools">
     {ed?<Menu label={t('sv.fill')}>{AUTOFILL.map(m=><button key={m} data-close className="menu-item" disabled={act.busy} onClick={()=>runFill(m)}><strong>{t('assist.'+m)}</strong><small>{t('autofill.'+m,{y:year(-1)})}</small></button>)}</Menu>:null}
+    {marks?<label className={'rv-filter'+(problemsOnly?' on':'')}><input type="checkbox" checked={problemsOnly} onChange={e=>setProblemsOnly(e.target.checked)}/> {t('split.filter.problems')} ({nMarked})</label>:null}
     <input type="search" className="search" aria-label={t('sv.find')} placeholder={t('sv.find')} value={q} onChange={e=>setQ(e.target.value)}/>
     {ed?<span className="xl-save" role="status">{saving==='saving'?t('sv.saving'):dirty?t(sentMode?'sv.unsent':'sv.unsaved',{n:nChanged}):sentMode?'✓ '+t('sv.sentState'):'✓ '+t('sv.saved')}</span>:<span className="xl-save">🔒 {t('split.state.locked')}</span>}
     <button className="ghost small" disabled={act.busy} onClick={exportXlsx}>{t('sv.export')}</button>
@@ -227,8 +229,8 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null}){
     <th scope="col" className="n">{t('sv.col.vsF')}</th><th scope="col" className="xl-reason">{t('sv.col.reason')}</th><th scope="col">{t('sv.col.season')}</th>
    </tr></thead>
    <tbody>{rows.map(r=>{const far=farOf(r),plan=rowPlan(r),vf=variance(plan,dec(r.totals.forecast.value)).pct,notSplit=!ed&&plan===null;
-    return <tr key={r.key} className={'xl-row'+(far.length?' far':'')}>
-     <th scope="row" className="xl-person"><div className="name-text">{r.drill?<button type="button" className="link" onClick={()=>open(r.drill)}><bdi>{r.name}</bdi> ›</button>:<bdi>{r.name}</bdi>}
+    return <tr key={r.key} className={'xl-row'+(far.length?' far':'')+(markOf(r)?' mark-'+markOf(r):'')}>
+     <th scope="row" className="xl-person"><div className="name-text">{markOf(r)?<span className={'rv-dot rv-'+markOf(r)} role="img" aria-label={t('split.mark.'+markOf(r))} title={t('split.mark.'+markOf(r))}/>:null}{r.drill?<button type="button" className="link" onClick={()=>open(r.drill)}><bdi>{r.name}</bdi> ›</button>:<bdi>{r.name}</bdi>}
       <small className="row-status">{r.ownerless&&!r.acting?t('sv.ownerless')+' · ':''}{r.acting?t('sv.actingBy',{name:r.acting.name||''})+' · ':''}{t('sv.state.'+r.state)}</small></div></th>
      <td>{levelOf(r)}</td><td>{r.companies.map(c=>company(c)).join(' · ')}</td>
      <td className="n">{r.totals.actual2025.mixedUnits?<span title={t('sv.mixedUnits')}>—</span>:fmt0(r.totals.actual2025.volume)}</td><td className="n">{fmt0(r.totals.actual2025.value)}</td>
@@ -258,17 +260,8 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null}){
   </table></div>
 
   {seasonRow?<SeasonPanel key={seasonRow.key} row={seasonRow} cells={d.cells} cellName={cellName} months={d.months} tolerance={cy.seasonTolerance} editable={ed} busy={act.busy}
-   onSave={saveSeason} onReset={resetSeason} onClose={()=>{setSeason(null);setSeasonDraft(null);}} onDraft={(cell,pcts)=>{setTrendCell(cell);if(ed)setSeasonDraft({child:seasonRow.cells[cell].node,cell,pcts});}}/>:null}
-  <section className="sv-trend" aria-live="polite">
-   <div className="sv-trend-head"><h3>{t('sv.trend.title')}</h3>
-    {multi?<div className="seg" role="tablist" aria-label={t('sv.trend.title')}>{d.cells.map(c=><button key={c.id} type="button" role="tab" aria-selected={c.id===tc} className={c.id===tc?'active':''} onClick={()=>setTrendCell(c.id)}>{cellName(c.id)}</button>)}</div>:null}</div>
-   {tr?.months?<div className="sv-trend-body">
-    <table className="xl-mini"><thead><tr><th scope="col">{t('split.col.month')}</th><th scope="col" className="n">%</th><th scope="col" className="n">{t('split.col.volume')} ({d.cells.find(c=>c.id===tc)?.unit})</th><th scope="col" className="n">{t('split.col.value')} ({cur})</th></tr></thead>
-     <tbody>{tr.months.map(m=><tr key={m.month}><th scope="row">{t('month.'+m.month)}</th><td className="n">{m.pct===null?'—':num(m.pct,2)}</td><td className="n">{fmt(m.volume,cy.volumeDecimals??2)}</td><td className="n">{fmt(m.value)}</td></tr>)}</tbody>
-     <tfoot><tr><th scope="row">{t('alloc.total')}</th><td className="n">{num('100',2)}</td><td className="n">{fmt(tr.total.volume,cy.volumeDecimals??2)}</td><td className="n">{fmt(tr.total.value)}</td></tr></tfoot></table>
-    <TrendChart months={tr.months} fmt={x=>`${fmt(x)} ${cur}`} label={t('sv.trend.chart',{cell:cellName(tc)})}/>
-   </div>:<p className="sub">{t('sv.trend.none')}</p>}
-  </section>
+   onSave={saveSeason} onReset={resetSeason} onClose={()=>{setSeason(null);setSeasonDraft(null);}} onDraft={(cell,pcts)=>{if(ed)setSeasonDraft({child:seasonRow.cells[cell].node,cell,pcts});}}/>:null}
+  <MonthlyTrend trend={trend||d.trend} lastYear={d.lastYear} cells={d.cells} months={d.months} cur={cur} cellName={cellName} year={cy.year}/>
 
   {ed?<div className="alloc-actions sv-bottom">
    <button className="ghost" disabled={!dirty||act.busy} onClick={()=>{setDraft({});setNotes({});setSeasonDrafts({});setAsk(null);}}>{t('sv.cancel')}</button>
