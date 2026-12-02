@@ -273,3 +273,9 @@ Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test 
 - Proof on a copy of live (UAT 4315, `uat:copy --replace` replaced the testers' "2027 H1/H2" data): deleted "2027" through the UI → 0 rows in all 18 plan tables (was 1 plan, 31 workforce, 56 nodes, 58 allocations, 29 approvals, 65 actions…), audit 287→288, users/employees/history unchanged, backup `STAP-uat-2026-12-02T11-38-21-812Z.dump`; new 2027 plan created right after.
 - Verified: lint OK · build OK · `npm test` 282/282 (smoke re-run on the final build) · 021 down→up on the test DB. Live DB untouched: 021 is applied by Start STAP on the next restart.
 - Next: Part 2 (Admin delete at any stage incl. finalized, Arabic digits, New plan → delete and start over).
+
+## Admin plan control — Part 2 (fix-delete-split.md, 2026-12-02) ✅ (D-96)
+- Done: delete at any stage incl. FINALIZED (red warning in the preview), Admin only (403 others), typed name or year with Arabic digits/spaces accepted (`lib/cycle/confirm-text.mjs`), `DELETE_FAILED` rollback with reason; New plan always in the header; overlap → 409 `PERIOD_OVERLAP` → "Delete the existing 2027 plan and start over" → creates the plan and opens the wizard.
+- Verified: lint OK (134) · build OK · `npm test` 288/288. Tests: new `tests/cycle-plan-delete.test.mjs` (confirm rule; delete in draft / launched / submitted / finalized with every plan row gone and history/users/audit kept; 403 for six roles; wrong text; forced failure mid-purge removes nothing; same year again; overlap names the plan).
+- Proof on the live-data copy (UAT 4315): New plan 2027 while 2027 existed → offer → typed " ٢٠٢٧ " → deleted (backup `STAP-uat-2026-12-02T11-49-30-277Z.dump`) → new 2027 plan created and opened.
+- Open: business to confirm D-96 (finalized delete; "same year" read as "same months", H1/H2 allowed). UAT now holds a fresh 2027 draft (copy of live, testers' H1/H2 plans replaced); test accounts disabled again.

@@ -5,6 +5,7 @@
 // works as soon as something is typed, and a wrong name is refused with the reason.
 import {useEffect,useRef,useState} from 'react';
 import {useT} from './i18n.js';
+import {confirmMatches} from '../lib/cycle/confirm-text.mjs';
 
 // what the preview lists (all removed); the audit trail is always kept
 const REMOVED=['planVersions','peopleWithTargets','allocations','assignedTargets','scopeStatuses','actingPeriods','approvals','approvalActions','revisionRequests','referenceTargets','monthlyTargets'];
@@ -15,7 +16,8 @@ export default function DeletePlanDialog({api,plan,onClose,onDeleted}){
  const [pv,setPv]=useState(null),[typed,setTyped]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  useEffect(()=>{if(!dlg.current?.open)dlg.current?.showModal();setPv(null);setError('');
   api(`plans/${plan.id}/preview?action=delete`).then(setPv).catch(e=>setError(e.message));},[plan.id]);
- const matches=typed.trim()===plan.name;
+ // D-96: name or year, Western or Arabic digits, spaces ignored (the server decides with the same rule)
+ const matches=confirmMatches(typed,{name:plan.name,planningYear:pv?.plan?.planningYear??plan.planningYear});
  const close=()=>{if(dlg.current?.open)dlg.current.close();onClose?.();};
  async function go(e){e.preventDefault();setError('');
   if(!matches){setError(t('err.CONFIRM_MISMATCH',{name:plan.name}));return;}
@@ -28,6 +30,7 @@ export default function DeletePlanDialog({api,plan,onClose,onDeleted}){
   <div className="dialog-body">
    <p className="sub">{t('plans.why.delete')}</p>
    {pv?<p>{t('plans.stage')}: <strong>{t('status.'+pv.plan.stage)}</strong></p>:null}
+   {pv?.finalized?<div className="notice error" role="alert"><strong>{t('plans.finalizedWarn')}</strong></div>:null}
    {pv?.refused?<div className="notice error" role="alert">{t('plans.refused.'+pv.refused)}</div>:null}
    {c?<table className="mini"><tbody>
     {REMOVED.filter(k=>c[k]!==undefined).map(k=><tr key={k}><td>{t('plans.count.'+k)}</td><td className="n">{num(c[k],0)}</td><td>{c[k]?<strong>{t('plans.removed')}</strong>:<span className="muted">—</span>}</td></tr>)}

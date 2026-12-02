@@ -3,7 +3,7 @@
 // month, cutoff); per plan Edit cutoff (while nothing is submitted), Reset, Archive / Unarchive and Delete. Each action
 // opens a preview with the counts it touches and needs a confirm; Delete also needs the plan name typed (and takes a
 // backup on the server). Every string from the EN/AR message files.
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useId,useRef,useState} from 'react';
 import {useT} from './i18n.js';
 import DeletePlanDialog from './plan-delete.js';
 import './cycle/cycle.css';
@@ -11,16 +11,12 @@ const MONTHS=[1,2,3,4,5,6,7,8,9,10,11,12];
 export default function PlansPanel({api,onChange}){
  const {t,num,date}=useT();
  const [rows,setRows]=useState(null),[error,setError]=useState(''),[note,setNote]=useState(''),[busy,setBusy]=useState(false),[act,setAct]=useState(null);
- const y=new Date().getFullYear()+1,[f,setF]=useState({name:'',planningYear:y,fromMonth:1,toMonth:12,historicalCutoffDate:`${y-1}-12-11`});
  const [cut,setCut]=useState({}),[del,setDel]=useState(null);
  const dlg=useRef();
  const load=useCallback(async()=>{try{setRows(await api('plans'));}catch(e){setError(e.message);}},[api]);
  useEffect(()=>{load();},[load]);
  useEffect(()=>{if(act&&!dlg.current?.open)dlg.current?.showModal();if(!act&&dlg.current?.open)dlg.current.close();},[act]);
  const range=p=>p.from===1&&p.to===12?`${t('period.full')} ${p.year}`:`${t('month.'+p.from)}–${t('month.'+p.to)} ${p.year}`;
- async function create(e){e.preventDefault();setError('');setNote('');setBusy(true);
-  try{await api('cycles',{method:'POST',data:{...f,planningYear:Number(f.planningYear),fromMonth:Number(f.fromMonth),toMonth:Number(f.toMonth)}});setNote(t('plans.created_ok'));setF(x=>({...x,name:''}));await load();}
-  catch(err){setError(err.message);}finally{setBusy(false);}}
  async function open(p,kind){setError('');setNote('');if(kind==='delete'){setDel(p);return;}try{const pv=await api(`plans/${p.id}/preview?action=${kind}`);setAct({plan:p,kind,pv,typed:'',error:''});}catch(e){setError(e.message);}}
  async function confirm(e){e.preventDefault();setBusy(true);
   try{const r=await api(`plans/${act.plan.id}/${act.kind}`,{method:'POST',data:{}});
@@ -49,14 +45,7 @@ export default function PlansPanel({api,onChange}){
    {rows&&!rows.length?<tr><td colSpan={7} className="empty">{t('plans.none')}</td></tr>:null}
   </tbody></table></div>
   <h3>{t('plans.new')}</h3>
-  <form className="actions plans-form" onSubmit={create}>
-   <div className="field"><label htmlFor="pl-name">{t('plans.name')}</label><input id="pl-name" maxLength={60} placeholder={t('plans.namePh')} value={f.name} onChange={e=>setF({...f,name:e.target.value})}/></div>
-   <div className="field"><label htmlFor="pl-year">{t('cycle.year')}</label><input id="pl-year" type="number" min={2020} max={2100} value={f.planningYear} onChange={e=>setF({...f,planningYear:e.target.value,historicalCutoffDate:`${Number(e.target.value)-1}-12-11`})}/></div>
-   <div className="field"><label htmlFor="pl-from">{t('plans.from')}</label><select id="pl-from" value={f.fromMonth} onChange={e=>setF({...f,fromMonth:e.target.value})}>{MONTHS.map(m=><option key={m} value={m}>{t('month.'+m)}</option>)}</select></div>
-   <div className="field"><label htmlFor="pl-to">{t('plans.to')}</label><select id="pl-to" value={f.toMonth} onChange={e=>setF({...f,toMonth:e.target.value})}>{MONTHS.map(m=><option key={m} value={m}>{t('month.'+m)}</option>)}</select></div>
-   <div className="field"><label htmlFor="pl-cut">{t('cycle.cutoff')}</label><input id="pl-cut" type="date" value={f.historicalCutoffDate} onChange={e=>setF({...f,historicalCutoffDate:e.target.value})}/></div>
-   <button className="primary" type="submit" disabled={busy}>{t('plans.create')}</button>
-  </form>
+  <NewPlanForm api={api} onCreated={async(id,msg)=>{setNote(msg);await load();onChange?.({flash:msg,select:id});}}/>
   <div className="footnote">{t('plans.note')}</div>
  {del?<DeletePlanDialog api={api} plan={del} onClose={()=>setDel(null)} onDeleted={deleted}/>:null}
   {act?<dialog ref={dlg} aria-labelledby="pl-dlg" onCancel={e=>{e.preventDefault();setAct(null);}}><form onSubmit={confirm}>
@@ -73,4 +62,33 @@ export default function PlansPanel({api,onChange}){
     <button className={act.kind==='delete'||act.kind==='reset'?'danger':'primary'} type="submit" disabled={busy||!!act.pv.refused}>{t('plans.go.'+act.kind)}</button></div>
   </form></dialog>:null}
  </section>;
+}
+
+// New plan (D-96): always available to the Admin. If its period overlaps an active plan, the server names that plan
+// and the screen offers "Delete the existing <plan> and start over" (the same delete flow: preview, typed name,
+// backup) or Cancel; after the delete the plan is created and the caller continues into the wizard.
+export function NewPlanForm({api,onCreated,onCancel}){
+ const {t}=useT(),uid=useId();
+ const y=new Date().getFullYear()+1,[f,setF]=useState({name:'',planningYear:y,fromMonth:1,toMonth:12,historicalCutoffDate:`${y-1}-12-11`});
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[clash,setClash]=useState(null),[del,setDel]=useState(null);
+ async function create(e){e?.preventDefault();setError('');setClash(null);setBusy(true);
+  try{const r=await api('cycles',{method:'POST',data:{...f,planningYear:Number(f.planningYear),fromMonth:Number(f.fromMonth),toMonth:Number(f.toMonth)}});
+   setF(x=>({...x,name:''}));await onCreated?.(r.id,t('plans.created_ok'));}
+  catch(err){if(err.details?.code==='PERIOD_OVERLAP')setClash(err.details.plans);else setError(err.message);}finally{setBusy(false);}}
+ return <>
+  <form className="actions plans-form" onSubmit={create}>
+   <div className="field"><label htmlFor={uid+"-name"}>{t('plans.name')}</label><input id={uid+"-name"} maxLength={60} placeholder={t('plans.namePh')} value={f.name} onChange={e=>setF({...f,name:e.target.value})}/></div>
+   <div className="field"><label htmlFor={uid+"-year"}>{t('cycle.year')}</label><input id={uid+"-year"} type="number" min={2020} max={2100} value={f.planningYear} onChange={e=>setF({...f,planningYear:e.target.value,historicalCutoffDate:`${Number(e.target.value)-1}-12-11`})}/></div>
+   <div className="field"><label htmlFor={uid+"-from"}>{t('plans.from')}</label><select id={uid+"-from"} value={f.fromMonth} onChange={e=>setF({...f,fromMonth:e.target.value})}>{MONTHS.map(m=><option key={m} value={m}>{t('month.'+m)}</option>)}</select></div>
+   <div className="field"><label htmlFor={uid+"-to"}>{t('plans.to')}</label><select id={uid+"-to"} value={f.toMonth} onChange={e=>setF({...f,toMonth:e.target.value})}>{MONTHS.map(m=><option key={m} value={m}>{t('month.'+m)}</option>)}</select></div>
+   <div className="field"><label htmlFor={uid+"-cut"}>{t('cycle.cutoff')}</label><input id={uid+"-cut"} type="date" value={f.historicalCutoffDate} onChange={e=>setF({...f,historicalCutoffDate:e.target.value})}/></div>
+   <button className="primary" type="submit" disabled={busy}>{t('plans.create')}</button>
+   {onCancel?<button type="button" onClick={onCancel}>{t('common.cancel')}</button>:null}
+  </form>
+  {error?<div className="notice error" role="alert">{error}</div>:null}
+  {clash?<div className="notice warn plan-clash" role="alert"><p>{t('plans.clash',{plans:clash.map(p=>p.name).join(', '),year:f.planningYear})}</p>
+   <div className="actions">{clash.map(p=><button key={p.id} type="button" className="danger" onClick={()=>setDel(p)}>{t('plans.startOver',{name:p.name})}</button>)}
+    <button type="button" onClick={()=>{setClash(null);onCancel?.();}}>{t('common.cancel')}</button></div></div>:null}
+  {del?<DeletePlanDialog api={api} plan={del} onClose={()=>setDel(null)} onDeleted={async()=>{setDel(null);await create();}}/>:null}
+ </>;
 }

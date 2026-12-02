@@ -12,6 +12,7 @@ import ApprovePage from './approve-page.js';
 import ControlTower from './tower-page.js';
 import {DashboardTab} from './reports-tabs.js';
 import SetupWizard from './setup-wizard.js';
+import {NewPlanForm} from '../plans-panel.js';
 import Stepper from '../stepper.js';
 import HomeTab,{WaitingScreen} from './home-tab.js';
 import TeamTab from './team-tab.js';
@@ -59,15 +60,18 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
  useEffect(()=>{act.run(load);},[load,nonce]);
  useEffect(()=>{if(!tab||!tabs.includes(tab))setTab(tabs[0]||null);},[session.role]);
  useEffect(()=>{if(data?.cycle)onInfo?.({status:data.cycle.status,targetPublished:data.cycle.targetPublished,hasReviews:data.cycle.hasReviews,workforceDone:data.cycle.workforceDone});},[data]);
- const refresh=x=>{if(x?.flash)setFlash(x.flash);setNonce(n=>n+1);};
+ const refresh=x=>{if(x?.flash)setFlash(x.flash);if(x?.select){choose(x.select);setTab('wizard');}setNonce(n=>n+1);};
+ const [newPlan,setNewPlan]=useState(false);
  if(!cycles)return <div className="cycle"><Notice error={act.error}/>{t('common.loading')}</div>;
  const c=data?.cycle,idx=c?STEPS.indexOf(c.status):-1;
  const steps=c&&field?stepperFor(session.role,{status:c.status,published:c.targetPublished,scopeStatus:own?.status??null,workforceDone:c.workforceDone,targetShown:targetShownOf(home),splitDone:!!own?.splitDone}):[];
  return <div className="cycle">
   <div className="pagehead"><div><h1>{t('app.cycle')}{c?<> · <bdi>{c.name}</bdi></>:''}</h1>
    {c?<div className="sub"><Chip kind="status" value={c.status}/> · {periodRange(t,c.period)} · {t('common.version',{v:c.currentVersion})}</div>:null}</div>
-   <div className="actions">{cycles.length>1?<label className="plan-pick">{t('plans.choose')} <select value={c?.id||''} onChange={e=>choose(e.target.value)}>{cycles.map(x=><option key={x.id} value={x.id}>{x.name}{x.state==='ARCHIVED'?' · '+t('plans.st.ARCHIVED'):''}</option>)}</select></label>:null}<LanguageToggle/></div></div>
+   <div className="actions">{session.role==='Admin'&&c?<button type="button" className="primary" onClick={()=>setNewPlan(true)}>{t('plans.new')}</button>:null}{cycles.length>1?<label className="plan-pick">{t('plans.choose')} <select value={c?.id||''} onChange={e=>choose(e.target.value)}>{cycles.map(x=><option key={x.id} value={x.id}>{x.name}{x.state==='ARCHIVED'?' · '+t('plans.st.ARCHIVED'):''}</option>)}</select></label>:null}<LanguageToggle/></div></div>
   <Notice error={act.error}/>
+  {newPlan?<section className="panel plans-panel"><div className="panel-head"><h2>{t('plans.new')}</h2></div>
+   <NewPlanForm api={api} onCancel={()=>setNewPlan(false)} onCreated={(id,msg)=>{setNewPlan(false);refresh({flash:msg,select:id});}}/></section>:null}
   {flash?<div className="notice" role="status"><bdi>{flash}</bdi> <button type="button" className="small ghost" onClick={()=>setFlash('')}>{t('common.close')}</button></div>:null}
   {c?.state==='ARCHIVED'?<div className="notice warn" role="status">{t('plans.archivedNote')}</div>:null}
   {!c?(session.role==='Admin'?<CreateCycle api={api} onDone={refresh}/>:<p>{t('cycle.none')}</p>)
