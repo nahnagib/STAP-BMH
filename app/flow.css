@@ -447,3 +447,24 @@ tr.xl-focus>*{outline:2px solid var(--ps-color-accent);outline-offset:-2px}
 .seg-submit li.up{color:var(--ps-color-muted-text)}
 .seg-submit label{display:inline-flex;align-items:center;gap:6px}
 .sb-list[hidden]{display:none}
+
+/* VOLUME_PLAN Part 6c (D-127): the Split table as a clean spreadsheet. Numbers the user types are dark RED; every
+   other number (history, calculated, totals) is dark BLUE — no plain black numbers in the grid. Both pass WCAG AA in
+   light and dark mode. An error is never red text alone: a red border + icon + message. */
+.xl{--xl-input:#a8071a;--xl-num:#1f4fbf;--xl-zebra:#fafbfd;--xl-total-bg:#e8eef9}
+[data-theme='dark'] .xl{--xl-input:#ff9a9a;--xl-num:#8cb8ff;--xl-zebra:#1e252e;--xl-total-bg:#22324a}
+.sv .xl-grid td.n,.sv .xl-grid td .hc-v,.sv .xl-grid td .hc-s,.sv .xl-grid tfoot td{color:var(--xl-num)}
+.sv .xl-grid td.sv-typed{color:var(--xl-input)}
+.sv .xl-grid td.xl-edit{background:var(--xl-edit)}
+.sv .xl-grid td.xl-edit .xl-in:not(.xl-text){color:var(--xl-input);font-weight:600;border:1px solid var(--xl-line-strong);background:var(--xl-edit);margin:2px;width:calc(100% - 4px)}
+.sv .xl-grid td.xl-edit .xl-in.xl-text{border:1px solid var(--xl-line);margin:2px;width:calc(100% - 4px)}
+.sv .xl-grid tbody tr:nth-child(even) td.xl-calc,.sv .xl-grid tbody tr:nth-child(even) td.hc{background:var(--xl-zebra)}
+.sv .xl-grid td.hc{text-align:right;line-height:1.15;padding-block:4px}
+.sv .xl-grid .hc-v{display:block;font-weight:700}
+.sv .xl-grid .hc-s{display:block;font-size:11px;opacity:.9;white-space:nowrap}
+.sv .xl-grid .hc-why{display:block;margin-inline-start:auto;font-size:11px}
+.sv .xl-grid td.sv-asp{white-space:nowrap}
+.sv .xl-grid tfoot .xl-total td,.sv .xl-grid tfoot .xl-total th{font-weight:700;background:var(--xl-total-bg)}
+.sv .xl-grid tr.mark-red th.xl-person{box-shadow:inset 3px 0 0 var(--ps-color-alert)}
+.sb-worth{display:inline}
+@media (max-width:1400px){.sv .xl-grid{font-size:12px}.sv .xl-grid th,.sv .xl-grid td{padding-inline:6px}.sv .xl-grid .xl-person{min-width:170px}}
