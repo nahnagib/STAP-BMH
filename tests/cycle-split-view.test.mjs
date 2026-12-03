@@ -8,6 +8,8 @@ import {cycleWorld,completeWorkforce,ok} from './cycle-world.mjs';
 let W,S,N={};
 const view=(node,s)=>ok(W.get(node?`split/${node}`:'split',s),'split view');
 const names=v=>v.rows.map(r=>r.name).sort();
+// D-119: the plan is typed in VOLUME — an exact split of `total` units over n rows at 2 decimals (last row takes the rest)
+const split=(total,n)=>{const c=Math.round(Number(total)*100),q=Math.floor(c/n);return Array.from({length:n},(_,i)=>((i===n-1?c-q*(n-1):q)/100).toFixed(2));};
 
 test.before(async()=>{
  W=await cycleWorld();S=W.S;await completeWorkforce(W);
@@ -29,19 +31,23 @@ test('Director: exactly one row per Senior Manager across both companies, one ba
  assert.equal(v.path.length,1);
 });
 
-test('save both cells in one request; the trend adds up to the split', async()=>{
+test('save both cells in one request (volume); the trend adds up to the split', async()=>{
  const v=await view(null,S.Mustapha),b=Object.fromEntries(v.bars.map(x=>[x.cell,x]));
- const cells=v.bars.map(bar=>{const rs=v.rows.filter(r=>r.cells[bar.cell]),n=rs.length,a=Number(bar.assigned);
-  return {cell:bar.cell,version:bar.version,rows:rs.map((r,i)=>({child:r.cells[bar.cell].node,value:String(i===n-1?a-Math.floor(a/n)*(n-1):Math.floor(a/n))}))};});
+ assert.ok(v.bars.every(x=>x.basis==='VOLUME'&&Number(x.assigned)===5000),'the bars are in volume (500,000 @ 100 and 400,000 @ 80 = 5,000 units)');
+ const cells=v.bars.map(bar=>{const rs=v.rows.filter(r=>r.cells[bar.cell]),q=split(bar.assigned,rs.length);
+  return {cell:bar.cell,version:bar.version,rows:rs.map((r,i)=>({child:r.cells[bar.cell].node,volume:q[i]}))};});
  await ok(W.post(`split/${N.b2b.id}/save`,{cells},S.Mustapha),'save');
  const after=await view(null,S.Mustapha);
  for(const bar of after.bars){assert.equal(bar.ok,true,'balanced '+bar.company);
-  const t=after.trend[bar.cell];assert.equal(Number(t.total.value),Number(bar.assigned),'months add up to the annual');
+  // value of each row = volume × the row's ASP 2027 (this world: the cell's ASP), recomputed on the server
+  for(const r of after.rows.filter(x=>x.cells[bar.cell])){const p=r.cells[bar.cell].plan;assert.equal(Number(p.value).toFixed(2),(Number(p.volume)*Number(r.cells[bar.cell].asp)).toFixed(2));}
+  const t=after.trend[bar.cell];assert.equal(Number(t.total.volume),Number(bar.assigned),'months add up to the annual volume');
+  assert.equal(Number(t.total.value).toFixed(2),Number(bar.worth.distributed).toFixed(2),'and to the annual value');
   assert.equal(t.months.reduce((s,m)=>s+Number(m.pct),0).toFixed(2),'100.00');}
  // a second save with the old version is refused (optimistic concurrency)
  const r=await W.post(`split/${N.b2b.id}/save`,{cells:[{...cells[0],version:b[cells[0].cell].version}]},S.Mustapha);assert.equal(r.status,409);
  // the preview changes the trend without saving
- const pv=await ok(W.post(`split/${N.b2b.id}/preview`,{cells:[{cell:N.tkB2B,rows:[{child:after.rows.find(r=>r.cells[N.tkB2B]).cells[N.tkB2B].node,value:'0'}]}]},S.Mustapha),'preview');
+ const pv=await ok(W.post(`split/${N.b2b.id}/preview`,{cells:[{cell:N.tkB2B,rows:[{child:after.rows.find(r=>r.cells[N.tkB2B]).cells[N.tkB2B].node,volume:'0'}]}]},S.Mustapha),'preview');
  assert.ok(Number(pv.trend[N.tkB2B].total.value)<Number(after.trend[N.tkB2B].total.value));
 });
 
@@ -56,7 +62,7 @@ test('drill-down: the Director sees Ibrahim\'s teams read-only; outside the subt
  assert.equal((await W.get(`split/${N.b2b.id}`,S.Ibrahim)).status,403,'Ibrahim cannot open his Director');
  assert.equal((await W.post(`split/${N.ibrahim.id}/save`,{cells:[]},S.Mustapha)).status,200,'an empty save changes nothing');
  const team=v.rows[0];
- assert.equal((await W.post(`split/${N.ibrahim.id}/save`,{cells:[{cell:N.tkB2B,version:1,rows:[{child:team.cells[N.tkB2B].node,value:'1'}]}]},S.Mustapha)).status,403,'read-only below my level');
+ assert.equal((await W.post(`split/${N.ibrahim.id}/save`,{cells:[{cell:N.tkB2B,version:1,rows:[{child:team.cells[N.tkB2B].node,volume:'1'}]}]},S.Mustapha)).status,403,'read-only below my level');
 });
 
 // ------------------------------------------------------------------ D-101: seasonality per row
@@ -81,7 +87,7 @@ test('seasonality: one row only, total must be 100.00, reset gives the default b
  const iv=await view(N.ibrahim.id,S.Ibrahim);
  for(const r of iv.rows){assert.equal(r.cells[cell].season.source,'PARENT');assert.deepEqual(r.cells[cell].season.pcts,even);}
  // months of the trend still add up exactly to the annual
- for(const bar of after.bars)assert.equal(Number(after.trend[bar.cell].total.value),Number(bar.distributed));
+ for(const bar of after.bars)assert.equal(Number(after.trend[bar.cell].total.volume),Number(bar.distributed));
  // audited, then reset → default again
  const {rows:[a]}=await query("SELECT before,after FROM audit_event WHERE cycle_id=$1 AND action='SEASONALITY_SET' ORDER BY created_at DESC LIMIT 1",[W.id]);
  assert.equal(a.before.pcts,null);assert.deepEqual(a.after.pcts,even);
@@ -101,12 +107,12 @@ test('seasonality: monthly targets follow the row and add up exactly (engine)', 
 // ------------------------------------------------------------------ D-102: send, change, send again
 test('send: unbalanced is refused with the gap; balanced goes to the three Senior Managers', async()=>{
  const v=await view(null,S.Mustapha),bar=v.bars.find(b=>b.cell===N.tkB2B),row=v.rows.find(r=>r.cells[N.tkB2B]);
- const keep=row.cells[N.tkB2B].plan.value;
- await ok(W.post(`split/${N.b2b.id}/save`,{cells:[{cell:N.tkB2B,version:bar.version,rows:[{child:row.cells[N.tkB2B].node,value:String(Number(keep)-1000)}]}]},S.Mustapha),'unbalance');
+ const keep=row.cells[N.tkB2B].plan.volume;
+ await ok(W.post(`split/${N.b2b.id}/save`,{cells:[{cell:N.tkB2B,version:bar.version,rows:[{child:row.cells[N.tkB2B].node,volume:(Number(keep)-10).toFixed(2)}]}]},S.Mustapha),'unbalance');
  const r=await W.post(`split/${N.b2b.id}/send`,{},S.Mustapha);assert.equal(r.status,422);assert.equal(r.body.details.code,'NOT_BALANCED');
- assert.deepEqual(r.body.details.problems.map(p=>[p.cell,p.remaining]),[[N.tkB2B,'1000.000000']]);
+ assert.deepEqual(r.body.details.problems.map(p=>[p.cell,p.remaining,p.unit]),[[N.tkB2B,'10.000000','UNIT']],'the gap in units');
  const v2=await view(null,S.Mustapha);
- await ok(W.post(`split/${N.b2b.id}/save`,{cells:[{cell:N.tkB2B,version:v2.bars.find(b=>b.cell===N.tkB2B).version,rows:[{child:row.cells[N.tkB2B].node,value:keep}]}]},S.Mustapha),'balance again');
+ await ok(W.post(`split/${N.b2b.id}/save`,{cells:[{cell:N.tkB2B,version:v2.bars.find(b=>b.cell===N.tkB2B).version,rows:[{child:row.cells[N.tkB2B].node,volume:keep}]}]},S.Mustapha),'balance again');
  assert.equal((await W.post(`split/${N.b2b.id}/send`,{},S.Ibrahim)).status,403,'only the owner sends');
  const s=await ok(W.post(`split/${N.b2b.id}/send`,{},S.Mustapha),'send');
  assert.equal(s.kind,'FIRST');assert.equal(s.sentTo.length,3);
@@ -121,21 +127,21 @@ test('send: unbalanced is refused with the gap; balanced goes to the three Senio
 test('send again: the warning lists only the changed rows; Cancel changes nothing; Yes overwrites, reopens, notifies, banner', async()=>{
  const v=await view(null,S.Mustapha),tk=v.bars.find(b=>b.cell===N.tkB2B);
  const ibr=v.rows.find(r=>r.name.startsWith('Ibrahim')),mar=v.rows.find(r=>r.name.startsWith('Marwan'));
- const iv=Number(ibr.cells[N.tkB2B].plan.value),mv=Number(mar.cells[N.tkB2B].plan.value),delta=Math.floor(mv/10);
+ const iv=Number(ibr.cells[N.tkB2B].plan.volume),mv=Number(mar.cells[N.tkB2B].plan.volume),delta=Math.floor(mv/10);
  // Marwan splits his part and submits it; Ibrahim starts working on his
- const mview=await view(null,S.Marwan),mb=mview.bars[0],mrows=mview.rows.filter(r=>r.cells[mb.cell]),n=mrows.length,a=Number(mb.assigned);
- await ok(W.post(`split/${N.marwan.id}/save`,{cells:[{cell:mb.cell,version:mb.version,rows:mrows.map((r,i)=>({child:r.cells[mb.cell].node,value:(i===n-1?a-Math.floor(a/n)*(n-1):Math.floor(a/n)).toFixed(2)}))}]},S.Marwan),'Marwan splits');
+ const mview=await view(null,S.Marwan),mb=mview.bars[0],mrows=mview.rows.filter(r=>r.cells[mb.cell]),mq=split(mb.assigned,mrows.length);
+ await ok(W.post(`split/${N.marwan.id}/save`,{cells:[{cell:mb.cell,version:mb.version,rows:mrows.map((r,i)=>({child:r.cells[mb.cell].node,volume:mq[i]}))}]},S.Marwan),'Marwan splits');
  for(const r of mrows){const team=r.drill;if(!team)continue;   // his team has no Manager: he acts for it, splits it, submits it (D-73/D-76)
   await ok(W.post(`scopes/${team}/acting`,{action:'start'},S.Marwan),'act');
-  const tt=await W.table(team,mb.cell,S.Marwan),people=tt.rows,ta=Number(tt.balance.assigned),k=people.length;
-  await W.allocate(team,mb.cell,people.map((p,i)=>({child:p.id,value:(i===k-1?ta-Math.floor(ta/k)*(k-1):Math.floor(ta/k)).toFixed(2)})),S.Marwan);
+  const tt=await W.table(team,mb.cell,S.Marwan),people=tt.rows,tq=split(tt.balance.assigned,people.length);
+  await W.allocate(team,mb.cell,people.map((p,i)=>({child:p.id,volume:tq[i]})),S.Marwan);
   await ok(W.submit(team,S.Marwan),'team');}
  await ok(W.submit(N.marwan.id,S.Marwan),'Marwan submits');
  const iview=await view(null,S.Ibrahim),ib=iview.bars[0];
- await ok(W.post(`split/${N.ibrahim.id}/save`,{cells:[{cell:ib.cell,version:ib.version,rows:[{child:iview.rows[0].cells[ib.cell].node,value:'1000'}]}]},S.Ibrahim),'Ibrahim starts');
+ await ok(W.post(`split/${N.ibrahim.id}/save`,{cells:[{cell:ib.cell,version:ib.version,rows:[{child:iview.rows[0].cells[ib.cell].node,volume:'10'}]}]},S.Ibrahim),'Ibrahim starts');
  // Mustapha moves 10 % of Marwan's target to Ibrahim and changes Ibrahim's seasonality
  const even=flat(1,12);
- const body={cells:[{cell:N.tkB2B,version:tk.version,rows:[{child:ibr.cells[N.tkB2B].node,value:(iv+delta).toFixed(2)},{child:mar.cells[N.tkB2B].node,value:(mv-delta).toFixed(2)}]}],
+ const body={cells:[{cell:N.tkB2B,version:tk.version,rows:[{child:ibr.cells[N.tkB2B].node,volume:(iv+delta).toFixed(2)},{child:mar.cells[N.tkB2B].node,volume:(mv-delta).toFixed(2)}]}],
   seasonality:[{child:ibr.cells[N.tkB2B].node,cell:N.tkB2B,pcts:even}]};
  const warn=await W.post(`split/${N.b2b.id}/send`,body,S.Mustapha);
  assert.equal(warn.status,409,JSON.stringify(warn.body));assert.equal(warn.body.details.code,'CONFIRM_OVERWRITE');
@@ -152,7 +158,7 @@ test('send again: the warning lists only the changed rows; Cancel changes nothin
  assert.equal(yes.kind,'RESEND');assert.deepEqual(yes.sentTo.sort(),['Ibrahim Garguom','Marwan Alabbar']);
  const iv2=await view(null,S.Ibrahim);
  assert.equal(Number(iv2.bars[0].assigned),iv+delta,'Ibrahim has the new number');assert.equal(iv2.bars[0].ok,false,'his own split is kept: the bar shows the new gap');
- assert.equal(Number(iv2.rows[0].cells[ib.cell].plan.value),1000,'his draft split is kept');
+ assert.equal(Number(iv2.rows[0].cells[ib.cell].plan.volume),10,'his draft split is kept');
  assert.ok(iv2.banner,'banner on his screen');assert.equal(Number(iv2.banner.changes[0].new),iv+delta);
  assert.deepEqual(iv2.rows[0].cells[ib.cell].season.pcts,even,'his teams start from the new seasonality');
  const ms=(await W.table(N.marwan.id,null,S.Admin)).scope;assert.equal(ms.status,'IN_PROGRESS','Marwan\'s submission is reopened');

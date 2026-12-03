@@ -31,10 +31,11 @@ test('launch: blocked until provisional data is accepted (D-09); then reference 
  assert.equal((await W.read()).cycle.status,'WORKFORCE_PLANNING');
  // D-82: still editable after launch while nothing is submitted; the directors' assigned targets follow
  const changed=W.references.MAJAAL.B2C;await W.setReferences({...W.references,MAJAAL:{...W.references.MAJAAL,B2C:['310000','50']}});
- assert.equal((await W.table((await W.director(42)).id,W.cell('MAJAAL','B2C'),S.Mohamed)).balance.assigned,'310000.000000');
+ {const b=(await W.table((await W.director(42)).id,W.cell('MAJAAL','B2C'),S.Mohamed)).balance;   // D-119: assigned volume = value ÷ ASP
+  assert.equal(b.assigned,'6200.000000');assert.equal(b.worth.assigned,'310000.000000');assert.equal(b.basis,'VOLUME');}
  await W.setReferences({...W.references,MAJAAL:{...W.references.MAJAAL,B2C:changed}});
  const d=await W.director(42),t=await W.table(d.id,W.cell('MAJAAL','B2C'),S.Mohamed);
- assert.equal(t.balance.assigned,'300000.000000');assert.equal(t.balance.referenceAsp,'50.000000');
+ assert.equal(t.balance.assigned,'6000.000000');assert.equal(t.balance.worth.assigned,'300000.000000');assert.equal(t.balance.referenceAsp,'50.000000');
  assert.equal((await query('SELECT bool_and(frozen) f FROM reference_target WHERE cycle_id=$1',[W.id])).rows[0].f,true);
 });
 test('workforce: directors plan their own channel only; TLs come from the team; allocation is locked until both complete', async()=>{
@@ -64,7 +65,7 @@ test('allocation authority follows the hierarchy: director → teams; TL → tea
  const d=await W.director(42),cell=W.cell('MAJAAL','B2C'),team=await W.team('MJ-BEN-BC-01'),own=await W.team('MJ-BEN-BC-05');
  assert.equal((await W.post(`scopes/${d.id}/allocations`,{cell,version:1,rows:[]},S.Samar)).status,403);
  // D-72: a large deviation from the forecast never blocks; a comment is optional and the row is flagged
- const saved=await W.allocate(d.id,cell,[{child:team.id,value:'250000'},{child:own.id,value:'50000',justification:'Director quota'}],S.Mohamed);
+ const saved=await W.allocate(d.id,cell,[{child:team.id,volume:'5000'},{child:own.id,volume:'1000',justification:'Director quota'}],S.Mohamed);
  assert.equal(saved.balance.status,'FULLY_ALLOCATED');assert.equal(saved.balance.remaining,'0.000000');
  assert.equal(saved.status,'IN_PROGRESS');   // the TIKA-B2C cell is not allocated yet
  const tt=await W.table(d.id,cell,S.Mohamed);
@@ -72,7 +73,7 @@ test('allocation authority follows the hierarchy: director → teams; TL → tea
  assert.ok(row.columns.forecast.value&&row.columns.closed.value&&row.columns.actual2025.value);assert.equal(row.columns.actual2024.value,null);
  // the Team Leader now allocates her team, including her own personal target
  const st=await W.table(team.id,cell,S.Samar);
- assert.equal(st.balance.assigned,'250000.000000');assert.equal(st.editable,true);
+ assert.equal(st.balance.assigned,'5000.000000');assert.equal(st.balance.worth.assigned,'250000.000000');assert.equal(st.editable,true);
  assert.equal((await W.post(`scopes/${team.id}/allocations`,{cell,version:st.scope.version,rows:[]},S.Mohamed)).status,403);   // the director does not allocate inside a TL's team
  assert.deepEqual(st.rows.map(r=>r.type).sort(),['EMPLOYEE_ASSIGNMENT','EMPLOYEE_ASSIGNMENT','EMPLOYEE_ASSIGNMENT']);
  // TL-less team TK-TRI-BC-01: read-only for the director until they act as its manager (D-73)
@@ -84,13 +85,14 @@ test('allocation authority follows the hierarchy: director → teams; TL → tea
 test('Balance Bar: under / over allocation, weighted planned ASP, negative and stale writes rejected', async()=>{
  const team=await W.team('MJ-BEN-BC-01'),cell=W.cell('MAJAAL','B2C'),t=await W.table(team.id,cell,S.Samar);
  const [a,b,c]=t.rows;
- const under=await W.allocate(team.id,cell,[{child:a.id,value:'100000',asp:'40',justification:'j'},{child:b.id,value:'50000',asp:'60',justification:'j'}],S.Samar);
- assert.equal(under.balance.status,'UNDER_ALLOCATED');assert.equal(under.balance.remaining,'100000.000000');assert.equal(under.balance.completion,'60.000000');
- // planned ASP is weighted: 150,000 / (2,500 + 833.333…) = 45, not the average of 40 and 60
- assert.equal(under.balance.plannedAsp,'45.000000');
- const over=await W.allocate(team.id,cell,[{child:c.id,value:'150000',justification:'j'}],S.Samar);
- assert.equal(over.balance.status,'OVER_ALLOCATED');assert.equal(over.balance.remaining,'-50000.000000');
- await W.allocate(team.id,cell,[{child:c.id,value:'-1'}],S.Samar,{expect:422});
+ // D-119: the bar is in volume (5,000 units assigned); the value is what the split volume is worth at each row's ASP
+ const under=await W.allocate(team.id,cell,[{child:a.id,volume:'2000',justification:'j'},{child:b.id,volume:'1000',justification:'j'}],S.Samar);
+ assert.equal(under.balance.status,'UNDER_ALLOCATED');assert.equal(under.balance.remaining,'2000.000000');assert.equal(under.balance.completion,'60.000000');
+ assert.equal(under.balance.plannedAsp,'50.000000');assert.equal(under.balance.worth.distributed,'150000.000000');assert.equal(under.balance.worth.gap,'-100000.000000');
+ await W.allocate(team.id,cell,[{child:a.id,volume:'2000',asp:'40',justification:'j'}],S.Samar,{expect:422});   // the ASP 2027 is locked
+ const over=await W.allocate(team.id,cell,[{child:c.id,volume:'3000',justification:'j'}],S.Samar);
+ assert.equal(over.balance.status,'OVER_ALLOCATED');assert.equal(over.balance.remaining,'-1000.000000');
+ await W.allocate(team.id,cell,[{child:c.id,volume:'-1'}],S.Samar,{expect:422});
  const stale=await W.post(`scopes/${team.id}/allocations`,{cell,version:1,rows:[]},S.Samar);assert.equal(stale.status,409);
 });
 test('assist actions preview exact splits and never save', async()=>{
@@ -98,14 +100,15 @@ test('assist actions preview exact splits and never save', async()=>{
  const before=await W.table(team.id,cell,S.Samar);
  for(const method of ['PROPORTIONAL_FORECAST','PROPORTIONAL_HISTORY','EQUAL']){
   const p=await ok(W.post(`scopes/${team.id}/assist`,{cell,method},S.Samar),method);
-  assert.equal(fixed(sum(p.rows.map(r=>D(r.value))),2),'250000.00',method);
+  assert.equal(fixed(sum(p.rows.map(r=>D(r.volume))),2),'5000.00',method);   // D-119: the assigned volume, exactly
  }
  const eq=await ok(W.post(`scopes/${team.id}/assist`,{cell,method:'EQUAL'},S.Samar),'equal');
- assert.deepEqual(eq.rows.map(r=>r.value).sort(),['83333.330000','83333.330000','83333.340000']);
+ assert.deepEqual(eq.rows.map(r=>r.volume).sort(),['1666.660000','1666.670000','1666.670000']);
+ assert.deepEqual(eq.rows.map(r=>r.value).sort(),['83333.000000','83333.500000','83333.500000'],'each worth volume × ASP 50');
  const fc=await ok(W.post(`scopes/${team.id}/assist`,{cell,method:'USE_FORECAST'},S.Samar),'use forecast');
  assert.equal(fc.rows.length,3);
  const after=await W.table(team.id,cell,S.Samar);
- assert.deepEqual(after.rows.map(r=>r.plan?.value),before.rows.map(r=>r.plan?.value));
+ assert.deepEqual(after.rows.map(r=>r.plan?.volume),before.rows.map(r=>r.plan?.volume));
  assert.equal((await W.post(`scopes/${team.id}/assist`,{cell,method:'EQUAL'},S.Mohamed)).status,403);
 });
 test('every allocation change is audited with before and after', async()=>{

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {query} from '../lib/db.mjs';
-import {D,div,fixed} from '../lib/engine/decimal.mjs';
+import {D,div,mul,fixed} from '../lib/engine/decimal.mjs';
 import {cycleWorld,completeWorkforce,ok} from './cycle-world.mjs';
 
 let W,S;
@@ -18,7 +18,7 @@ test.before(async()=>{
  await completeWorkforce(W);
 });
 
-test('a person typed as Value is priced at their own ASP 2027; the split view says the plan is top-down', async()=>{
+test('a person typed in Volume is priced at their own ASP 2027 (value = volume × ASP, D-119); a team row at the weighted ASP of its people', async()=>{
  const run=(await query("SELECT r.id FROM cycle_forecast_run r JOIN plan_version v ON v.forecast_run_id=r.id JOIN planning_cycle c ON c.id=v.cycle_id AND c.current_version=v.version WHERE c.id=$1",[W.id])).rows[0]
   ||(await query('SELECT id FROM cycle_forecast_run WHERE cycle_id=$1 ORDER BY created_at DESC LIMIT 1',[W.id])).rows[0];
  const team=await W.team('MJ-BEN-BC-01'),cell=W.cell('MAJAAL','B2C');
@@ -27,9 +27,14 @@ test('a person typed as Value is priced at their own ASP 2027; the split view sa
  assert.equal(line.category,'T');assert.ok(D(line.a)>0n);
  const t=await W.table(team.id,cell,S.Samar);
  const scopeAsp=t.scopeAsp?D(t.scopeAsp):null;assert.notEqual(scopeAsp,D(line.a),'the test needs a person ASP different from the scope ASP');
- await W.allocate(team.id,cell,[{child:leaf.id,value:'1000'}],S.Samar);
- const a=(await query('SELECT value::text v,volume::text q,planned_asp::text a FROM allocation WHERE cycle_id=$1 AND org_node_id=$2 AND company_channel_id=$3',[W.id,leaf.id,cell])).rows[0];
- assert.equal(D(a.a),D(line.a));assert.equal(fixed(D(a.q),6),fixed(div(D('1000'),D(line.a)),6));
+ await W.allocate(team.id,cell,[{child:leaf.id,volume:'18.18'}],S.Samar);
+ const a=(await query('SELECT value::text v,volume::text q,planned_asp::text a,input_mode m FROM allocation WHERE cycle_id=$1 AND org_node_id=$2 AND company_channel_id=$3',[W.id,leaf.id,cell])).rows[0];
+ assert.equal(D(a.a),D(line.a));assert.equal(fixed(D(a.q),6),'18.180000');assert.equal(fixed(D(a.v),2),fixed(mul(D('18.18'),D(line.a)),2));assert.equal(a.m,'VOLUME');
+ // the team row on the Director's screen: ASP 2027 = Σ prognosis value ÷ Σ prognosis volume of its people (never an average)
+ const w=(await query(`SELECT sum(l.forecast_value)::text v,sum(l.forecast_volume)::text q FROM cycle_forecast_line l JOIN org_node n ON n.workforce_member_id=l.workforce_member_id
+  WHERE l.run_id=$1 AND n.parent_id=$2 AND n.node_type='EMPLOYEE_ASSIGNMENT' AND l.company_channel_id=$3 AND l.forecast_volume IS NOT NULL`,[run.id,team.id,cell])).rows[0];
+ const dv=await ok(W.get('split',S.Mohamed),'director view'),trow=dv.rows.find(r=>r.cells[cell]?.node===team.id);
+ assert.equal(fixed(D(trow.cells[cell].asp),6),fixed(div(D(w.v),D(w.q)),6));
  const sv=await ok(W.get(`split/${team.id}`,S.Samar),'split view');assert.equal(sv.cycle.forecastMethod,'TOP_DOWN_TREND_2027');
  const row=sv.rows.find(r=>r.memberId);assert.ok(row,'person rows carry the member for View calculation');
  const e=await ok(W.get(`forecasts/${row.memberId}`,S.Samar),'explain');

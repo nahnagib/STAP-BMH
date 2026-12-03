@@ -67,7 +67,7 @@ export async function submitLeaderless(W){
   await ok(W.submit(t.id,ownerOf(t)),'leaderless level '+t.name);
  }
 }
-// Allocate every scope top-down, splitting each assigned target equally (to the cent) across the children that
+// Allocate every scope top-down, splitting each assigned target VOLUME equally (D-119, to 0.01 unit) across the children that
 // have workforce in the cell. `adjust(nodeName, rows)` may change a split before it is saved.
 export async function allocateAll(W,{only=null}={}){
  const {S}=W,org=await W.org(),byId=new Map(org.map(n=>[n.id,n]));
@@ -83,7 +83,7 @@ export async function allocateAll(W,{only=null}={}){
    if(!t.balance?.assigned||!t.editable)continue;
    const kids=t.rows.filter(r=>r.type==='EMPLOYEE_ASSIGNMENT'||r.hasChildren);if(!kids.length)continue;
    const cents=BigInt(Math.round(Number(t.balance.assigned)*100)),base=cents/BigInt(kids.length);
-   const rows=kids.map((k,i)=>({child:k.id,value:((i===kids.length-1?cents-base*BigInt(kids.length-1):base)/100n).toString()+'.'+String((i===kids.length-1?cents-base*BigInt(kids.length-1):base)%100n).padStart(2,'0'),justification:'Test split'}));
+   const rows=kids.map((k,i)=>({child:k.id,volume:((i===kids.length-1?cents-base*BigInt(kids.length-1):base)/100n).toString()+'.'+String((i===kids.length-1?cents-base*BigInt(kids.length-1):base)%100n).padStart(2,'0'),justification:'Test split'}));
    await W.allocate(n.id,cell.id,rows,s);
   }
  }

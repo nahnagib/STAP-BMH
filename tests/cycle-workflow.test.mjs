@@ -94,9 +94,9 @@ test('revision, re-approval in order, Admin resubmits, CCO approves the revision
  const cell=W.cell('MAJAAL','B2B'),t=await W.table(N.muhaned.id,cell,S.Muhaned);
  assert.equal(t.editable,true);
  const [a,b]=t.rows.filter(r=>r.hasChildren);
- await W.allocate(N.muhaned.id,cell,[{child:a.id,value:String(Number(a.plan.value)-1000),justification:'Revised'},{child:b.id,value:String(Number(b.plan.value)+1000),justification:'Revised'}],S.Muhaned);
+ await W.allocate(N.muhaned.id,cell,[{child:a.id,volume:(Number(a.plan.volume)-10).toFixed(2),justification:'Revised'},{child:b.id,volume:(Number(b.plan.volume)+10).toFixed(2),justification:'Revised'}],S.Muhaned);   // D-119: 10 units (1,000 LYD @ 100)
  // the delegated team whose target changed is re-split by Muhaned before he resubmits
- for(const team of [a,b]){await ok(W.post(`scopes/${team.id}/acting`,{action:'start'},S.Muhaned),'act');const tt=await W.table(team.id,cell,S.Muhaned);await W.allocate(team.id,cell,[{child:tt.rows[0].id,value:tt.balance.assigned,justification:'Revised'}],S.Muhaned);}
+ for(const team of [a,b]){await ok(W.post(`scopes/${team.id}/acting`,{action:'start'},S.Muhaned),'act');const tt=await W.table(team.id,cell,S.Muhaned);await W.allocate(team.id,cell,[{child:tt.rows[0].id,volume:tt.balance.assigned,justification:'Revised'}],S.Muhaned);}
  await submitLeaderless(W);   // the re-split teams are submitted again on their own (D-76)
  await ok(submit(N.muhaned.id,S.Muhaned),'resubmit');
  assert.equal((await scope(N.b2b.id)).status,'IN_PROGRESS','the director plan above waits for the manager again (D-83)');

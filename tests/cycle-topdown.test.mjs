@@ -14,7 +14,17 @@ test('engine: a leftover up to the limit goes to the largest row; above the limi
  assert.equal(absorbLeftover(D('1.01'),[D('10')],'1'),null);assert.equal(absorbLeftover(D('0'),[D('10')],'1'),null);
  assert.equal(absorbLeftover(D('0.1'),[null,null],'1'),null,'no row to put it on');
 });
-test('engine: value is the only rule; a volume that does not reconcile is a flag', ()=>{
+test('engine (D-119): with basis VOLUME the volume is the only rule; the value gap from the price mix is information', ()=>{
+ const b=balance({assigned:{value:D('49784765.5'),volume:D('254380.44')},basis:'VOLUME',volumeTolerance:'0',
+  children:[{value:D('20000000'),volume:D('100000'),unit:'UNIT'},{value:D('29600000'),volume:D('154380.44'),unit:'UNIT'}]});
+ assert.equal(b.ok,true);assert.equal(b.status,'FULLY_ALLOCATED');assert.equal(fixed(b.remaining,2),'0.00');
+ assert.equal(fixed(b.worth.distributed,2),'49600000.00');assert.equal(fixed(b.worth.gap,2),'-184765.50');assert.equal(fixed(b.worth.gapPct,2),'-0.37');
+ const short=balance({assigned:{value:D('100'),volume:D('10')},basis:'VOLUME',volumeTolerance:'0.01',children:[{value:D('100'),volume:D('9.5'),unit:'UNIT'}]});
+ assert.equal(short.ok,false,'the same value with less volume is short');assert.equal(fixed(short.remaining,2),'0.50');
+ const near=balance({assigned:{value:D('100'),volume:D('10')},basis:'VOLUME',volumeTolerance:'0.01',children:[{value:D('99'),volume:D('9.99'),unit:'UNIT'}]});
+ assert.equal(near.ok,true,'within the volume tolerance (units)');
+});
+test('engine: with basis VALUE (reference matrix, older callers) value is the only rule; a volume that does not reconcile is a flag', ()=>{
  const b=balance({assigned:{value:D('100'),volume:D('2')},children:[{value:D('100'),volume:D('3'),unit:'UNIT'}],tolerance:'0.01',volumeTolerance:'0'});
  assert.equal(b.ok,true);assert.equal(b.status,'FULLY_ALLOCATED');assert.equal(b.volumeFlag,true);
 });
@@ -22,25 +32,25 @@ test('engine: value is the only rule; a volume that does not reconcile is a flag
 let W,S;
 test.before(async()=>{W=await cycleWorld();S=W.S;await completeWorkforce(W);});
 
-test('a rounding leftover of 0.14 is put on the largest row on save, said in the response and audited (D-75)', async()=>{
+test('a rounding leftover of 0.14 unit is put on the largest row on save, said in the response and audited (D-75, D-119)', async()=>{
  const dir=await W.director(42),cell=W.cell('MAJAAL','B2C'),t=await W.table(dir.id,cell,S.Mohamed);
  const teams=t.rows.filter(r=>r.isScope);assert.equal(teams.length,2);
- const r=await W.allocate(dir.id,cell,[{child:teams[0].id,value:'200000'},{child:teams[1].id,value:'99999.86'}],S.Mohamed);
+ const r=await W.allocate(dir.id,cell,[{child:teams[0].id,volume:'4000'},{child:teams[1].id,volume:'1999.86'}],S.Mohamed);
  assert.equal(r.absorbed.child,teams[0].id);assert.equal(r.absorbed.amount,'0.140000');assert.equal(r.balance.remaining,'0.000000');
- const after=await W.table(dir.id,cell,S.Mohamed);
- assert.equal(after.rows.find(x=>x.id===teams[0].id).plan.value,'200000.140000');
+ const after=await W.table(dir.id,cell,S.Mohamed),p=after.rows.find(x=>x.id===teams[0].id).plan;
+ assert.equal(p.volume,'4000.140000');assert.equal(p.value,'200007.000000','its value follows: volume × ASP 50');
  assert.ok(!after.submit.blockers.some(b=>b.code==='NOT_RECONCILED'&&b.cell===cell),'nothing left to split, nothing blocks');
  const audit=(await query("SELECT after FROM audit_event WHERE cycle_id=$1 AND action='ALLOCATION_SAVED' ORDER BY created_at DESC LIMIT 1",[W.id])).rows[0].after;
  assert.ok(audit.some(x=>x.child===teams[0].id&&x.absorbed==='0.140000'));
 });
-test('a difference above 1 LYD blocks; a child without a plan or a volume difference is a flag only (D-75)', async()=>{
+test('a difference above 1 unit blocks; a child without a plan is a flag only (D-75, D-119)', async()=>{
  const dir=await W.director(42),cell=W.cell('TIKA','B2C'),t=await W.table(dir.id,cell,S.Mohamed),team=t.rows.find(r=>r.isScope);
- await W.allocate(dir.id,cell,[{child:team.id,value:'99998'}],S.Mohamed);
+ await W.allocate(dir.id,cell,[{child:team.id,volume:'2498'}],S.Mohamed);
  let b=(await W.table(dir.id,cell,S.Mohamed)).submit;
  assert.deepEqual(b.blockers.filter(x=>x.cell===cell).map(x=>[x.code,x.direction,x.amount]),[['NOT_RECONCILED','UNDER','2.000000']]);
- await W.allocate(dir.id,cell,[{child:team.id,value:'100000'}],S.Mohamed);
+ await W.allocate(dir.id,cell,[{child:team.id,volume:'2500'}],S.Mohamed);
  b=(await W.table(dir.id,cell,S.Mohamed)).submit;
- assert.ok(b.blockers.every(x=>x.code==='CHILD_NOT_APPROVED'),'value matches in every cell: only the levels below (D-83) stop Submit');
+ assert.ok(b.blockers.every(x=>x.code==='CHILD_NOT_APPROVED'),'volume matches in every cell: only the levels below (D-83) stop Submit');
  assert.ok(b.flags.some(f=>f.code==='NO_LEADER'),'a team without a leader is a flag');
  assert.ok(b.blockers.every(x=>!['MISSING_ALLOCATION','SUBMITTED_WITH_PARENT','NOT_RECONCILED'].includes(x.code)));
 });
@@ -55,7 +65,7 @@ test('top-down then bottom-up (D-76, D-83): the Director splits first, the teams
  let tt=await W.table(tri.id,cell,S.Mohamed);assert.deepEqual(tt.submit.blockers.map(x=>x.code),['ACT_AS_FIRST']);
  await ok(W.post(`scopes/${tri.id}/acting`,{action:'start'},S.Mohamed),'act');
  tt=await W.table(tri.id,cell,S.Mohamed);assert.equal(tt.editable,true);
- await W.allocate(tri.id,cell,tt.rows.map((r,i)=>({child:r.id,value:i===0?'100000':null})),S.Mohamed);
+ await W.allocate(tri.id,cell,tt.rows.map((r,i)=>({child:r.id,volume:i===0?'2500':null})),S.Mohamed);
  const sub=await ok(W.submit(tri.id,S.Mohamed),'team submitted by the acting Director');
  assert.equal(sub.status,'APPROVED');
  const auto=(await query("SELECT x.action FROM approval_action x JOIN approval a ON a.id=x.approval_id WHERE a.cycle_id=$1 AND a.org_node_id=$2 ORDER BY x.created_at",[W.id,tri.id])).rows.map(r=>r.action);
@@ -64,7 +74,7 @@ test('top-down then bottom-up (D-76, D-83): the Director splits first, the teams
  const ben=await W.team('MJ-BEN-BC-01'),mc=W.cell('MAJAAL','B2C');
  let bt=await W.table(ben.id,mc,S.Samar);assert.equal(bt.editable,true);
  const share=bt.balance.assigned;
- await W.allocate(ben.id,mc,bt.rows.map((r,i)=>({child:r.id,value:i===0?share:'0'})),S.Samar);
+ await W.allocate(ben.id,mc,bt.rows.map((r,i)=>({child:r.id,volume:i===0?share:'0'})),S.Samar);
  await ok(W.submit(ben.id,S.Samar),'Samar submits');
  await ok(W.post(`scopes/${ben.id}/approve`,{},S.Mohamed),'the Director approves');
  // the last team (the Director's own quota, no Team Leader)

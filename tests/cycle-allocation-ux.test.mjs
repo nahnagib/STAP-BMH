@@ -54,7 +54,7 @@ test('a volume is saved at the scope ASP; the audit says it was typed as volume'
  const dir=await W.director(42),cell=W.cell('MAJAAL','B2C'),t=await W.table(dir.id,cell,S.Mohamed);
  const team=t.rows.find(r=>r.isScope);
  const r=await W.allocate(dir.id,cell,[{child:team.id,volume:'1000',justification:'volume test'}],S.Mohamed);
- assert.equal(r.balance.distributed,'50000.000000');
+ assert.equal(r.balance.distributed,'1000.000000');assert.equal(r.balance.worth.distributed,'50000.000000');   // D-119: the bar is in volume
  const a=(await W.table(dir.id,cell,S.Mohamed)).rows.find(x=>x.id===team.id).plan;
  assert.equal(a.value,'50000.000000');assert.equal(a.volume,'1000.000000');assert.equal(a.asp,'50.000000');
  const audit=(await query("SELECT after FROM audit_event WHERE cycle_id=$1 AND action='ALLOCATION_SAVED' ORDER BY created_at DESC LIMIT 1",[W.id])).rows[0].after;
@@ -63,12 +63,12 @@ test('a volume is saved at the scope ASP; the audit says it was typed as volume'
 });
 test('a team whose people hold more than its target shows as over-allocated on the parent page', async()=>{
  const dir=await W.director(42),cell=W.cell('TIKA','B2C'),team=await W.team('TK-TRI-BC-01');
- await W.allocate(dir.id,cell,[{child:team.id,value:'10000',justification:'test'}],S.Mohamed);
+ await W.allocate(dir.id,cell,[{child:team.id,volume:'250',justification:'test'}],S.Mohamed);
  await ok(W.post(`scopes/${team.id}/acting`,{action:'start'},S.Mohamed),'act as manager');
  const tt=await W.table(team.id,cell,S.Mohamed),person=tt.rows.find(r=>r.type==='EMPLOYEE_ASSIGNMENT');
- await W.allocate(team.id,cell,[{child:person.id,value:'12000',justification:'test'}],S.Mohamed);
+ await W.allocate(team.id,cell,[{child:person.id,volume:'300',justification:'test'}],S.Mohamed);
  const row=(await W.table(dir.id,cell,S.Mohamed)).rows.find(r=>r.id===team.id);
- assert.equal(row.childBalance.status,'OVER_ALLOCATED');assert.equal(row.childBalance.remaining,'-2000.000000');assert.equal(row.people,1);
+ assert.equal(row.childBalance.status,'OVER_ALLOCATED');assert.equal(row.childBalance.remaining,'-50.000000');assert.equal(row.people,1);
  const p=(await W.table(team.id,cell,S.Mohamed)).rows.find(r=>r.id===person.id);
  assert.ok(Array.isArray(p.warnings));
 });

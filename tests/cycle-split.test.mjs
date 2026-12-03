@@ -8,14 +8,14 @@ import {cycleWorld,completeWorkforce,ok} from './cycle-world.mjs';
 
 let W,S,N={};
 const equal=(total,kids)=>{const cents=BigInt(Math.round(Number(total)*100)),base=cents/BigInt(kids.length);
- return kids.map((k,i)=>{const v=i===kids.length-1?cents-base*BigInt(kids.length-1):base;return {child:k.id,value:`${v/100n}.${String(v%100n).padStart(2,'0')}`};});};
+ return kids.map((k,i)=>{const v=i===kids.length-1?cents-base*BigInt(kids.length-1):base;return {child:k.id,volume:`${v/100n}.${String(v%100n).padStart(2,'0')}`};});};   // D-119: volume
 const takers=t=>t.rows.filter(r=>r.type==='EMPLOYEE_ASSIGNMENT'||r.hasChildren);
 
 test.before(async()=>{W=await cycleWorld();S=W.S;await completeWorkforce(W);N.b2c=await W.director(42);N.samar=await W.team('MJ-BEN-BC-01');});
 
 test('the page gets one balance per company-channel and knows whether "Send to my team" applies', async()=>{
  const t=await W.table(N.b2c.id,null,S.Mohamed);
- assert.deepEqual(t.balances.map(b=>[b.assigned,b.ok]).sort(),[['100000.000000',false],['300000.000000',false]]);
+ assert.deepEqual(t.balances.map(b=>[b.assigned,b.ok]).sort(),[['2500.000000',false],['6000.000000',false]],'volume: 100,000 @ 40 and 300,000 @ 50');
  assert.deepEqual(t.send,{sentAt:null},'Samar splits her own team');
  assert.equal((await W.table(N.samar.id,null,S.Samar)).send,null,'a team leader splits to people: nothing to send');
 });
@@ -24,11 +24,11 @@ test('send is refused until every cell is split exactly, naming each cell', asyn
  const mj=W.cell('MAJAAL','B2C'),tk=W.cell('TIKA','B2C');
  let r=await W.post(`scopes/${N.b2c.id}/send`,{},S.Mohamed);
  assert.equal(r.status,422);assert.equal(r.body.details.code,'NOT_BALANCED');assert.equal(r.body.details.problems.length,2);
- await W.allocate(N.b2c.id,mj,equal('300000',takers(await W.table(N.b2c.id,mj,S.Mohamed))),S.Mohamed);
+ await W.allocate(N.b2c.id,mj,equal('6000',takers(await W.table(N.b2c.id,mj,S.Mohamed))),S.Mohamed);
  r=await W.post(`scopes/${N.b2c.id}/send`,{},S.Mohamed);
- assert.deepEqual(r.body.details.problems.map(p=>[p.company,p.channel,p.remaining]),[['TIKA','B2C','100000.000000']],'one cell balanced cannot hide the other');
+ assert.deepEqual(r.body.details.problems.map(p=>[p.company,p.channel,p.remaining]),[['TIKA','B2C','2500.000000']],'one cell balanced cannot hide the other');
  assert.equal((await W.post(`scopes/${N.b2c.id}/send`,{},S.Mustapha)).status,403,'not the owner');
- await W.allocate(N.b2c.id,tk,equal('100000',takers(await W.table(N.b2c.id,tk,S.Mohamed))),S.Mohamed);
+ await W.allocate(N.b2c.id,tk,equal('2500',takers(await W.table(N.b2c.id,tk,S.Mohamed))),S.Mohamed);
 });
 
 test('once balanced: sent, audited, queued for the team leader, and shown on the page', async()=>{
@@ -50,8 +50,10 @@ test('the page carries the info block, a seasonality that adds up to 100 and mon
  assert.equal(t.seasonality.total,'100.000000');assert.equal(t.seasonality.ok,true);assert.equal(t.seasonality.months.length,12);
  const sumOf=(list,f)=>list.reduce((a,m)=>a+BigInt(Math.round(Number(m[f])*100)),0n);
  assert.equal(sumOf(t.monthly.scope.months,'value'),30000000n,'months of the whole scope = its annual target');
- assert.equal(t.monthly.scope.total.value,'300000.000000');
- for(const r of t.rows.filter(r=>r.plan)){const m=t.monthly.rows[r.id];assert.equal(m.total.value,r.plan.value,r.name);assert.equal(sumOf(m.months,'pct'),10000n,'row % = 100');}
+ assert.equal(t.monthly.scope.total.value,'300000.000000');assert.equal(t.monthly.scope.total.volume,'6000.000000','and its annual volume');
+ assert.equal(sumOf(t.monthly.scope.months,'volume'),600000n,'months in volume add up exactly (D-119)');
+ for(const r of t.rows.filter(r=>r.plan)){const m=t.monthly.rows[r.id];assert.equal(m.total.value,r.plan.value,r.name);assert.equal(m.total.volume,r.plan.volume,r.name);assert.equal(sumOf(m.months,'pct'),10000n,'row % = 100');
+  for(const x of m.months)assert.ok(Math.abs(Number(x.value)-Number(x.volume)*Number(r.plan.asp))<=0.02,'month value = month volume × ASP (rounding residual in the last month)');}
  const empty=await W.table(N.samar.id,mj,S.Samar);
  const person=empty.rows.find(r=>!r.plan);if(person)assert.deepEqual(empty.monthly.rows[person.id],{months:null,note:'NO_TARGET'},'no target, no months (never zero)');
 });
@@ -60,7 +62,7 @@ test('a row far from its forecast is a flag only; the reason is optional (D-98 r
  const mj=W.cell('MAJAAL','B2C'),t=await W.table(N.samar.id,mj,S.Samar);
  const kids=t.rows.filter(r=>r.type==='EMPLOYEE_ASSIGNMENT'),total=Number(t.balance.assigned);
  // everything on the first person, nothing on the others: both far from their forecasts, no reason written
- const rows=kids.map((k,i)=>({child:k.id,value:i===0?String(total):'0',justification:''}));
+ const rows=kids.map((k,i)=>({child:k.id,volume:i===0?String(total):'0',justification:''}));
  await W.allocate(N.samar.id,mj,rows,S.Samar);
  const after=await W.table(N.samar.id,mj,S.Samar);
  assert.deepEqual(after.submit.blockers.filter(x=>x.code==='REASON_MISSING'),[],'no reason needed');

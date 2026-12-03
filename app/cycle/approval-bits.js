@@ -78,8 +78,9 @@ export function Tiles({tiles,cur,selected,onPick,segments=null}){
   return <button key={x.cell} type="button" role="listitem" className={'ap-tile '+x.state+(on?' on':'')} aria-pressed={on} onClick={()=>onPick?.(on?null:x.cell)}>
    <span className="ap-tile-name">{company(x.company)} {x.channel}</span>
    {segments?<SegmentPill s={segments.find(y=>y.cell===x.cell)}/>:null}
-   <span className="ap-tile-gap"><I size={20} aria-hidden="true"/> {w.amount!==null?<>{t(w.key+'.pre')}<Amount v={w.amount} cur={cur}/> {t(w.key)}</>:t(w.key,{n:w.n})}</span>
-   <span className="ap-tile-sub">{t('ap.tile.target')} <Amount v={x.target} cur={cur}/> · {t('ap.tile.planned')} <Amount v={x.planned} cur={cur}/></span>
+   <span className="ap-tile-gap"><I size={20} aria-hidden="true"/> {w.amount!==null?<>{t(w.key+'.pre')}<Amount v={w.amount} cur={x.unit}/> {x.unit} {t(w.key)}</>:t(w.key,{n:w.n})}</span>
+   {/* D-119: target and plan in volume (the checked number) with what it is worth in value */}
+   <span className="ap-tile-sub">{t('ap.tile.target')} <Amount v={x.targetVolume} cur={x.unit}/> {x.unit} (<Amount v={x.target} cur={cur}/> {cur}) · {t('ap.tile.planned')} <Amount v={x.plannedVolume} cur={x.unit}/> {x.unit} (<Amount v={x.planned} cur={cur}/> {cur})</span>
    {x.red&&w.key!=='ap.tile.problems'?<span className="ap-tile-sub red">{t('ap.tile.problems',{n:x.red})}</span>:x.amber?<span className="ap-tile-sub amber">{t('ap.tile.amber',{n:x.amber})}</span>:null}
   </button>;})}</div>;
 }
@@ -140,9 +141,12 @@ export function SegmentView({api,c,session,cell,crumb,onBack,onDone}){
   {act.details?.messages?<div className="notice error">{act.details.messages[w.locale]}</div>:null}
   {s.returned?<blockquote className="rv-comment"><strong>{t('seg.returnedBy',{role:t('stage.'+s.returned.role)})}</strong> <bdi>{s.returned.comment}</bdi></blockquote>:null}
   <section className="rv-compare"><h3>{t('seg.cmp.title')}</h3><div className="table-wrap"><table className="xl-mini rv-cmp">
-   <thead><tr><th scope="col" className="n">{t('seg.cmp.target')} ({cur})</th><th scope="col" className="n">{t('seg.cmp.total')} ({cur})</th><th scope="col" className="n">{t('seg.cmp.diff')}</th><th scope="col" className="n">{t('seg.cmp.ly')}</th><th scope="col" className="n">{t('seg.cmp.fc')}</th></tr></thead>
-   <tbody><tr><td className="n"><Amount v={s.target} cur={cur}/></td><td className="n"><Amount v={s.total} cur={cur}/></td>
-    <td className={'n'+(s.difference!==null&&Number(s.difference)!==0?' rv-off':'')}>{s.difference===null?'—':Number(s.difference)===0?'✓':<Amount v={s.difference} cur={cur}/>}</td>
+   <thead><tr><th scope="col" className="n">{t('seg.cmp.targetVol')} ({s.unit})</th><th scope="col" className="n">{t('seg.cmp.totalVol')} ({s.unit})</th><th scope="col" className="n">{t('seg.cmp.diff')} ({s.unit})</th>
+    <th scope="col" className="n">{t('seg.cmp.target')} ({cur})</th><th scope="col" className="n">{t('seg.cmp.worth')} ({cur})</th><th scope="col" className="n">{t('seg.cmp.valueGap')}</th><th scope="col" className="n">{t('seg.cmp.ly')}</th><th scope="col" className="n">{t('seg.cmp.fc')}</th></tr></thead>
+   <tbody><tr><td className="n"><Amount v={s.targetVolume} cur={s.unit}/></td><td className="n"><Amount v={s.totalVolume} cur={s.unit}/></td>
+    <td className={'n'+(s.off?' rv-off':'')}>{s.differenceVolume===null?'—':!s.off?'✓':<Amount v={s.differenceVolume} cur={s.unit}/>}</td>
+    <td className="n"><Amount v={s.target} cur={cur}/></td><td className="n"><Amount v={s.total} cur={cur}/></td>
+    <td className="n sub">{s.difference===null?'—':<Amount v={s.difference} cur={cur}/>}</td>
     <td className="n">{pct(s.vsLastYear)}</td><td className="n">{pct(s.vsForecast)}</td></tr></tbody></table></div></section>
   <section className="seg-checks"><h3>{t('seg.checks')}</h3><ul>{x.checks.map(k=>{const I=k.ok?CheckCircle2:k.info?AlertTriangle:XCircle;
    return <li key={k.code} className={k.ok?'ok':k.info?'info':'bad'}><I size={16} aria-hidden="true"/> {t('seg.check.'+k.code)}

@@ -16,7 +16,7 @@ import {cycleWorld,completeWorkforce,allocateAll,submitLeaderless,ok,call} from 
 let W,S,N={};
 const REFS={MAJAAL:{B2B:['500000','100'],B2C:['70000000','50']},TIKA:{B2B:['400000','80'],B2C:['30000000','40']}};
 const equal=(total,kids)=>{const cents=BigInt(Math.round(Number(total)*100)),base=cents/BigInt(kids.length);
- return kids.map((k,i)=>{const v=i===kids.length-1?cents-base*BigInt(kids.length-1):base;return {child:k.id,value:`${v/100n}.${String(v%100n).padStart(2,'0')}`};});};
+ return kids.map((k,i)=>{const v=i===kids.length-1?cents-base*BigInt(kids.length-1):base;return {child:k.id,volume:`${v/100n}.${String(v%100n).padStart(2,'0')}`};});};   // D-119: the plan is split in volume (MAJAAL B2C 70M @ 50 = 1,400,000 units; TIKA B2C 30M @ 40 = 750,000)
 const takers=t=>t.rows.filter(r=>r.type==='EMPLOYEE_ASSIGNMENT'||r.hasChildren);
 const home=s=>ok(W.get('home',s),'home');
 const pre=(node,s)=>ok(W.get(`scopes/${node}/preflight`,s),'preflight');
@@ -82,21 +82,21 @@ test('step 3: the Director sees B2C split into TEKA-B2C and MAJAL-B2C, plans the
  assert.equal(await status(),'TARGET_ALLOCATION');
 });
 
-test('step 4: MAJAL-B2C left 30,000,000 short → the Submit page shows it with a "Fix it" link; the API refuses', async()=>{
- await W.allocate(N.b2c.id,N.tk,equal('30000000',takers(await W.table(N.b2c.id,N.tk,S.Mohamed))),S.Mohamed);
- await W.allocate(N.b2c.id,N.mj,equal('40000000',takers(await W.table(N.b2c.id,N.mj,S.Mohamed))),S.Mohamed);
+test('step 4: MAJAL-B2C left 600,000 units (30,000,000 LYD) short → the Submit page shows it with a "Fix it" link; the API refuses', async()=>{
+ await W.allocate(N.b2c.id,N.tk,equal('750000',takers(await W.table(N.b2c.id,N.tk,S.Mohamed))),S.Mohamed);
+ await W.allocate(N.b2c.id,N.mj,equal('800000',takers(await W.table(N.b2c.id,N.mj,S.Mohamed))),S.Mohamed);
  const p=await pre(N.b2c.id,S.Mohamed);
  const short=p.blockers.filter(b=>b.code==='NOT_RECONCILED');
  assert.equal(short.length,1,'TEKA-B2C is fine; only MAJAL-B2C');
  const b=short[0];
- assert.deepEqual([b.companyChannel.company,b.companyChannel.channel,b.expected,b.actual,b.difference],['MAJAAL','B2C','70000000.000000','40000000.000000','-30000000.000000']);
- assert.match(b.messages.en,/MAJAAL B2C is 30,000,000 LYD short \(40,000,000 of 70,000,000 split\)/);assert.match(b.messages.ar,/30,000,000/);
+ assert.deepEqual([b.companyChannel.company,b.companyChannel.channel,b.expected,b.actual,b.difference],['MAJAAL','B2C','1400000.000000','800000.000000','-600000.000000']);
+ assert.match(b.messages.en,/MAJAAL B2C is 600,000 UNIT short \(800,000 of 1,400,000 split\)/);assert.match(b.messages.ar,/600,000/);
  assert.deepEqual([b.fix.page,b.fix.scope,b.fix.cell],['split',N.b2c.id,N.mj],'"Fix it" opens the MAJAL-B2C split of this director');
  for(const x of p.blockers)noOldRanks(x.messages.en,x.code);
  // the API refuses the submit with the same problem (UI and API)
  const r=await W.submit(N.b2c.id,S.Mohamed);assert.equal(r.status,422);
  const nr=r.body.details.problems.filter(x=>x.code==='NOT_RECONCILED');
- assert.deepEqual(nr.map(x=>[x.companyChannel.company,x.companyChannel.channel,x.difference]),[['MAJAAL','B2C','-30000000.000000']]);
+ assert.deepEqual(nr.map(x=>[x.companyChannel.company,x.companyChannel.channel,x.difference]),[['MAJAAL','B2C','-600000.000000']]);
  assert.deepEqual(r.body.details.problems.map(x=>x.code).sort(),p.blockers.map(x=>x.code).sort(),'Submit page = the server refusal');
  assert.equal((await scope(N.b2c.id)).status==='SUBMITTED',false);
  // "Send to my team" is refused too while a cell is short
@@ -104,7 +104,7 @@ test('step 4: MAJAL-B2C left 30,000,000 short → the Submit page shows it with 
 });
 
 test('step 5: the Director fixes it and sends targets down; teams split and submit; one team is sent back with a pre-filled comment, fixed and resubmitted', async()=>{
- await W.allocate(N.b2c.id,N.mj,equal('70000000',takers(await W.table(N.b2c.id,N.mj,S.Mohamed))),S.Mohamed);
+ await W.allocate(N.b2c.id,N.mj,equal('1400000',takers(await W.table(N.b2c.id,N.mj,S.Mohamed))),S.Mohamed);
  assert.ok(!(await pre(N.b2c.id,S.Mohamed)).blockers.some(b=>b.code==='NOT_RECONCILED'),'fixed');
  const sent=await ok(W.post(`scopes/${N.b2c.id}/send`,{},S.Mohamed),'send to my team');assert.ok(sent.sentTo.includes(N.samar.name));
  assert.ok((await home(S.Samar)).targets.some(x=>x.value!==null),'the Manager now has her figure on Home');
@@ -135,7 +135,7 @@ test('step 5: the Director fixes it and sends targets down; teams split and subm
  assert.equal(homeFor('Team Leader',{status:await status(),steps:[],home:sh}).primary.to,'split','Home: "Fix it"');
  assert.equal((await pre(N.samar.id,S.Samar)).sentBack.comment,draft);
  const st=await W.table(N.samar.id,N.mj,S.Samar);
- await W.allocate(N.samar.id,N.mj,st.rows.filter(r=>r.type==='EMPLOYEE_ASSIGNMENT').map(r=>({child:r.id,value:r.plan.value,justification:'Rechecked with the showroom'})),S.Samar);
+ await W.allocate(N.samar.id,N.mj,st.rows.filter(r=>r.type==='EMPLOYEE_ASSIGNMENT').map(r=>({child:r.id,volume:r.plan.volume,justification:'Rechecked with the showroom'})),S.Samar);
  await ok(W.submit(N.samar.id,S.Samar),'Manager resubmits');
  assert.equal((await scope(N.samar.id)).status,'SUBMITTED');
 });

@@ -34,10 +34,11 @@ test('calculated values cannot be injected: the server recomputes and rejects co
  const dt=await W.table(b2c.id,cell,S.Mohamed);
  const conflict=await W.post(`scopes/${b2c.id}/allocations`,{cell,version:dt.scope.version,rows:[{child:team.id,value:'1000',volume:'10',asp:'7',justification:'x'}]},S.Mohamed);
  assert.equal(conflict.status,422);
- const r=await ok(W.post(`scopes/${b2c.id}/allocations`,{cell,version:dt.scope.version,balance:{remaining:'0',status:'FULLY_ALLOCATED'},rows:[{child:team.id,value:'1000.4567',asp:'50',justification:'x'}]},S.Mohamed),'save');
+ assert.equal((await W.post(`scopes/${b2c.id}/allocations`,{cell,version:dt.scope.version,rows:[{child:team.id,volume:'10',asp:'7',justification:'x'}]},S.Mohamed)).status,422,'the ASP 2027 is locked (D-119)');
+ const r=await ok(W.post(`scopes/${b2c.id}/allocations`,{cell,version:dt.scope.version,balance:{remaining:'0',status:'FULLY_ALLOCATED'},rows:[{child:team.id,volume:'20.0091',asp:'50',justification:'x'}]},S.Mohamed),'save');
  assert.equal(r.balance.status,'UNDER_ALLOCATED','the client balance is ignored');
  const row=(await W.table(b2c.id,cell,S.Mohamed)).rows.find(x=>x.id===team.id);
- assert.equal(row.plan.value,'1000.460000');assert.equal(row.plan.volume,'20.009200');   // rounded to the minor unit; volume = value / ASP
+ assert.equal(row.plan.volume,'20.010000');assert.equal(row.plan.value,'1000.500000');   // D-119: volume at the volume precision; value = volume × ASP
  assert.equal((await W.post(`scopes/${b2c.id}/allocations`,{cell,version:'999',rows:[]},S.Mohamed)).status,409);   // stale write
 });
 test('no skipped stages, no approval outside responsibility, no approving your own submission (D-12)', async()=>{

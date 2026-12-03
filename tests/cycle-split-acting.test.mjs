@@ -10,7 +10,7 @@ import {cycleWorld,completeWorkforce,ok,call} from './cycle-world.mjs';
 let W,S,N={};
 const view=(node,s)=>ok(W.get(node?`split/${node}`:'split',s),'split view');
 const evenRows=(v,bar)=>{const rs=v.rows.filter(r=>r.cells[bar.cell]),n=rs.length,a=Math.round(Number(bar.assigned)*100);
- return rs.map((r,i)=>({child:r.cells[bar.cell].node,value:((i===n-1?a-Math.floor(a/n)*(n-1):Math.floor(a/n))/100).toFixed(2)}));};
+ return rs.map((r,i)=>({child:r.cells[bar.cell].node,volume:((i===n-1?a-Math.floor(a/n)*(n-1):Math.floor(a/n))/100).toFixed(2)}));};   // D-119: volume
 const splitEvenly=async(node,s)=>{const v=await view(node,s);
  await ok(W.post(`split/${node}/save`,{cells:v.bars.map(b=>({cell:b.cell,version:b.version,rows:evenRows(v,b)}))},s),'split evenly');return view(node,s);};
 

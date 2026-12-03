@@ -255,7 +255,7 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,onGo,root
   return null;};
  // Things to check (D-75): never blocking, shown apart from the blockers; far rows are amber in the grid instead.
  const flagList=(d.submit?.flags||[]).filter(f=>f.code!=='FAR_FROM_FORECAST');
- const flagText=f=>t('flag2.'+f.code,{name:f.name||'',cell:cellName(f),amount:f.code==='VOLUME_DIFFERS'?fmt(f.amount,vdp):fmt(f.amount),cur,pct:f.pct===null||f.pct===undefined?'—':pctTxt(D(f.pct)).replace('%',''),basis:f.basis?t('flag2.basis.'+f.basis):''});
+ const flagText=f=>t('flag2.'+f.code,{name:f.name||'',cell:cellName(f),amount:f.code==='VOLUME_DIFFERS'||f.code==='ROUNDING_LEFTOVER'?fmt(f.amount,vdp):fmt(f.amount),cur,unit:f.unit||'',worth:fmt(f.worth),given:fmt(f.given),pct:f.pct===null||f.pct===undefined?'—':pctTxt(D(f.pct)).replace('%',''),basis:f.basis?t('flag2.basis.'+f.basis):''});
  const groups=new Map(),top=[];
  for(const b of blockersRaw){if(b.within){if(!groups.has(b.within.id))groups.set(b.within.id,{id:b.within.id,name:b.within.name,items:[]});groups.get(b.within.id).items.push(b);}else top.push(b);}
  const groupText=g=>{const p=[],miss=g.items.filter(b=>b.code==='MISSING_ALLOCATION').length;if(miss)p.push(t('block.g.missing',{n:miss}));

@@ -32,10 +32,11 @@ test('server authorization: Approve for the executives and the Admin, the Contro
 
 test('red tile: a gap made in a team is shown on its tile, at the team, with the owner and the path to it', async()=>{
  const cell=W.cell('MAJAAL','B2C'),t=await W.table(N.samar.id,cell,S.Samar),rows=t.rows.filter(r=>r.type==='EMPLOYEE_ASSIGNMENT');
- const keep=rows.map(r=>({child:r.id,value:r.plan.value}));
- await W.allocate(N.samar.id,cell,keep.map((r,i)=>i?r:{...r,value:(Number(r.value)-3000).toFixed(2)}),S.Samar);
+ const keep=rows.map(r=>({child:r.id,volume:r.plan.volume}));
+ await W.allocate(N.samar.id,cell,keep.map((r,i)=>i?r:{...r,volume:(Number(r.volume)-60).toFixed(2)}),S.Samar);
  const o=await overview(S.CFO),tile=tileOf(o,'MAJAAL','B2C');
- assert.equal(tile.state,'red');assert.equal(tile.direction,'short');assert.equal(Number(tile.amount),3000);
+ assert.equal(tile.state,'red');assert.equal(tile.direction,'short');assert.equal(Number(tile.amount),60,'60 units short (D-119: the tile checks volume)');
+ assert.equal(Number(tile.valueGap),-3000,'worth 3,000 LYD less (information)');
  assert.deepEqual(tileText(tile),{key:'ap.tile.short',amount:tile.amount,n:tile.red});
  const p=problemsOfTile(o.problems,tile).find(x=>x.code==='NOT_RECONCILED');
  assert.ok(p,'the short split is found where it is made');

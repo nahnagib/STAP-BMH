@@ -8,7 +8,7 @@ import {query} from '../lib/db.mjs';
 import {cycleWorld,allocateAll,submitLeaderless,ok} from './cycle-world.mjs';
 
 let W,S,N={};
-const M=50_000_000;
+const M=50_000_000,V=M/50,VT=30_000_000/40;   // D-119: the plan is split in volume — 50M LYD @ 50 = 1,000,000 units; 30M @ 40 = 750,000
 const pre=(node,s)=>ok(W.get(`scopes/${node}/preflight`,s),'preflight');
 const STATE=['ALREADY_SUBMITTED','STAGE','NOT_OWNER','ACT_AS_FIRST'];
 const blockers=async(node,s)=>(await pre(node,s)).blockers.filter(b=>!STATE.includes(b.code));
@@ -16,7 +16,7 @@ const scope=async id=>(await W.table(id,null,S.Admin)).scope;
 const status=async()=>(await W.read()).cycle.status;
 // the 4 rows of the Manager's MAJAL-B2C split (Samar herself, one seller, two planned hires)
 let people=[];
-const split=async(values,{justification=''}={})=>W.allocate(N.samar.id,N.mj,people.map((p,i)=>({child:p.id,value:values[i]===undefined?null:values[i],justification})),S.Samar);
+const split=async(values,{justification=''}={})=>W.allocate(N.samar.id,N.mj,people.map((p,i)=>({child:p.id,volume:values[i]===undefined?null:values[i],justification})),S.Samar);
 
 test.before(async()=>{
  W=await cycleWorld({launch:false});S=W.S;
@@ -33,16 +33,16 @@ test.before(async()=>{
 test('Director: two cells, one unbalanced → refused naming only that cell, with the exact gap', async()=>{
  const tk=await W.table(N.b2c.id,N.tk,S.Mohamed),mj=await W.table(N.b2c.id,N.mj,S.Mohamed);
  const takers=t=>t.rows.filter(r=>r.type==='EMPLOYEE_ASSIGNMENT'||r.hasChildren);
- // TEKA-B2C: everything on one row; MAJAL-B2C: everything on Samar's team but 1,000,000 short
- await W.allocate(N.b2c.id,N.tk,takers(tk).map((k,i)=>({child:k.id,value:i===0?'30000000':'0'})),S.Mohamed);
- await W.allocate(N.b2c.id,N.mj,takers(mj).map(k=>({child:k.id,value:k.id===N.samar.id?String(M-1_000_000):'0'})),S.Mohamed);
+ // TEKA-B2C: everything on one row; MAJAL-B2C: everything on Samar's team but 20,000 units short
+ await W.allocate(N.b2c.id,N.tk,takers(tk).map((k,i)=>({child:k.id,volume:i===0?String(VT):'0'})),S.Mohamed);
+ await W.allocate(N.b2c.id,N.mj,takers(mj).map(k=>({child:k.id,volume:k.id===N.samar.id?String(V-20_000):'0'})),S.Mohamed);
  const nr=(await blockers(N.b2c.id,S.Mohamed)).filter(b=>b.code==='NOT_RECONCILED');
- assert.deepEqual(nr.map(b=>[b.companyChannel.company,b.companyChannel.channel,b.amount,b.kind]),[['MAJAAL','B2C','1000000.000000','SPLIT_SHORT']]);
- assert.match(nr[0].messages.en,/MAJAAL B2C is 1,000,000 LYD short/);assert.match(nr[0].messages.ar,/1,000,000/);
+ assert.deepEqual(nr.map(b=>[b.companyChannel.company,b.companyChannel.channel,b.amount,b.kind]),[['MAJAAL','B2C','20000.000000','SPLIT_SHORT']]);
+ assert.match(nr[0].messages.en,/MAJAAL B2C is 20,000 UNIT short/);assert.match(nr[0].messages.ar,/20,000/);
  const r=await W.submit(N.b2c.id,S.Mohamed);assert.equal(r.status,422);
  assert.deepEqual(r.body.details.problems.filter(p=>p.code==='NOT_RECONCILED').map(p=>p.cell),[N.mj]);
  // fixed: all 50M on one team, 0 on the others → the split blocks nothing
- await W.allocate(N.b2c.id,N.mj,takers(mj).map(k=>({child:k.id,value:k.id===N.samar.id?String(M):'0'})),S.Mohamed);
+ await W.allocate(N.b2c.id,N.mj,takers(mj).map(k=>({child:k.id,volume:k.id===N.samar.id?String(V):'0'})),S.Mohamed);
  assert.deepEqual((await blockers(N.b2c.id,S.Mohamed)).filter(b=>b.code!=='CHILD_NOT_APPROVED'),[],'only the workflow order is left');
  await ok(W.post(`scopes/${N.b2c.id}/send`,{},S.Mohamed),'send to my team');
 });
@@ -50,16 +50,16 @@ test('Director: two cells, one unbalanced → refused naming only that cell, wit
 test('Manager, 4 people, 50M: on one, on two, on four → nothing blocks; empty rows count as 0', async()=>{
  const t=await W.table(N.samar.id,N.mj,S.Samar);
  people=t.rows.filter(r=>r.type==='EMPLOYEE_ASSIGNMENT');
- assert.equal(people.length,4,'Samar, one seller and two planned hires');assert.equal(Number(t.balance.assigned),M);
- for(const [what,values] of [['all on one, 0 on the others',[String(M),'0','0','0']],['two people, the others empty',['25000000','25000000']],
-  ['four people',['10000000','15000000','20000000','5000000']],['four people, uneven, with cents',['12500000.25','12499999.75','24000000','1000000']]]){
+ assert.equal(people.length,4,'Samar, one seller and two planned hires');assert.equal(Number(t.balance.assigned),V);assert.equal(Number(t.balance.worth.assigned),M);
+ for(const [what,values] of [['all on one, 0 on the others',[String(V),'0','0','0']],['two people, the others empty',['500000','500000']],
+  ['four people',['200000','300000','400000','100000']],['four people, uneven, with decimals',['250000.25','249999.75','480000','20000']]]){
   await split(values);
   assert.deepEqual(await blockers(N.samar.id,S.Samar),[],what);
  }
 });
 
 test('Manager: 49,999,000 or 50,001,000 (outside tolerance) → refused with the gap', async()=>{
- for(const [total,kind,dir] of [[M-1000,'SPLIT_SHORT',/1,000 LYD short/],[M+1000,'SPLIT_OVER',/1,000 LYD over/]]){
+ for(const [total,kind,dir] of [[V-1000,'SPLIT_SHORT',/1,000 UNIT short/],[V+1000,'SPLIT_OVER',/1,000 UNIT over/]]){
   await split([String(total),'0','0','0']);
   const b=await blockers(N.samar.id,S.Samar);
   assert.deepEqual(b.map(x=>[x.code,x.kind,x.amount,x.cell]),[['NOT_RECONCILED',kind,'1000.000000',N.mj]]);
@@ -70,7 +70,7 @@ test('Manager: 49,999,000 or 50,001,000 (outside tolerance) → refused with the
 });
 
 test('Manager: 50M on one person, far from forecast, no reason → submits; the flag is kept for the reviewer', async()=>{
- await split([String(M)]);   // the other three rows left empty
+ await split([String(V)]);   // the other three rows left empty
  const p=await pre(N.samar.id,S.Samar);
  assert.deepEqual(p.blockers,[]);assert.equal(p.reasonRequired,undefined,'no reason switch any more');
  assert.ok(p.flags.some(f=>f.code==='FAR_FROM_FORECAST'&&f.node===people[0].id),'amber flag as information');

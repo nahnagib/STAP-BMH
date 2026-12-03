@@ -100,7 +100,7 @@ test('numbers people can read: separators, at most 2 decimals, short form for he
  assert.equal(lydPlain('30000000.000000'),'30,000,000');
  assert.equal(lydPlain('0.004'),'0');assert.equal(lydPlain('-1250.5'),'-1,250.50');assert.equal(lydPlain(null),'—');
  assert.equal(lydShort('25000000'),'25.0M');
- assert.match(translate('en','chk.SPLIT_SHORT',{cell:'MAJAAL B2C',amount:lydPlain('30000000'),split:lydPlain('40000000'),target:lydPlain('70000000')}),/30,000,000 LYD short \(40,000,000 of 70,000,000/);
+ assert.match(translate('en','chk.SPLIT_SHORT',{cell:'MAJAAL B2C',amount:lydPlain('600000'),split:lydPlain('800000'),target:lydPlain('1400000'),unit:'UNIT'}),/600,000 UNIT short \(800,000 of 1,400,000/);   // D-119: in volume units
 });
 
 test('the cycle summary tells the menu whether the target is published, Reviews apply and the team is planned', async()=>{

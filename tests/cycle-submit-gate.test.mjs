@@ -7,9 +7,10 @@ import {query} from '../lib/db.mjs';
 import {cycleWorld,completeWorkforce,allocateAll,submitLeaderless,ok} from './cycle-world.mjs';
 
 let W,S,N={};
-// Equal split of `total` (to the cent) over the rows that take a target, like allocateAll.
+// Equal split of a VOLUME `total` (to 0.01 unit, D-119) over the rows that take a target, like allocateAll.
+// MAJAAL B2C 70,000,000 LYD @ 50 = 1,400,000 units; TIKA B2C 30,000,000 @ 40 = 750,000 units.
 const equal=(total,kids)=>{const cents=BigInt(Math.round(Number(total)*100)),base=cents/BigInt(kids.length);
- return kids.map((k,i)=>{const v=i===kids.length-1?cents-base*BigInt(kids.length-1):base;return {child:k.id,value:`${v/100n}.${String(v%100n).padStart(2,'0')}`};});};
+ return kids.map((k,i)=>{const v=i===kids.length-1?cents-base*BigInt(kids.length-1):base;return {child:k.id,volume:`${v/100n}.${String(v%100n).padStart(2,'0')}`};});};
 const takers=t=>t.rows.filter(r=>r.type==='EMPLOYEE_ASSIGNMENT'||r.hasChildren);
 const codes=r=>(r.body?.details?.problems||[]).map(p=>p.code);
 
@@ -35,10 +36,10 @@ test('rule 1: before the reference is frozen the Director sees "not published" a
  await completeWorkforce(W);
 });
 
-test('the exact case: TEKA-B2C reconciles, MAJAL-B2C is 30,000,000 short → the Director cannot submit', async()=>{
+test('the exact case: TEKA-B2C reconciles, MAJAL-B2C is 600,000 units (30,000,000 LYD) short → the Director cannot submit', async()=>{
  const tk=W.cell('TIKA','B2C'),mj=W.cell('MAJAAL','B2C');
- await W.allocate(N.b2c.id,tk,equal('30000000',takers(await W.table(N.b2c.id,tk,S.Mohamed))),S.Mohamed);
- await W.allocate(N.b2c.id,mj,equal('40000000',takers(await W.table(N.b2c.id,mj,S.Mohamed))),S.Mohamed);
+ await W.allocate(N.b2c.id,tk,equal('750000',takers(await W.table(N.b2c.id,tk,S.Mohamed))),S.Mohamed);
+ await W.allocate(N.b2c.id,mj,equal('800000',takers(await W.table(N.b2c.id,mj,S.Mohamed))),S.Mohamed);
  const org=await W.org();
  await allocateAll(W,{only:org.filter(n=>n.type!=='EMPLOYEE_ASSIGNMENT'&&n.id!==N.b2c.id).map(n=>n.id)});
  await submitLeaderless(W);
@@ -47,10 +48,10 @@ test('the exact case: TEKA-B2C reconciles, MAJAL-B2C is 30,000,000 short → the
  assert.equal(r.status,422);
  const p=r.body.details.problems;
  assert.deepEqual(p.map(x=>[x.code,x.companyChannel?.company,x.companyChannel?.channel]),[['NOT_RECONCILED','MAJAAL','B2C']],'only MAJAL-B2C; TEKA-B2C is fine');
- assert.equal(p[0].expected,'70000000.000000');assert.equal(p[0].actual,'40000000.000000');assert.equal(p[0].difference,'-30000000.000000');
- assert.equal(p[0].scope.id,N.b2c.id);
- assert.match(p[0].messages.en,/MAJAAL B2C is 30,000,000 LYD short \(40,000,000 of 70,000,000 split\)/);
- assert.match(p[0].messages.ar,/30,000,000/);
+ assert.equal(p[0].expected,'1400000.000000');assert.equal(p[0].actual,'800000.000000');assert.equal(p[0].difference,'-600000.000000');
+ assert.equal(p[0].scope.id,N.b2c.id);assert.equal(p[0].unit,'UNIT');
+ assert.match(p[0].messages.en,/MAJAAL B2C is 600,000 UNIT short \(800,000 of 1,400,000 split\)/);
+ assert.match(p[0].messages.ar,/600,000/);
  // the same list is on the page before Submit
  assert.deepEqual((await W.table(N.b2c.id,mj,S.Mohamed)).submit.blockers.map(b=>b.code),['NOT_RECONCILED']);
 });
@@ -69,10 +70,10 @@ test('a split that is short at the people level blocks even when the Director sp
  const tk=W.cell('TIKA','B2C'),tri=await W.team('TK-TRI-BC-01');
  // Admin-side direct change of one person's target (simulates a stored subtotal that no longer matches its rows)
  const leaf=(await W.org()).find(n=>n.parent===tri.id&&n.type==='EMPLOYEE_ASSIGNMENT');
- await query("UPDATE allocation SET value=value-1000 WHERE cycle_id=$1 AND org_node_id=$2 AND company_channel_id=$3",[W.id,leaf.id,tk]);
+ await query("UPDATE allocation SET volume=volume-1000,value=value-40000 WHERE cycle_id=$1 AND org_node_id=$2 AND company_channel_id=$3",[W.id,leaf.id,tk]);
  const b=(await W.table(N.b2c.id,tk,S.Mohamed)).submit.blockers.filter(x=>x.companyChannel?.id===tk);
  assert.deepEqual(b.map(x=>[x.code,x.direction,x.amount]),[['EMPLOYEE_TOTAL_MISMATCH','UNDER','1000.000000']]);
- await query("UPDATE allocation SET value=value+1000 WHERE cycle_id=$1 AND org_node_id=$2 AND company_channel_id=$3",[W.id,leaf.id,tk]);
+ await query("UPDATE allocation SET volume=volume+1000,value=value+40000 WHERE cycle_id=$1 AND org_node_id=$2 AND company_channel_id=$3",[W.id,leaf.id,tk]);
 });
 
 test('manager and team leader cannot submit an unbalanced team; a parent waits for every child', async()=>{
@@ -106,7 +107,7 @@ test('a stale screen (old plan or reference version) cannot submit', async()=>{
 test('a reference change after submission returns the director with a system comment and invalidates the approvals above', async()=>{
  const mj=W.cell('MAJAAL','B2C');
  // fix the 30,000,000 gap and submit the B2C plan
- await W.allocate(N.b2c.id,mj,equal('70000000',takers(await W.table(N.b2c.id,mj,S.Mohamed))),S.Mohamed);
+ await W.allocate(N.b2c.id,mj,equal('1400000',takers(await W.table(N.b2c.id,mj,S.Mohamed))),S.Mohamed);
  const org=await W.org(),b2cIds=new Set();const walk=id=>{b2cIds.add(id);for(const k of org.filter(x=>x.parent===id))walk(k.id);};walk(N.b2c.id);
  // the teams' targets went up: they re-split and resubmit, then the Director submits
  await allocateAll(W,{only:org.filter(n=>b2cIds.has(n.id)&&n.type!=='EMPLOYEE_ASSIGNMENT'&&n.id!==N.b2c.id).map(n=>n.id)});
@@ -120,7 +121,7 @@ test('a reference change after submission returns the director with a system com
  const after=await W.table(N.b2c.id,mj,S.Mohamed);
  assert.equal(after.cycle.referenceVersion,refBefore+1,'a new reference version');
  assert.equal(after.scope.status,'RETURNED_FOR_REVISION');
- assert.equal(after.balance.assigned,'75000000.000000','the director target follows the reference');
+ assert.equal(after.balance.assigned,'1500000.000000','the director target follows the reference (75,000,000 @ 50)');assert.equal(after.balance.worth.assigned,'75000000.000000');
  const rr=(await query("SELECT comment,requested_role FROM revision_request WHERE cycle_id=$1 AND org_node_id=$2 AND status='OPEN'",[W.id,N.b2c.id])).rows;
  assert.deepEqual(rr.map(x=>x.requested_role),['System']);assert.match(rr[0].comment,/Reference target for MAJAAL-B2C changed from 70,000,000 to 75,000,000/);
  const live=(await query("SELECT count(*)::int n FROM approval WHERE cycle_id=$1 AND org_node_id=$2 AND status IN ('PENDING','APPROVED')",[W.id,N.b2c.id])).rows[0].n;
@@ -144,17 +145,17 @@ test('D-83 / D-98: an empty target counts as 0 and does not block, an explicit 0
  const people=t.rows.filter(r=>r.member?.kind==='EXISTING'),hireRow=t.rows.find(r=>r.member?.id===hire.id);
  assert.ok(people.length>=2&&hireRow,'two people and the hire');
  // first person takes the whole target, the second an explicit 0, the hire is left empty → 0 automatically
- const save=await X.allocate(team.id,mc,[{child:people[0].id,value:t.balance.assigned},...people.slice(1).map(p=>({child:p.id,value:'0'})),{child:hireRow.id,value:null}],T.Samar);
+ const save=await X.allocate(team.id,mc,[{child:people[0].id,volume:t.balance.assigned},...people.slice(1).map(p=>({child:p.id,volume:'0'})),{child:hireRow.id,volume:null}],T.Samar);
  assert.deepEqual(save.zeroed.map(z=>z.child),[hireRow.id],'the response says which hire got 0');
  const stored=(await query('SELECT value::text v FROM allocation WHERE cycle_id=$1 AND org_node_id=$2 AND company_channel_id=$3',[X.id,hireRow.id,mc])).rows[0];
  assert.equal(stored.v,'0.000000','the hire gets 0 automatically');
  t=await X.table(team.id,mc,T.Samar);
  assert.deepEqual(t.submit.blockers,[],'explicit 0 and the no-month hire never block');
  // a value typed for the hire is still stored as 0
- await X.allocate(team.id,mc,[{child:hireRow.id,value:'5000'}],T.Samar);
+ await X.allocate(team.id,mc,[{child:hireRow.id,volume:'100'}],T.Samar);
  assert.equal((await query('SELECT value::text v FROM allocation WHERE cycle_id=$1 AND org_node_id=$2 AND company_channel_id=$3',[X.id,hireRow.id,mc])).rows[0].v,'0.000000');
  // clearing the second person's target (empty, not 0): no blocker (D-98), a flag says it counts as 0, nothing is written
- await X.allocate(team.id,mc,[{child:people[1].id,value:null}],T.Samar);
+ await X.allocate(team.id,mc,[{child:people[1].id,volume:null}],T.Samar);
  t=await X.table(team.id,mc,T.Samar);
  assert.deepEqual(t.submit.blockers,[],'an empty row does not block');
  assert.ok(t.submit.flags.some(f=>f.code==='NO_PLAN_FOR_CHILD'&&f.node===people[1].id),'flagged: counts as 0');

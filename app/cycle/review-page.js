@@ -78,11 +78,13 @@ function Review({api,c,session,nodeId,onBack,onChange}){
   <Timeline items={r.timeline}/>
   {/* their total against what I gave them */}
   {r.comparison.length?<section className="rv-compare"><h3>{t('rv.cmp.title')} <Chip kind="scope" value={r.scope.status}/>{r.canAct?<small className="sub"> · {t('rv.waitingYou')}</small>:null}</h3><div className="table-wrap"><table className="xl-mini rv-cmp">
-   <thead><tr><th scope="col">{t('rv.cmp.cell')}</th><th scope="col" className="n">{t('rv.cmp.given')} ({cur})</th><th scope="col" className="n">{t('rv.cmp.total')} ({cur})</th><th scope="col" className="n">{t('rv.cmp.diff')}</th>
+   <thead><tr><th scope="col">{t('rv.cmp.cell')}</th><th scope="col" className="n">{t('rv.cmp.givenVol')}</th><th scope="col" className="n">{t('rv.cmp.totalVol')}</th><th scope="col" className="n">{t('rv.cmp.diff')}</th>
+    <th scope="col" className="n">{t('rv.cmp.given')} ({cur})</th><th scope="col" className="n">{t('rv.cmp.worth')} ({cur})</th>
     <th scope="col" className="n">{t('rv.cmp.growth')}</th><th scope="col" className="n">{t('rv.cmp.vsF')}</th><th scope="col">{t('rv.cmp.biggest')}</th></tr></thead>
-   <tbody>{r.comparison.map(x=>{const off=x.difference!==null&&Number(x.difference)!==0;return <tr key={x.cell}>
-    <th scope="row">{company(x.company)} {x.channel}</th><td className="n"><Amount v={x.given} cur={cur}/></td><td className="n"><Amount v={x.total} cur={cur}/></td>
-    <td className={'n'+(off?' rv-off':'')}>{off?<Amount v={x.difference} cur={cur}/>:x.difference===null?'—':'✓'}</td>
+   <tbody>{r.comparison.map(x=>{const off=!!x.off;return <tr key={x.cell}>
+    <th scope="row">{company(x.company)} {x.channel}</th><td className="n"><Amount v={x.givenVolume} cur={x.unit}/> <small className="sub">{x.unit}</small></td><td className="n"><Amount v={x.totalVolume} cur={x.unit}/> <small className="sub">{x.unit}</small></td>
+    <td className={'n'+(off?' rv-off':'')}>{off?<Amount v={x.differenceVolume} cur={x.unit}/>:x.differenceVolume===null?'—':'✓'}</td>
+    <td className="n"><Amount v={x.given} cur={cur}/></td><td className="n"><Amount v={x.total} cur={cur}/></td>
     <td className="n"><Pct v={x.growth}/></td><td className="n"><Pct v={x.vsForecast}/></td>
     <td className="rv-moves">{x.biggest.length?x.biggest.map(m=><span key={m.node} className="rv-move" title={t('submit.exact',{amount:lydPlain(m.plan),cur})}><bdi>{m.name}</bdi> <Pct v={m.pct}/></span>):<span className="sub">—</span>}</td></tr>;})}</tbody>
   </table></div></section>:null}

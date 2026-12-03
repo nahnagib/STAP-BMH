@@ -39,7 +39,7 @@ export default function SubmitTab({api,data,session,onFix,onChange}){
  const who=x=>x.holder?`${x.name} (${x.holder})`:x.name;
  const team=pf.team||[],teamById=new Map(team.map(x=>[x.node,x]));
  // a problem in plain words; amounts short (1.2M) with the exact figure on hover
- const amountLine=p=><span title={t('submit.exact',{amount:lydPlain(p.amount),cur})}>{t('submit.p.'+p.kind,{cell:cellName(p),amount:lydShort(p.amount),cur})}</span>;
+ const amountLine=p=><span title={t('submit.exact',{amount:lydPlain(p.amount),cur:p.unit||cur})}>{t('submit.p.'+p.kind,{cell:cellName(p),amount:lydShort(p.amount),cur:p.unit||cur})}</span>;
  const textOf=p=>{
   if((p.code==='NOT_RECONCILED'||p.code==='EMPLOYEE_TOTAL_MISMATCH')&&p.kind&&p.amount!==null&&p.amount!==undefined)return amountLine(p);
   if(p.code==='CHILD_NOT_APPROVED'){const k=teamById.get(p.node)||{name:p.name},s=p.status;

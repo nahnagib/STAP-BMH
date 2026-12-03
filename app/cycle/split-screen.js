@@ -1,6 +1,8 @@
 'use client';
 // Split my target (split-redesign, D-100) — the same screen for Director, Senior Manager, Manager and Team Leader;
-// only the rows change. Top to bottom: title + breadcrumb, one progress bar per company-channel I own with "Fill for
+// only the rows change. D-119: the plan is made in VOLUME — the editable cell is Target Volume; Target Value =
+// volume × the row's ASP 2027 is shown next to it (preview here, recomputed on the server) and every comparison is in
+// value. Top to bottom: title + breadcrumb, one progress bar per company-channel I own with "Fill for
 // me", the table of my direct reports (one row per person, one Target Value per company-channel), the monthly trend,
 // and the bottom bar (Cancel · why sending is blocked · Send it to the team). Clicking a name opens that level read-only
 // (drill-down; the server checks the subtree). Every figure is the server's; while typing the page previews with the
@@ -10,12 +12,13 @@ import {Fragment,useEffect,useRef,useState} from 'react';
 import {useT} from '../i18n.js';
 import {useUnsavedChanges} from '../ux.js';
 import {Notice,useAction} from './common.js';
-import {D,fixed,cmp,absD,mul,div,sum} from '../../lib/engine/decimal.mjs';
+import {D,fixed,cmp,absD,mul,div,sum,round} from '../../lib/engine/decimal.mjs';
 import {variance,planWarnings} from '../../lib/engine/calc.mjs';
 import {balance} from '../../lib/engine/reconcile.mjs';
 import {barState} from '../../lib/ux/flow.mjs';
 import MonthlyTrend from './monthly-trend.js';
 import {Explain} from './planning-table.js';
+import {lydShort} from '../../lib/format.mjs';
 
 const AUTOFILL=['USE_FORECAST','PROPORTIONAL_FORECAST','PROPORTIONAL_HISTORY','EQUAL'];
 const dec=s=>s===null||s===undefined||s===''?null:typeof s==='bigint'?s:D(s);
@@ -83,7 +86,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
   // a kept draft only holds what still differs from the server (a copy left behind after a send shows nothing)
   const same=(a,b)=>{try{return (a===''||a===null?null:fixed(D(String(a)),6))===(b===null||b===undefined?null:fixed(D(String(b)),6));}catch{return false;}};
   const dr={};for(const [k,cells] of Object.entries(kept?.draft||{})){const row=r.rows?.find(x=>x.key===k);if(!row)continue;
-   for(const [cid,val] of Object.entries(cells))if(row.cells[cid]&&!same(val,row.cells[cid].plan?.value))dr[k]={...(dr[k]||{}),[cid]:val};}
+   for(const [cid,val] of Object.entries(cells))if(row.cells[cid]&&!same(val,row.cells[cid].plan?.volume))dr[k]={...(dr[k]||{}),[cid]:val};}
   const nt=Object.fromEntries(Object.entries(kept?.notes||{}).filter(([k,x])=>{const row=r.rows?.find(y=>y.key===k);return row&&(x||'')!==(row.justification||'');}));
   const sd=Object.fromEntries(Object.entries(kept?.season||{}).filter(([k,x])=>{const [child,cid]=k.split('|');const row=r.rows?.find(y=>y.cells[cid]?.node===child);const cur=row?.cells[cid]?.season;
    return cur&&(x===null?cur.custom:!cur.custom||x.map(v=>Number(v).toFixed(2)).join()!==cur.pcts.join());}));
@@ -102,28 +105,34 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
   api(`cycles/${cycleId}/split/${d.view.id}/preview`,{method:'POST',data:{cells:cellsOf(draft),seasonality:list}}).then(r=>setTrend(r.trend)).catch(()=>{});},400);return ()=>clearTimeout(h);},[draft,seasonDraft,seasonDrafts]);
  if(!d)return <Notice error={act.error}/>;
  if(d.none)return <p>{t('alloc.noScope')}</p>;
- const cy=d.cycle,dp=cy.moneyDecimals??2,cur=cy.currency,v=d.view,ed=v.editable&&!readOnly;
+ const cy=d.cycle,dp=cy.moneyDecimals??2,vdp=cy.volumeDecimals??2,cur=cy.currency,v=d.view,ed=v.editable&&!readOnly;
  const fmt=(x,p=dp)=>x===null||x===undefined?'—':num(fixed(dec(x),p),p);
  const fmt0=x=>x===null||x===undefined?'—':num(fixed(dec(x),0),0);
  const pctTxt=x=>x===null||x===undefined?'—':`${cmp(x,0n)>0?'+':''}${num(fixed(x,1),1)}%`;
  const cellName=id=>{const c=d.cells.find(x=>x.id===id);return c?`${company(c.company)} ${c.channel}`:'';};
  const year=n=>Number(cy.year)+n;
- // live figure of a row in a cell: the draft, else the saved plan
- const liveOf=(r,cell)=>{const x=draft[r.key]?.[cell];if(x!==undefined)return x===''?null:dec(x);return dec(r.cells[cell]?.plan?.value);};
- const inputOf=(r,cell)=>{const x=draft[r.key]?.[cell];if(x!==undefined)return x;const p=r.cells[cell]?.plan?.value;return p===null||p===undefined?'':fixed(D(p),dp);};
+ // live VOLUME of a row in a cell (D-119): the draft, else the saved plan; its value = volume × the row's ASP 2027
+ // (a preview — the server recomputes on save)
+ const liveOf=(r,cell)=>{const x=draft[r.key]?.[cell];if(x!==undefined)return x===''?null:dec(x);return dec(r.cells[cell]?.plan?.volume);};
+ const valueOf=(r,cell)=>{const x=draft[r.key]?.[cell];if(x===undefined)return dec(r.cells[cell]?.plan?.value);const q=liveOf(r,cell),a=dec(r.cells[cell]?.asp);return q===null||a===null?null:round(mul(q,a),dp);};
+ const inputOf=(r,cell)=>{const x=draft[r.key]?.[cell];if(x!==undefined)return x;const p=r.cells[cell]?.plan?.volume;return p===null||p===undefined?'':fixed(D(p),vdp);};
  const edit=(r,cell,val)=>setDraft(x=>({...x,[r.key]:{...(x[r.key]||{}),[cell]:val}}));
  const noteOf=r=>notes[r.key]??r.justification??'';
- const rowPlan=r=>{const vals=d.cells.filter(c=>r.cells[c.id]).map(c=>liveOf(r,c.id)).filter(x=>x!==null);return vals.length?sum(vals):null;};
- // progress bars follow the typing (engine balance, preview only)
- const bars=d.bars.map(b=>{const kids=d.rows.filter(r=>r.cells[b.cell]).map(r=>({value:liveOf(r,b.cell),volume:null,unit:b.unit}));
-  const x=balance({assigned:b.assigned===null?null:{value:dec(b.assigned),volume:null},children:kids,tolerance:cy.tolerance?.value??'0.01'});
-  return {...b,distributed:x.distributed,remaining:x.remaining,ok:x.ok};});
+ // a row's plan in VALUE across its cells (comparisons are in value: vs forecast, vs last year)
+ const rowPlan=r=>{const vals=d.cells.filter(c=>r.cells[c.id]).map(c=>valueOf(r,c.id)).filter(x=>x!==null);return vals.length?sum(vals):null;};
+ // progress bars follow the typing (engine balance in VOLUME, preview only); `worth` = the value of the split volume
+ const balanceOf=(b,volOf,valOf)=>balance({assigned:b.assigned===null?null:{value:dec(b.assignedValue),volume:dec(b.assigned)},basis:'VOLUME',volumeTolerance:cy.tolerance?.volume??'0',
+  children:d.rows.filter(r=>r.cells[b.cell]).map(r=>({value:valOf(r),volume:volOf(r),unit:b.unit}))});
+ const bars=d.bars.map(b=>{const x=balanceOf(b,r=>liveOf(r,b.cell),r=>valueOf(r,b.cell));
+  return {...b,distributed:x.distributed,remaining:x.remaining,ok:x.ok,worth:x.worth};});
  const blocked=bars.filter(b=>barState(b)!=='ok');
- const whyOf=b=>{const s=barState(b);return s==='none'?t('sv.why.noTarget',{cell:cellName(b.cell)}):t(s==='over'?'sv.why.over':'sv.why.under',{cell:cellName(b.cell),amount:`${fmt(absD(b.remaining))} ${cur}`});};
+ const whyOf=b=>{const s=barState(b);return s==='none'?t('sv.why.noTarget',{cell:cellName(b.cell)}):t(s==='over'?'sv.why.over':'sv.why.under',{cell:cellName(b.cell),amount:`${fmt(absD(b.remaining),vdp)} ${b.unit}`});};
+ // "worth 49.6M LYD vs 49.78M given (−0.4%)" — information only, never blocking (D-119)
+ const worthText=b=>b.worth?.distributed===null||b.worth?.distributed===undefined||b.assignedValue===null?'':t('sv.bar.worth',{worth:lydShort(b.worth.distributed),given:lydShort(b.assignedValue),cur,pct:pctTxt(dec(b.worth.gapPct))});
  function cellsOf(dr){
   const out=[];for(const b of d.bars){const rows=[];
    for(const r of d.rows){if(!r.cells[b.cell])continue;const hasV=dr[r.key]?.[b.cell]!==undefined,hasN=notes[r.key]!==undefined;if(!hasV&&!hasN)continue;
-    rows.push({child:r.cells[b.cell].node,value:hasV?(dr[r.key][b.cell]===''?null:dr[r.key][b.cell]):r.cells[b.cell].plan?.value??null,justification:noteOf(r)||null});}
+    rows.push({child:r.cells[b.cell].node,volume:hasV?(dr[r.key][b.cell]===''?null:dr[r.key][b.cell]):r.cells[b.cell].plan?.volume??null,justification:noteOf(r)||null});}
    if(rows.length)out.push({cell:b.cell,version:b.version,rows});}
   return out;}
  const save=async()=>{const snapD=draft,snapN=notes;if(!dirty||!ed||saving==='saving')return;setSaving('saving');act.setError('');
@@ -143,9 +152,9 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
   act.setMessage([t(r.kind==='RESEND'?'sv.resent':'sv.sent',{names:r.sentTo.join(rtl?'، ':', ')}),r.acting?.length?t('sv.act.done',{names:r.acting.map(x=>'\u2068'+x.name+'\u2069').join(rtl?'، ':', '),role:roleOf(r.acting[0].type)}):''].filter(Boolean).join(' '));});
  // Fill for me: the server's assist per cell, shown as a preview with the new balance before it is applied
  const runFill=method=>act.run(async()=>{const per=[];for(const b of d.bars){if(b.assigned===null&&method!=='USE_FORECAST')continue;const r=await api(`cycles/${cycleId}/scopes/${b.node}/assist`,{method:'POST',data:{cell:b.cell,method}});per.push(r);}
-  const vals={};for(const r of per)for(const x of r.rows){const row=d.rows.find(y=>y.cells[r.cell]?.node===x.child);if(row)vals[row.key]={...(vals[row.key]||{}),[r.cell]:x.value};}
+  const vals={};for(const r of per)for(const x of r.rows){const row=d.rows.find(y=>y.cells[r.cell]?.node===x.child);if(row)vals[row.key]={...(vals[row.key]||{}),[r.cell]:x.volume};}   // D-119: volumes
   setPreview({method,vals});});
- const applyFill=()=>{const nd={...draft};for(const [k,cells] of Object.entries(preview.vals))nd[k]={...(nd[k]||{}),...Object.fromEntries(Object.entries(cells).map(([c,x])=>[c,x===null?'':fixed(D(x),dp)]))};setDraft(nd);setPreview(null);};
+ const applyFill=()=>{const nd={...draft};for(const [k,cells] of Object.entries(preview.vals))nd[k]={...(nd[k]||{}),...Object.fromEntries(Object.entries(cells).map(([c,x])=>[c,x===null?'':fixed(D(x),vdp)]))};setDraft(nd);setPreview(null);};
  const exportXlsx=()=>act.run(async()=>{const res=await fetch(`/api/cycles/${cycleId}/scopes/${v.id}/export?lang=${locale}`,{headers:session?.role?{'x-stap-role':session.role}:{}});
   if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||res.statusText);
   const url=URL.createObjectURL(await res.blob()),a=document.createElement('a');a.href=url;a.download=`STAP-split-${v.name}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
@@ -168,7 +177,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
  const rows=d.rows.filter(r=>(!q||r.name.toLowerCase().includes(q.toLowerCase()))&&(!problemsOnly||markOf(r)));
  const multi=d.cells.length>1;
  const farOf=r=>planWarnings({value:rowPlan(r),forecast:dec(r.totals.forecast.value),closed:dec(r.totals.closed.value)},d.planWarning).filter(w=>w.code==='ABOVE'||w.code==='BELOW');
- const anyPlan=d.rows.some(r=>rowPlan(r)!==null),totalPlan=anyPlan?sum(bars.map(b=>b.distributed).filter(x=>x!==null)):null,totalF=dec(d.total.forecast.value);
+ const anyPlan=d.rows.some(r=>rowPlan(r)!==null),totalPlan=anyPlan?sum(bars.map(b=>b.worth?.distributed??null).filter(x=>x!==null)):null,totalF=dec(d.total.forecast.value);
  const own=d.path.at(-1);
  return <section className="alloc xl sv" data-editable={ed?'1':'0'}>
   <header className="sv-head">
@@ -181,7 +190,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
   </header>
   {!v.mine?<div className="notice" role="status">{v.owner?t('sv.readOnly',{name:v.owner}):t('sv.readOnlyNobody')} · {t('sv.state.'+(v.sent?'SENT':d.rows.length&&d.bars.every(b=>b.status==='NOT_STARTED')?'NOT_OPENED':'WORKING'))}</div>:null}
   {d.banner&&!readOnly?<div className="notice warn sv-banner" role="alert"><strong>{t('sv.banner.title',{by:d.banner.by||'',date:date(d.banner.at)})}</strong>
-   <ul>{d.banner.changes.map((c,i)=><li key={i}>{c.valueChanged?t('sv.banner.value',{cell:`${company(c.company)} ${c.channel}`,old:fmt(c.old),new:fmt(c.new),cur}):null}{c.valueChanged&&c.season?' · ':''}{c.season?t('sv.banner.season',{cell:`${company(c.company)} ${c.channel}`}):null}</li>)}</ul>
+   <ul>{d.banner.changes.map((c,i)=><li key={i}>{c.valueChanged?t('sv.banner.value',{cell:`${company(c.company)} ${c.channel}`,old:fmt(c.old,vdp),new:fmt(c.new,vdp),cur:c.unit||''})+(c.newValue!=null?` (${lydShort(c.newValue)} ${cur})`:''):null}{c.valueChanged&&c.season?' · ':''}{c.season?t('sv.banner.season',{cell:`${company(c.company)} ${c.channel}`}):null}</li>)}</ul>
    <span>{t('sv.banner.todo')}</span></div>:null}
   <Notice error={act.error} message={act.message}/>
   {actAsk?<div className="panel sv-ask" role="alertdialog" aria-labelledby="sv-act-title"><div className="panel-head"><h3 id="sv-act-title">{t('sv.act.title',{role:roleOf(actAsk.nodes[0].type)})}</h3></div><div className="panel-body">
@@ -190,7 +199,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
   </div></div>:null}
   {ask?<div className="panel sv-ask" role="alertdialog" aria-labelledby="sv-ask-title"><div className="panel-head"><h3 id="sv-ask-title">{t('sv.ask.title')}</h3></div><div className="panel-body">
    <p>{t('sv.ask.lead')}</p>
-   <ul>{ask.changes.map((c,i)=><li key={i}><bdi>{c.name}</bdi>: {c.valueChanged?t('sv.ask.value',{old:fmt(c.old),new:fmt(c.new),cell:`${company(c.company)} ${c.channel}`}):''}{c.valueChanged&&c.season?' · ':''}{c.season?t('sv.ask.season',{cell:`${company(c.company)} ${c.channel}`}):''} <small className="sub">({t('sv.state.'+c.state)})</small></li>)}</ul>
+   <ul>{ask.changes.map((c,i)=><li key={i}><bdi>{c.name}</bdi>: {c.valueChanged?t('sv.ask.value',{old:`${fmt(c.old,vdp)} ${c.unit||''}`,new:`${fmt(c.new,vdp)} ${c.unit||''} · ${lydShort(c.newValue)} ${cur}`,cell:`${company(c.company)} ${c.channel}`}):''}{c.valueChanged&&c.season?' · ':''}{c.season?t('sv.ask.season',{cell:`${company(c.company)} ${c.channel}`}):''} <small className="sub">({t('sv.state.'+c.state)})</small></li>)}</ul>
    {ask.segments?.length?ask.segments.map(x=><p key={x.cell} className="sv-ask-warn" role="alert">⚠ {t('seg.warn.upAsk',{cell:`${company(x.company)} ${x.channel}`,stage:t('seg.stage.'+x.status)})}</p>):null}
    {ask.changes.some(c=>['WORKING','SENT','SUBMITTED'].includes(c.state))?<p className="sv-ask-warn">⚠ {t('sv.ask.started',{names:[...new Set(ask.changes.filter(c=>['WORKING','SENT','SUBMITTED'].includes(c.state)).map(c=>c.name))].join(rtl?'، ':', ')})}</p>:null}
    <p>{t('sv.ask.question')}</p>
@@ -200,7 +209,8 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
   <div className="sv-barline">
    <div className="split-bars" role="status" aria-live="polite" aria-label={t('split.bars')}>{bars.map(b=>{const st=barState(b),mark=st==='ok'?'✓':st==='none'?'•':'⚠';
     const pc=b.assigned&&dec(b.assigned)!==0n?Math.min(100,Number(fixed(mul(div(b.distributed??0n,dec(b.assigned)),D('100')),1))):0;
-    return <div key={b.cell} className={'split-bar sb-'+st}><span className="sb-text"><span aria-hidden="true">{mark}</span> {st==='none'?t('sv.bar.none',{cell:cellName(b.cell)}):t(st==='over'?'sv.bar.over':'sv.bar',{cell:cellName(b.cell),total:fmt(b.assigned),split:fmt(b.distributed),left:fmt(absD(b.remaining)),cur})}</span>
+    return <div key={b.cell} className={'split-bar sb-'+st}><span className="sb-text"><span aria-hidden="true">{mark}</span> {st==='none'?t('sv.bar.none',{cell:cellName(b.cell)}):t(st==='over'?'sv.bar.over':'sv.bar',{cell:cellName(b.cell),total:fmt(b.assigned,0),split:fmt(b.distributed,0),left:fmt(absD(b.remaining),vdp),cur:b.unit})}
+     {st!=='none'&&worthText(b)?<small className="sb-worth"> · {worthText(b)}</small>:null}</span>
      <span className="sb-progress" aria-hidden="true"><span style={{width:pc+'%'}}/></span></div>;})}</div>
    <div className="sv-tools">
     {ed?<Menu label={t('sv.fill')}>{AUTOFILL.map(m=><button key={m} data-close className="menu-item" disabled={act.busy} onClick={()=>runFill(m)}><strong>{t('assist.'+m)}</strong><small>{t('autofill.'+m,{y:year(-1)})}</small></button>)}</Menu>:null}
@@ -213,11 +223,11 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
 
   {preview?<div className="panel autofill-preview"><div className="panel-head"><h3>{t('sv.fill.title',{name:t('assist.'+preview.method)})}</h3></div><div className="panel-body">
    <p className="sub">{t('assist.preview')}</p>
-   {d.bars.map(b=>{const kids=d.rows.filter(r=>r.cells[b.cell]).map(r=>({value:preview.vals[r.key]?.[b.cell]!==undefined?dec(preview.vals[r.key][b.cell]):liveOf(r,b.cell),volume:null,unit:b.unit}));
-    const x=balance({assigned:b.assigned===null?null:{value:dec(b.assigned),volume:null},children:kids,tolerance:cy.tolerance?.value??'0.01'}),st=barState({...b,...x});
-    return <p key={b.cell} className={'split-bar sb-'+st+' sb-static'}><strong>{t('sv.fill.after')}</strong> {st==='none'?t('sv.bar.none',{cell:cellName(b.cell)}):t(st==='over'?'sv.bar.over':'sv.bar',{cell:cellName(b.cell),total:fmt(b.assigned),split:fmt(x.distributed),left:fmt(absD(x.remaining)),cur})}</p>;})}
-   <table className="mini"><thead><tr><th>{t('sv.col.name')}</th>{d.cells.map(c=><th key={c.id} className="n">{cellName(c.id)}</th>)}</tr></thead>
-    <tbody>{d.rows.map(r=><tr key={r.key}><td><bdi>{r.name}</bdi></td>{d.cells.map(c=><td key={c.id} className="n">{r.cells[c.id]?<><s className="sub">{fmt(liveOf(r,c.id))}</s> <strong>{fmt(preview.vals[r.key]?.[c.id]??null)}</strong></>:'—'}</td>)}</tr>)}</tbody></table>
+   {d.bars.map(b=>{const pv=r=>preview.vals[r.key]?.[b.cell]!==undefined?dec(preview.vals[r.key][b.cell]):liveOf(r,b.cell),pa=r=>{const q=pv(r),a=dec(r.cells[b.cell]?.asp);return q===null||a===null?null:round(mul(q,a),dp);};
+    const x=balanceOf(b,pv,pa),st=barState({...b,...x}),wt=worthText({...b,worth:x.worth});
+    return <p key={b.cell} className={'split-bar sb-'+st+' sb-static'}><strong>{t('sv.fill.after')}</strong> {st==='none'?t('sv.bar.none',{cell:cellName(b.cell)}):t(st==='over'?'sv.bar.over':'sv.bar',{cell:cellName(b.cell),total:fmt(b.assigned,0),split:fmt(x.distributed,0),left:fmt(absD(x.remaining),vdp),cur:b.unit})}{wt?` · ${wt}`:''}</p>;})}
+   <table className="mini"><thead><tr><th>{t('sv.col.name')}</th>{d.cells.map(c=><th key={c.id} className="n">{cellName(c.id)} · {c.unit}</th>)}</tr></thead>
+    <tbody>{d.rows.map(r=><tr key={r.key}><td><bdi>{r.name}</bdi></td>{d.cells.map(c=><td key={c.id} className="n">{r.cells[c.id]?<><s className="sub">{fmt(liveOf(r,c.id),vdp)}</s> <strong>{fmt(preview.vals[r.key]?.[c.id]??null,vdp)}</strong></>:'—'}</td>)}</tr>)}</tbody></table>
    <div className="actions"><button className="primary" onClick={applyFill}>{t('sv.fill.apply')}</button><button className="ghost" onClick={()=>setPreview(null)}>{t('common.cancel')}</button></div>
   </div></div>:null}
 
@@ -227,7 +237,8 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
     <th scope="col" className="n">{t('sv.col.vol',{y:year(-2)})}</th><th scope="col" className="n">{t('sv.col.val',{y:year(-2)})}</th>
     <th scope="col" className="n">{t('sv.col.vol',{y:year(-1)})}</th><th scope="col" className="n">{t('sv.col.val',{y:year(-1)})}{d.cycle?.forecastMethod==='TOP_DOWN_TREND_2027'?<small>{t('col.closedProjected',{y1:year(-3),y2:year(-2)})}</small>:null}</th>
     <th scope="col" className="n">{t('sv.col.forecast',{y:year(0)})}</th>
-    {d.cells.map(c=><th key={c.id} scope="col" className="n xl-h-edit">{t('sv.col.target',{y:year(0)})}<small>{cellName(c.id)} · {cur}</small></th>)}
+    {d.cells.map(c=><Fragment key={c.id}><th scope="col" className="n xl-h-edit">{t('sv.col.targetVol',{y:year(0)})}<small>{cellName(c.id)} · {c.unit}</small></th>
+     <th scope="col" className="n">{t('sv.col.targetVal')}<small>{cellName(c.id)} · {cur}</small></th></Fragment>)}
     {multi?<th scope="col" className="n">{t('sv.col.rowTotal')}<small>{cur}</small></th>:null}
     <th scope="col" className="n">{t('sv.col.vsF')}</th><th scope="col" className="xl-reason">{t('sv.col.reason')}</th><th scope="col">{t('sv.col.season')}</th>
    </tr></thead>
@@ -239,11 +250,11 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
      <td className="n">{r.totals.actual2025.mixedUnits?<span title={t('sv.mixedUnits')}>—</span>:fmt0(r.totals.actual2025.volume)}</td><td className="n">{fmt0(r.totals.actual2025.value)}</td>
      <td className="n">{r.totals.closed.mixedUnits?<span title={t('sv.mixedUnits')}>—</span>:fmt0(r.totals.closed.volume)}</td><td className="n">{fmt0(r.totals.closed.value)}</td>
      <td className="n">{fmt0(r.totals.forecast.value)}{r.memberId&&r.totals.forecast.value!==null?<> <button type="button" className="link small" onClick={()=>setExplain(r.memberId)}>{t('alloc.why')}</button></>:null}</td>
-     {d.cells.map(c=>{const x=r.cells[c.id];if(!x)return <td key={c.id} className="xl-lock n" title={t('sv.notInCell',{cell:cellName(c.id)})}>—</td>;
-      const live=liveOf(r,c.id),asp=dec(d.bars.find(b=>b.cell===c.id)?.asp),vol=live!==null&&asp?div(live,asp):null;
-      return <td key={c.id} className={ed?'xl-edit':'xl-lock n'}>{ed?<NumberInput value={inputOf(r,c.id)} dp={dp} label={`${t('sv.col.target',{y:year(0)})} · ${cellName(c.id)} · ${r.name}`} onNegative={()=>act.setError(t('sv.negative'))} onChange={val=>edit(r,c.id,val)}/>
-       :notSplit?<small className="sub">{t('sv.notSplit')}</small>:fmt(live)}
-       {live!==null?<small className="sv-sub">{t('sv.sub',{vol:fmt(vol,cy.volumeDecimals??2),asp:fmt(asp,2)})}</small>:null}</td>;})}
+     {d.cells.map(c=>{const x=r.cells[c.id];if(!x)return <Fragment key={c.id}><td className="xl-lock n" title={t('sv.notInCell',{cell:cellName(c.id)})}>—</td><td className="xl-lock n">—</td></Fragment>;
+      const live=liveOf(r,c.id),val=valueOf(r,c.id);
+      return <Fragment key={c.id}><td className={ed?'xl-edit':'xl-lock n'}>{ed?<NumberInput value={inputOf(r,c.id)} dp={vdp} label={`${t('sv.col.targetVol',{y:year(0)})} · ${cellName(c.id)} · ${r.name}`} onNegative={()=>act.setError(t('sv.negative'))} onChange={val=>edit(r,c.id,val)}/>
+       :notSplit?<small className="sub">{t('sv.notSplit')}</small>:fmt(live,vdp)}</td>
+       <td className="n xl-calc">{val===null?'—':fmt(val)}<small className="sv-sub">{t('sv.asp',{asp:fmt(x.asp,2)})}</small></td></Fragment>;})}
      {multi?<td className="n"><strong>{fmt(plan)}</strong></td>:null}
      <td className={'n'+(far.length?' xl-amber':'')}>{pctTxt(vf)}{far.length?<span className="flag-icon" tabIndex={0} role="img" aria-label={t('sv.far',{pct:pctTxt(vf)})} data-tip={t('sv.far',{pct:pctTxt(vf)})}> ⚠</span>:null}</td>
      {ed?<td className="xl-edit xl-reason"><input className="xl-in xl-text" value={noteOf(r)} aria-label={`${t('sv.col.reason')} · ${r.name}`} onChange={e=>setNotes(n=>({...n,[r.key]:e.target.value}))}/></td>
@@ -251,12 +262,12 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
      <td><button type="button" className={'small ghost sv-season-btn'+(season===r.key?' on':'')} aria-pressed={season===r.key} onClick={()=>{setSeasonDraft(null);setSeason(s=>s===r.key?null:r.key);}}>
       {t('sv.col.season')}{Object.values(withSeasonDraft(r).cells).some(x=>x.season?.custom)?<span className="sv-custom"> · {t('sv.season.custom')}</span>:null}</button></td>
     </tr>;})}
-    {!rows.length?<tr><td colSpan={13} className="sub">{t('split.noRows')}</td></tr>:null}</tbody>
+    {!rows.length?<tr><td colSpan={13+d.cells.length} className="sub">{t('split.noRows')}</td></tr>:null}</tbody>
    <tfoot><tr className="xl-total">
     <th scope="row" className="xl-person">{t('sv.total',{n:d.rows.length})}</th><td/><td/>
     <td className="n">{d.total.actual2025.mixedUnits?'—':fmt0(d.total.actual2025.volume)}</td><td className="n">{fmt0(d.total.actual2025.value)}</td>
     <td className="n">{d.total.closed.mixedUnits?'—':fmt0(d.total.closed.volume)}</td><td className="n">{fmt0(d.total.closed.value)}</td><td className="n">{fmt0(d.total.forecast.value)}</td>
-    {bars.map(b=><td key={b.cell} className="n">{anyPlan?fmt(b.distributed):'—'}</td>)}
+    {bars.map(b=><Fragment key={b.cell}><td className="n">{anyPlan?fmt(b.distributed,vdp):'—'}</td><td className="n">{anyPlan&&b.worth?.distributed!=null?fmt(b.worth.distributed):'—'}</td></Fragment>)}
     {multi?<td className="n"><strong>{fmt(totalPlan)}</strong></td>:null}
     <td className="n">{pctTxt(variance(totalPlan,totalF).pct)}</td><td/><td/>
    </tr></tfoot>
