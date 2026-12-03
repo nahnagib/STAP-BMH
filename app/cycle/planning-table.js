@@ -35,10 +35,58 @@ function NumberInput({value,onChange,dp,label,warn,grid,onKeyDown,onPaste,onFocu
   onKeyDown={onKeyDown} onPaste={onPaste} onFocus={e=>{e.target.select();onFocus?.();}}
   onChange={e=>{const el=e.target;if(/[-−]/.test(el.value))onNegative?.();caret.current=el.value.slice(0,el.selectionStart).replace(/[^\d.]/g,'').length;onChange(clean(el.value,dp));}}/>;
 }
-function Explain({api,cycleId,member,onClose}){
+// Top-down Closed 2026 / Prognosis 2027 (D-105…D-111): the person's steps, then the panel of their company-segment.
+// Every number is the server's stored run; nothing is recalculated here.
+const pct=(num,x)=>x===null||x===undefined?null:`${num(Number(x)*100,2)}%`;
+function TopDownSteps({e,d,cell,t,num,date}){
+ const row=(k,v,p)=>v===undefined||v===null||v===''?null:<><dt>{t(k,p)}</dt><dd>{v}</dd></>;
+ const c=e.cell||{},y=Number(d.year)||2027;
+ return <>
+  <h4>{t('explain.td.person')}</h4>
+  <dl className="facts">
+   {row('explain.joining',e.joining&&date(e.joining))}{row('explain.td.joiningSource',e.joiningSource&&t('explain.td.src.'+e.joiningSource))}
+   {row('explain.td.group',e.joiningGroup&&t('explain.td.group.'+e.joiningGroup,{y1:y-3,y2:y-2,y3:y-1}))}
+   {row('explain.td.ownYtd',e.ownYtd&&num(e.ownYtd),{y:y-1})}
+   {row('explain.td.decRule',e.decRule&&t('explain.td.dec.'+e.decRule,{a:num(e.decY3??0),b:num(e.decY2??0),avg:num(e.peerDecAverage??0),n:e.peerCount??0,y1:y-3,y2:y-2}))}
+   {row('explain.td.dec',e.dec&&num(e.dec),{y:y-1})}
+   {row('explain.td.ownClosed',e.ownClosed&&num(e.ownClosed))}
+   {row('explain.td.share',c.share&&`${num(c.unassigned)} ÷ ${c.people} = ${num(c.share)}`)}
+   {row('explain.closed',e.closed&&num(e.closed))}
+   {row('explain.td.growth',c.growth!==undefined&&c.growth!==null?`${pct(num,c.growth)} (${t('explain.td.trend.'+c.formula)})`:t('common.na'))}
+   {row('explain.td.prognosis',e.prognosis&&num(e.prognosis),{y})}
+   {row('explain.td.asp',e.asp26&&`${num(e.asp26)} × (1 + ${pct(num,e.uplift)}) = ${num(e.asp27)}`,{y0:y-1,y})}
+   {row('explain.td.volume',e.volume27&&`${num(e.prognosis)} ÷ ${num(e.asp27)} = ${num(e.volume27)}`,{y})}
+  </dl>
+  {cell?<CellPanel cell={cell} t={t} num={num} y={y}/>:null}
+ </>;
+}
+export function CellPanel({cell:c,t,num,y}){
+ const row=(k,v,p)=>v===undefined||v===null?null:<><dt>{t(k,p)}</dt><dd>{v}</dd></>;
+ const n=x=>x===null||x===undefined?t('common.na'):num(x);
+ return <section aria-label={t('explain.td.cell')}>
+  <h4>{t('explain.td.cell')}: {c.company} {c.channel}</h4>
+  <dl className="facts">
+   {row('explain.td.actual',n(c.actualY3),{y:y-3})}{row('explain.td.actual',n(c.actualY2),{y:y-2})}{row('explain.td.ownYtd',n(c.ytd),{y:y-1})}
+   {row('explain.td.decOf',n(c.decY3),{y:y-3})}{row('explain.td.decOf',n(c.decY2),{y:y-2})}
+   {row('explain.td.dec',`${n(c.dec)}${c.closedDecember==='ACTUAL'?' ('+t('explain.td.actualDec')+')':''}`,{y:y-1})}
+   {row('explain.td.closedCell',n(c.closed),{y:y-1})}
+   {row('explain.td.d25',n(c.d25))}{row('explain.td.d26',n(c.d26))}
+   {row('explain.td.trend',c.formula&&`${t('explain.td.trend.'+c.formula)} — ${t('explain.td.formula.'+c.formula)}`)}
+   {row('explain.td.prognosis',n(c.prognosis),{y})}{row('explain.td.growth',c.growth===null?t('common.na'):pct(num,c.growth))}
+   {row('explain.td.asp26',n(c.asp26),{y:y-1})}{row('explain.td.asp26up',n(c.asp27Uplift),{y:y-1})}
+   {row('explain.td.aspSigma',n(c.asp27),{y})}{row('explain.td.volume',n(c.volume27),{y})}
+   {c.flags?.length?<><dt>{t('explain.warnings')}</dt><dd><Flags list={c.flags}/></dd></>:null}
+  </dl>
+ </section>;
+}
+export function Explain({api,cycleId,member,onClose}){
  const {t,date,num}=useT(),act=useAction(),[d,setD]=useState(null);
  useEffect(()=>{act.run(async()=>setD(await api(`cycles/${cycleId}/forecasts/${member}`)));},[member]);
  const e=d?.line?.explanation;
+ if(e?.method==='TOP_DOWN_TREND_2027')return <aside className="explain" role="dialog" aria-label={t('explain.title')}><div className="explain-head"><h3>{t('explain.title')}</h3><button className="ghost" onClick={onClose}>{t('common.close')}</button></div>
+  <Notice error={act.error}/><TopDownSteps e={e} d={{year:Number(String(d.run.effectiveCutoff).slice(0,4))+1}} cell={d.cell} t={t} num={num} date={date}/>
+  {d.line.warnings?.length?<dl className="facts"><dt>{t('explain.warnings')}</dt><dd><Flags list={d.line.warnings}/></dd></dl>:null}
+ </aside>;
  const row=(k,v)=>v===undefined||v===null||v===''?null:<><dt>{t(k)}</dt><dd>{v}</dd></>;
  return <aside className="explain" role="dialog" aria-label={t('explain.title')}><div className="explain-head"><h3>{t('explain.title')}</h3><button className="ghost" onClick={onClose}>{t('common.close')}</button></div>
   <Notice error={act.error}/>

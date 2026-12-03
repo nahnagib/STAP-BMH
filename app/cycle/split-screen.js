@@ -15,6 +15,7 @@ import {variance,planWarnings} from '../../lib/engine/calc.mjs';
 import {balance} from '../../lib/engine/reconcile.mjs';
 import {barState} from '../../lib/ux/flow.mjs';
 import MonthlyTrend from './monthly-trend.js';
+import {Explain} from './planning-table.js';
 
 const AUTOFILL=['USE_FORECAST','PROPORTIONAL_FORECAST','PROPORTIONAL_HISTORY','EQUAL'];
 const dec=s=>s===null||s===undefined||s===''?null:typeof s==='bigint'?s:D(s);
@@ -72,6 +73,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
  const [node,setNode]=useState(start),[d,setD]=useState(null),[draft,setDraft]=useState({}),[notes,setNotes]=useState({});
  const [q,setQ]=useState(''),[saving,setSaving]=useState(null),[trend,setTrend]=useState(null),[problemsOnly,setProblemsOnly]=useState(false);
  const [preview,setPreview]=useState(null),[season,setSeason]=useState(null),[seasonDraft,setSeasonDraft]=useState(null);
+ const [explain,setExplain]=useState(null);   // D-111: View calculation of a person's forecast
  const [seasonDrafts,setSeasonDrafts]=useState({}),[ask,setAsk]=useState(null),[actAsk,setActAsk]=useState(null);   // + D-103: act for a level without an owner   // D-102: seasonality kept on the screen after a send; the overwrite question
  const saveRef=useRef(null);
  // D-102: after a send, changes stay a draft on this screen (kept in this browser) until "Send it to the team"
@@ -223,7 +225,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
    <thead><tr>
     <th scope="col" className="xl-person">{t('sv.col.name')}</th><th scope="col">{t('sv.col.level')}</th><th scope="col">{t('sv.col.company')}</th>
     <th scope="col" className="n">{t('sv.col.vol',{y:year(-2)})}</th><th scope="col" className="n">{t('sv.col.val',{y:year(-2)})}</th>
-    <th scope="col" className="n">{t('sv.col.vol',{y:year(-1)})}</th><th scope="col" className="n">{t('sv.col.val',{y:year(-1)})}</th>
+    <th scope="col" className="n">{t('sv.col.vol',{y:year(-1)})}</th><th scope="col" className="n">{t('sv.col.val',{y:year(-1)})}{d.cycle?.forecastMethod==='TOP_DOWN_TREND_2027'?<small>{t('col.closedProjected',{y1:year(-3),y2:year(-2)})}</small>:null}</th>
     <th scope="col" className="n">{t('sv.col.forecast',{y:year(0)})}</th>
     {d.cells.map(c=><th key={c.id} scope="col" className="n xl-h-edit">{t('sv.col.target',{y:year(0)})}<small>{cellName(c.id)} · {cur}</small></th>)}
     {multi?<th scope="col" className="n">{t('sv.col.rowTotal')}<small>{cur}</small></th>:null}
@@ -236,7 +238,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
      <td>{levelOf(r)}</td><td>{r.companies.map(c=>company(c)).join(' · ')}</td>
      <td className="n">{r.totals.actual2025.mixedUnits?<span title={t('sv.mixedUnits')}>—</span>:fmt0(r.totals.actual2025.volume)}</td><td className="n">{fmt0(r.totals.actual2025.value)}</td>
      <td className="n">{r.totals.closed.mixedUnits?<span title={t('sv.mixedUnits')}>—</span>:fmt0(r.totals.closed.volume)}</td><td className="n">{fmt0(r.totals.closed.value)}</td>
-     <td className="n">{fmt0(r.totals.forecast.value)}</td>
+     <td className="n">{fmt0(r.totals.forecast.value)}{r.memberId&&r.totals.forecast.value!==null?<> <button type="button" className="link small" onClick={()=>setExplain(r.memberId)}>{t('alloc.why')}</button></>:null}</td>
      {d.cells.map(c=>{const x=r.cells[c.id];if(!x)return <td key={c.id} className="xl-lock n" title={t('sv.notInCell',{cell:cellName(c.id)})}>—</td>;
       const live=liveOf(r,c.id),asp=dec(d.bars.find(b=>b.cell===c.id)?.asp),vol=live!==null&&asp?div(live,asp):null;
       return <td key={c.id} className={ed?'xl-edit':'xl-lock n'}>{ed?<NumberInput value={inputOf(r,c.id)} dp={dp} label={`${t('sv.col.target',{y:year(0)})} · ${cellName(c.id)} · ${r.name}`} onNegative={()=>act.setError(t('sv.negative'))} onChange={val=>edit(r,c.id,val)}/>
@@ -269,5 +271,6 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
    <span className="grow">{blocked.length?<small className="send-why">{blocked.map(whyOf).join(' · ')}</small>:null}</span>
    <button className="primary" disabled={!!blocked.length||act.busy||saving==='saving'||(sentMode&&!dirty)} title={sentMode&&!dirty?t('sv.nothingNew'):undefined} onClick={()=>send()}>{t('sv.send')}</button>
   </div>:null}
+  {explain?<Explain api={api} cycleId={cycleId} member={explain} onClose={()=>setExplain(null)}/>:null}
  </section>;
 }

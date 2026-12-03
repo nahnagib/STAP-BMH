@@ -24,6 +24,8 @@
     "dev": "node --env-file-if-exists=.env scripts/local/with-env.mjs node_modules/next/dist/bin/next dev --webpack --hostname 127.0.0.1 --port 4310",
     "import:daily": "node --env-file-if-exists=.env scripts/import-daily.mjs",
     "local:import-daily": "node --env-file-if-exists=.env scripts/local/with-env.mjs scripts/import-daily.mjs",
+    "import:prognosis": "node --env-file-if-exists=.env scripts/import-prognosis.mjs",
+    "local:import-prognosis": "node --env-file-if-exists=.env scripts/local/with-env.mjs scripts/import-prognosis.mjs",
     "test-accounts:create": "node --env-file-if-exists=.env scripts/test-accounts.mjs create",
     "test-accounts:disable": "node --env-file-if-exists=.env scripts/test-accounts.mjs disable",
     "uat:copy": "node --env-file-if-exists=.env scripts/local/uat.mjs copy",

@@ -58,7 +58,7 @@ test('workforce: directors plan their own channel only; TLs come from the team; 
  const hire=wf.channels[0].members.length+1;
  const wf2=await ok(W.get('workforce',S.Mohamed),'workforce');assert.equal(wf2.channels[0].members.length,hire);
  const planned=wf2.channels[0].members.find(m=>m.kind==='PLANNED');
- assert.deepEqual([planned.effectiveMonths,planned.targetStart,planned.strengthScore,planned.category],[6,'2027-07-01','0.625000','C']);
+ assert.deepEqual([planned.effectiveMonths,planned.targetStart,planned.strengthScore,planned.category],[6,'2027-07-01','0.675000','C']);   // Senior 1.35 (D-111) × 6 / 12
 });
 test('allocation authority follows the hierarchy: director → teams; TL → team members; TL-less team only while the director acts for it', async()=>{
  const d=await W.director(42),cell=W.cell('MAJAAL','B2C'),team=await W.team('MJ-BEN-BC-01'),own=await W.team('MJ-BEN-BC-05');

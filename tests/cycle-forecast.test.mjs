@@ -19,7 +19,10 @@ test.before(async()=>{
  for(const y of [2025,2026])for(let m=1;m<=(y===2025?12:11);m++)await query("INSERT INTO actual_salesperson_month(year,month,employee_key,team_key,revenue,volume) VALUES($1,$2,63,'MJ-BEN-BC-01',20000,400)",[y,m]);
  id=(await ok(call('cycles',{method:'POST',data:{planningYear:2027,historicalCutoffDate:'2026-12-11'},s:S.Admin}),'create')).id;
  const c=(await ok(call('cycles/'+id,{s:S.Admin}),'read')).cycle;
- await ok(call(`cycles/${id}/begin-setup`,{method:'POST',data:{version:c.version},s:S.Admin}),'seed');
+ // these tests cover the §11/§12 method (Category A/B/C), kept behind forecastMethod (D-107)
+ await ok(call(`cycles/${id}/config`,{method:'POST',data:{version:c.version,config:{forecastMethod:'CATEGORY_ABC',gradeWeights:{Junior:'0.75',Mid:'1.00',Senior:'1.25'}}},s:S.Admin}),'old method');
+ const c1=(await ok(call('cycles/'+id,{s:S.Admin}),'read')).cycle;
+ await ok(call(`cycles/${id}/begin-setup`,{method:'POST',data:{version:c1.version},s:S.Admin}),'seed');
  cycle=(await ok(call('cycles/'+id,{s:S.Admin}),'read'));
  // Reference target Majaal-B2C 1,000,000 at ASP 50, and one planned Senior hire joining 1 Jan 2027 there.
  const cell=cycle.cells.find(x=>x.company==='MAJAAL'&&x.channel==='B2C');

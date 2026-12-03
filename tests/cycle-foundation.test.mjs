@@ -15,7 +15,7 @@ test('only the Admin creates a cycle; the configuration is validated', async()=>
  id=(await ok(call('cycles',{method:'POST',data:{planningYear:2027,historicalCutoffDate:'2026-12-11'},s:S.Admin}),'create')).id;
  assert.equal((await call('cycles',{method:'POST',data:{planningYear:2027,historicalCutoffDate:'2026-12-11'},s:S.Admin})).status,409);
  const c=(await ok(call('cycles/'+id,{s:S.Admin}),'read')).cycle;
- assert.equal(c.status,'DRAFT');assert.equal(c.config.lookbackDays,90);assert.equal(c.config.gradeWeights.Senior,'1.25');assert.equal(c.config.currency,'LYD');
+ assert.equal(c.status,'DRAFT');assert.equal(c.config.lookbackDays,90);assert.equal(c.config.gradeWeights.Senior,'1.35');assert.equal(c.config.forecastMethod,'TOP_DOWN_TREND_2027');assert.equal(c.config.aspUplift,'0.10');assert.equal(c.config.currency,'LYD');
 });
 test('begin setup seeds directors, managers, teams and each seated employee once; nothing is invented', async()=>{
  const c=(await ok(call('cycles/'+id,{s:S.Admin}),'read')).cycle;

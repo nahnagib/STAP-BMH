@@ -22,6 +22,9 @@ export async function cycleWorld({launch=true}={}){
  W.version=async()=>(await W.read()).cycle.version;
  W.post=(path,data,s)=>call(`cycles/${id}/${path}`,{method:'POST',data:data??{},s});
  W.get=(path,s)=>call(`cycles/${id}/${path}`,{s});
+ // This world's history (2025–2026 only) is built for the §11/§12 method (Category A/B/C), kept behind forecastMethod
+ // (D-107); the top-down method is covered by tests/prognosis-*.test.mjs on the golden workbook.
+ await ok(W.post('config',{version:await W.version(),config:{forecastMethod:'CATEGORY_ABC'}},S.Admin),'old forecast method');
  await ok(W.post('begin-setup',{version:await W.version()},S.Admin),'begin setup');
  W.cells=(await W.read()).cells;
  W.cell=(co,ch)=>W.cells.find(x=>x.company===co&&x.channel===ch).id;
