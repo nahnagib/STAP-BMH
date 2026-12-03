@@ -18,7 +18,7 @@ function Mark({ok}){
  return <Icon size={20} className="sb-mark" role="img" aria-label={t(ok===true?'submit.state.ok':ok===false?'submit.state.bad':'submit.state.pending')}/>;
 }
 
-export default function SubmitTab({api,data,session,onFix,onChange}){
+export default function SubmitTab({api,data,session,onFix,onChange,embedded=false}){   // embedded: the Request approval box under Reviews (D-138)
  const {t,date,company,role,locale}=useT(),act=useAction(),c=data.cycle;
  const [mine,setMine]=useState(null),[node,setNode]=useState(null),[pf,setPf]=useState(null),[done,setDone]=useState(null);
  const [pickSeg,setPickSeg]=useState(null);   // D-113: the segments ticked (null = every segment still being split)
@@ -62,14 +62,15 @@ export default function SubmitTab({api,data,session,onFix,onChange}){
   return [first,t('submit.next.locked'),t('submit.next.back')];};
 
  return <section className="submit-page">
-  <div className="sb-head"><div><h2>{t('submit.title')}</h2><p className="sub">{t('submit.intro',{name:pf.node.name})}</p></div>
+  <div className="sb-head"><div>{embedded?null:<h2>{t('submit.title')}</h2>}<p className="sub">{t('submit.intro',{name:pf.node.name})}</p></div>
    {mine.length>1?<label className="plan-pick">{t('submit.pick')} <select value={node} onChange={e=>{const n=e.target.value;setNode(n);setPf(null);setDone(null);act.run(()=>load(n));}}>
     {mine.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>:null}</div>
   <Notice error={act.error} message={act.message}/>
   {segs&&state!=='submitted'&&state!=='approved'?<section className="seg-submit" aria-labelledby="seg-submit-h"><h3 id="seg-submit-h">{t('seg.submit.title')}</h3><p className="sub">{t('seg.submit.hint')}</p>
    <ul>{segs.map(x=>{const on=chosen.includes(x.cell),isOpen=x.status==='BEING_SPLIT';
     return <li key={x.cell} className={isOpen?(x.problems.length?'bad':'ok'):'up'}><label><input type="checkbox" disabled={!isOpen||state==='readonly'} checked={isOpen&&on} onChange={e=>setPickSeg((pickSeg??open.map(y=>y.cell)).filter(id=>id!==x.cell).concat(e.target.checked?[x.cell]:[]))}/> <strong>{company(x.company)} {x.channel}</strong></label>
-     {isOpen?<small className={x.problems.length?'rv-count red':'rv-count green'}> · {x.problems.length?t('seg.submit.bad',{n:x.problems.length}):t('seg.submit.ok')}</small>:<small className="sub"> · {t('seg.submit.up',{stage:t('seg.stage.'+x.status)})}</small>}
+     {isOpen&&x.team?.total?<small className="sub"> · {x.team.waiting.length?t('seg.req.waiting',{names:x.team.waiting.join(locale==='ar'?'، ':', ')}):t('seg.req.approved',{done:x.team.approved,n:x.team.total})}</small>:null}
+     {isOpen?<small className={x.problems.length?'rv-count red':'rv-count green'}> · {x.problems.length?t('seg.submit.bad',{n:x.problems.length}):t('seg.req.ready')}</small>:<small className="sub"> · {t('seg.submit.up',{stage:t('seg.stage.'+x.status)})}</small>}
      {isOpen&&x.problems.length?<ul className="sb-probs">{x.problems.map((p,i)=><li key={i}><bdi>{textOf(p)}</bdi>{p.fix?<button type="button" className="link small" onClick={()=>onFix?.(p.fix)}>{fixLabel(p)}</button>:null}</li>)}</ul>:null}</li>;})}</ul></section>:null}
 
   {returned&&pf.sentBack?<div className="notice error sb-returned" role="status"><CornerUpLeft size={18} aria-hidden="true"/> <div>

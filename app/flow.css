@@ -490,3 +490,4 @@ tr.xl-focus>*{outline:2px solid var(--ps-color-accent);outline-offset:-2px}
 .mtr-annual td,.mtr-annual th{text-align:right}
 .mtr-head .seg{flex-wrap:wrap}
 .split-bar .sb-rest{margin-inline-start:8px}.split-bar .sb-round{color:var(--ps-color-success,#15803d);font-weight:600}
+.rv-list .rv-worth{display:block;font-size:11px}.rv-request{margin-top:24px;border-top:1px solid var(--ps-color-border,#e5e7eb);padding-top:16px}.rv-state{white-space:nowrap;font-weight:600}.rv-state-approved{color:var(--ps-color-success,#15803d)}.rv-state-returned{color:var(--ps-color-danger,#b91c1c)}.rv-state-not_received{opacity:.7}

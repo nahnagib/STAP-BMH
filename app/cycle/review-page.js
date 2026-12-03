@@ -13,6 +13,7 @@ import {useT} from '../i18n.js';
 import {useConfirm,usePageParam} from '../ux.js';
 import {Chip,Notice,useAction} from './common.js';
 import SplitScreen from './split-screen.js';
+import SubmitTab from './submit-tab.js';
 import {SendBack,Timeline} from './approval-bits.js';
 import {lydPlain,lydShort} from '../../lib/format.mjs';
 import {reviewState,reviewMarks,problemWords,sendBackDraft} from '../../lib/ux/flow.mjs';
@@ -96,8 +97,8 @@ function Review({api,c,session,nodeId,onBack,onChange}){
  </section>;
 }
 
-export default function ReviewPage({api,data,session,focus=null,onChange}){
- const {t,date}=useT(),act=useAction(),c=data.cycle;
+export default function ReviewPage({api,data,session,focus=null,onFix,onChange}){
+ const {t,date,company}=useT(),act=useAction(),c=data.cycle;
  const [list,setList]=useState(null),[nonce,setNonce]=useState(0);
  // deep link: ?review=<scope> (also set by "Fix it" on the Submit page)
  const [node,setNode]=usePageParam('review');
@@ -105,16 +106,26 @@ export default function ReviewPage({api,data,session,focus=null,onChange}){
  useEffect(()=>{act.run(async()=>setList(await api(`cycles/${c.id}/reviews`)));},[c.id,c.version,nonce]);
  if(node)return <Review api={api} c={c} session={session} nodeId={node} onBack={()=>{setNode(null);setNonce(n=>n+1);}} onChange={()=>{setNonce(n=>n+1);onChange?.();}}/>;
  if(!list)return act.error?<Notice error={act.error}/>:<p className="sub">{t('common.loading')}</p>;
+ // SPLIT_FIXES Part 6 (D-138): one row per person and segment — what I gave them, their total, where it stands, since
+ // when; the rows waiting for me first (server order). Under the list: Request approval for my own plan.
+ const rows=list.plans.flatMap(p=>(p.segments?.length?p.segments:[null]).map(sg=>({p,sg})));
+ const qty=(v,unit)=>v===null||v===undefined?'—':<span title={`${lydPlain(v)} ${unit}`}>{lydShort(v)} {unit}</span>;
  return <section className="rv-page">
   <div className="sb-head"><div><h2>{t('rv.title')}</h2><p className="sub">{t('rv.intro')}</p></div></div>
   {!list.plans.length?<p className="sub">{t('rv.none')}</p>:<div className="table-wrap"><table className="rv-list">
-   <thead><tr><th scope="col">{t('rv.col.plan')}</th><th scope="col">{t('rv.col.status')}</th><th scope="col">{t('rv.col.problems')}</th><th scope="col">{t('rv.col.sent')}</th><th scope="col"><span className="sr-only">{t('rv.open')}</span></th></tr></thead>
-   <tbody>{list.plans.map(p=><tr key={p.node} className={p.waiting?'waiting':''}>
-    <th scope="row"><button className="link" onClick={()=>setNode(p.node)}><bdi>{p.name}</bdi></button>{p.holder?<small className="sub"> · <bdi>{p.holder}</bdi></small>:null}
+   <thead><tr><th scope="col">{t('rv.col.plan')}</th><th scope="col">{t('rv.col.segment')}</th><th scope="col" className="n">{t('rv.col.given')}</th><th scope="col" className="n">{t('rv.col.total')}</th>
+    <th scope="col">{t('rv.col.status')}</th><th scope="col">{t('rv.col.since')}</th><th scope="col">{t('rv.col.problems')}</th><th scope="col"><span className="sr-only">{t('rv.open')}</span></th></tr></thead>
+   <tbody>{rows.map(({p,sg})=><tr key={p.node+(sg?.cell||'')} className={p.waiting?'waiting':''}>
+    <th scope="row"><button className="link" onClick={()=>setNode(p.node)}><bdi>{p.holder||p.name}</bdi></button>{p.holder?<small className="sub"> · <bdi>{p.name}</bdi></small>:null}
      {p.waiting?<span className="rv-tag">{t('rv.waitingYou')}</span>:null}</th>
-    <td><Chip kind="scope" value={p.status}/></td><td><Count p={p}/></td>
-    <td className="sub">{p.approval?.submittedAt?date(p.approval.submittedAt):'—'}</td>
+    <td>{sg?`${company(sg.company)} ${sg.channel}`:'—'}</td>
+    <td className="n">{sg?<>{qty(sg.given,sg.unit)}{sg.givenValue!==null?<small className="sub rv-worth">{lydShort(sg.givenValue)} {list.cycle.currency}</small>:null}</>:'—'}</td>
+    <td className="n">{sg?<>{qty(sg.total,sg.unit)}{sg.totalValue!==null?<small className="sub rv-worth">{lydShort(sg.totalValue)} {list.cycle.currency}</small>:null}</>:'—'}</td>
+    <td><span className={'rv-state rv-state-'+(p.state||'').toLowerCase()}>{t('rv.state.'+(p.state||'WORKING'))}</span></td>
+    <td className="sub">{p.since?date(p.since):'—'}</td><td><Count p={p}/></td>
     <td><button className={p.waiting?'primary small':'ghost small'} onClick={()=>setNode(p.node)}>{t('rv.open')}</button></td></tr>)}</tbody>
   </table></div>}
+  <section className="rv-request" aria-labelledby="rv-request-h"><h3 id="rv-request-h">{t('submit.title')}</h3>
+   <SubmitTab api={api} data={data} session={session} onFix={onFix} onChange={()=>{setNonce(n=>n+1);onChange?.();}} embedded/></section>
  </section>;
 }

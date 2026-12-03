@@ -35,7 +35,7 @@ export default function HomeTab({api,data,session,steps,home:h,onGo,onChange}){
  const {t,date}=useT(),act=useAction(),c=data.cycle,[figures,setFigures]=useState(false);
  if(!h)return <Notice error={act.error}/>;
  const chan=id=>data.cells.find(x=>x.channelId===id)?.channel??null;
- const plan=homeFor(session.role,{status:c.status,steps,home:h.mine?{...h,mine:h.mine.map(m=>({...m,channel:chan(m.channelId)}))}:h});
+ const plan=homeFor(session.role,{status:c.status,steps,hasReviews:!!data.cycle.hasReviews,home:h.mine?{...h,mine:h.mine.map(m=>({...m,channel:chan(m.channelId)}))}:h});
  if(plan.waiting)return <WaitingScreen/>;
  const first=(session.user?.name||'').split(' ')[0];
  const cooling=w=>!!w.lastReminder&&Date.now()-new Date(w.lastReminder).getTime()<h.reminderCooldownHours*3600e3;

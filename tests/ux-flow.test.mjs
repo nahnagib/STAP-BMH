@@ -189,7 +189,7 @@ test('submit — blocked with problems: grouped items, count and the reason by t
  assert.deepEqual(submitReadiness(pf),{ok:false,n:2,reason:'submit.why.n'});
  assert.deepEqual(submitState(pf),{state:'blocked',returned:false});
  assert.equal(submitReadiness({...pf,blockers:[pf.blockers[1]]}).reason,'submit.why.one');
- assert.equal(translate('en','submit.why.n',{n:2}),'2 things to fix before you can submit');
+ assert.equal(translate('en','submit.why.n',{n:2}),'2 things to fix before you can request approval');
  // no levels below → no team item; an unknown code is never hidden
  assert.deepEqual(preflightItems({blockers:[{code:'STALE_VERSION'}],team:[]}).map(i=>[i.key,i.ok]),[['split',true],['people',true],['other',false]]);
 });
@@ -234,7 +234,7 @@ test('reviews — looks good, problems (amber / red), approved, sent back, not s
  assert.deepEqual(reviewMarks([far]),{p1:'amber',t1:'path'});
  const say=(k,v)=>translate('en',k,v),o={say,locale:'en',short:v=>v,pct:v=>`+${v}%`};
  assert.equal(problemWords(far,o),'Aisha (MAJAAL B2C) is +42.5% from the forecast');
- assert.equal(problemWords({...far,reason:'New showroom'},o),'Aisha (MAJAAL B2C) is +42.5% from the forecast — reason: “New showroom”');
+ assert.equal(problemWords({...far,reason:'New showroom'},o),'Aisha (MAJAAL B2C) is +42.5% from the forecast — justification: “New showroom”');
  assert.equal(problemWords(red,o),'MAJAAL B2C: 1200 LYD still to split');
  assert.equal(problemWords({code:'X',messages:{en:'Server words',ar:'كلمات'}},{...o,locale:'ar'}),'كلمات');
  assert.equal(sendBackDraft(R('SUBMITTED',[far,red]),o),['Please revise Team 1:','- Aisha (MAJAAL B2C) is +42.5% from the forecast','- MAJAAL B2C: 1200 LYD still to split'].join('\n'));

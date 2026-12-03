@@ -18,7 +18,7 @@ import HomeTab,{WaitingScreen} from './home-tab.js';
 import TeamTab from './team-tab.js';
 import SubmitTab from './submit-tab.js';
 import {MonthlyTargets,MyTarget} from './targets-page.js';
-import {stepperFor,menuTarget,targetShownOf,FIELD_ROLES,ADMIN_ADVANCED_TABS,CYCLE_TABS} from '../../lib/ux/flow.mjs';
+import {stepperFor,menuTarget,targetShownOf,FIELD_ROLES,ADMIN_ADVANCED_TABS,CYCLE_TABS,tabFor} from '../../lib/ux/flow.mjs';
 import './cycle.css';
 
 const STEPS=['ADMIN_SETUP','WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW','ADMIN_REVIEW','PENDING_CCO','PENDING_CFO','PENDING_CEO','FINALIZED'];
@@ -63,6 +63,8 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
  const choose=id=>{try{localStorage.setItem('stap.plan',id);}catch{}setSel(id);};
  useEffect(()=>{act.run(load);},[load,nonce]);
  useEffect(()=>{if(!tab||!tabs.includes(tab))setTab(tabs[0]||null);},[session.role]);
+ // SPLIT_FIXES Part 6 (D-138): people with plans coming to them request approval from Reviews — the old Submit page leads there
+ useEffect(()=>{const to=tabFor(tab,{field,hasReviews:!!data?.cycle?.hasReviews});if(to!==tab)setTab(to);},[tab,data?.cycle?.hasReviews]);
  useEffect(()=>{if(data?.cycle)onInfo?.({status:data.cycle.status,targetPublished:data.cycle.targetPublished,hasReviews:data.cycle.hasReviews,workforceDone:data.cycle.workforceDone});},[data]);
  const refresh=x=>{if(x?.flash)setFlash(x.flash);if(x?.select){choose(x.select);setTab('wizard');}setNonce(n=>n+1);};
  const [newPlan,setNewPlan]=useState(false);
@@ -101,7 +103,7 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
    :tab==='allocation'?<AllocationTab api={api} data={data} session={session} onTab={setTab} onGo={go} focus={focusOn('split')}/>
    :tab==='submit'&&field?<SubmitTab api={api} data={data} session={session} onFix={fix} onChange={refresh}/>
    // D-91: field roles review problems first; the Admin and the executives use Control Tower / Approve (D-92, D-95)
-   :tab==='reviews'&&field?<ReviewPage api={api} data={data} session={session} focus={focusOn('reviews')} onChange={refresh}/>
+   :tab==='reviews'&&field?<ReviewPage api={api} data={data} session={session} focus={focusOn('reviews')} onFix={fix} onChange={refresh}/>
    :tab==='approve'?<ApprovePage api={api} data={data} session={session} onChange={refresh}/>
    :tab==='tower'?<ControlTower api={api} data={data} session={session} onChange={refresh}/>
    :tab==='dashboard'&&field?<HomeTab api={api} data={data} session={session} steps={steps} home={home} onGo={go} onChange={refresh}/>

@@ -4,7 +4,7 @@
 // volume × the row's ASP 2027 is shown next to it (preview here, recomputed on the server) and every comparison is in
 // value. Top to bottom: title + breadcrumb, one progress bar per company-channel I own with "Fill for
 // me", the table of my direct reports (one row per person, one Target Value per company-channel), the monthly trend,
-// and the bottom bar (Cancel · why sending is blocked · Send it to the team). Clicking a name opens that level read-only
+// and the bottom bar (Cancel · why sending is blocked · Submit). Clicking a name opens that level read-only
 // (drill-down; the server checks the subtree). Every figure is the server's; while typing the page previews with the
 // shared engine functions and asks the server for the months (POST split/:node/preview). Saved values are recomputed
 // on the server (CLAUDE.md rule 1).
@@ -91,7 +91,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
  const [explain,setExplain]=useState(null);   // D-111: View calculation of a person's forecast
  const [seasonDrafts,setSeasonDrafts]=useState({}),[ask,setAsk]=useState(null),[actAsk,setActAsk]=useState(null);   // + D-103: act for a level without an owner   // D-102: seasonality kept on the screen after a send; the overwrite question
  const saveRef=useRef(null),[confirmUi,confirmDlg]=useConfirm(),[printing,setPrinting]=useState(false);
- // D-102: after a send, changes stay a draft on this screen (kept in this browser) until "Send it to the team"
+ // D-102: after a send, changes stay a draft on this screen (kept in this browser) until Submit
  const draftKey=id=>`stap.splitDraft.${cycleId}.${session?.user?.id||'-'}.${id}`;   // per person and view: never another user's draft
  const load=async(id=node)=>{const r=await api(`cycles/${cycleId}/split${id?'/'+id:''}${cell?'?cell='+cell:''}`);setD(r);setTrend(null);setPreview(null);setSeason(null);setSeasonDraft(null);setAsk(null);setActAsk(null);
   let kept=null;if(r.view?.sent&&r.view.editable){try{kept=JSON.parse(localStorage.getItem(draftKey(r.view.id))||'null');}catch{}}
@@ -155,7 +155,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
    setDraft(cur=>cur===snapD?{}:cur);setNotes(cur=>cur===snapN?{}:cur);setSaving('saved');}
   catch(e){setSaving(null);act.setError(e.message);if(e.details?.code==='STALE_SCOPE')await load(v.id);}};
  saveRef.current=save;
- // Send it to the team (D-102): before the first send the draft is saved first; after it, the draft goes with the send,
+ // Submit = my split down to my team (D-102): before the first send the draft is saved first; after it, the draft goes with the send,
  // and the server asks before it overwrites what the next level already has (CONFIRM_OVERWRITE → the question below).
  const send=({confirm=false,acting=false}={})=>act.run(async()=>{
   if(!sentMode&&dirty)await save();
