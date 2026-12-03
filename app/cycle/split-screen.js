@@ -67,7 +67,7 @@ function SeasonPanel({row,cells,cellName,months,tolerance,editable,busy,onSave,o
 const seasonList=m=>Object.entries(m).map(([k,pcts])=>{const [child,cell]=k.split('|');return {child,cell,pcts:pcts===null?null:pcts.map(v=>v===''?'0':v)};});
 // readOnly (Reviews, split-redesign Part 6): the same screen without editing, Send or the draft; `marks` (reviewMarks of
 // the server's problems, node id → red | amber | path) colour the rows and add a "Problems only" filter.
-export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnly=false,marks=null}){
+export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnly=false,marks=null,cell=null}){   // cell: one segment only (D-112)
  const {t,num,company,grade,locale,date}=useT(),act=useAction(),rtl=locale==='ar';
  const [node,setNode]=useState(start),[d,setD]=useState(null),[draft,setDraft]=useState({}),[notes,setNotes]=useState({});
  const [q,setQ]=useState(''),[saving,setSaving]=useState(null),[trend,setTrend]=useState(null),[problemsOnly,setProblemsOnly]=useState(false);
@@ -76,7 +76,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
  const saveRef=useRef(null);
  // D-102: after a send, changes stay a draft on this screen (kept in this browser) until "Send it to the team"
  const draftKey=id=>`stap.splitDraft.${cycleId}.${session?.user?.id||'-'}.${id}`;   // per person and view: never another user's draft
- const load=async(id=node)=>{const r=await api(`cycles/${cycleId}/split${id?'/'+id:''}`);setD(r);setTrend(null);setPreview(null);setSeason(null);setSeasonDraft(null);setAsk(null);setActAsk(null);
+ const load=async(id=node)=>{const r=await api(`cycles/${cycleId}/split${id?'/'+id:''}${cell?'?cell='+cell:''}`);setD(r);setTrend(null);setPreview(null);setSeason(null);setSeasonDraft(null);setAsk(null);setActAsk(null);
   let kept=null;if(r.view?.sent&&r.view.editable){try{kept=JSON.parse(localStorage.getItem(draftKey(r.view.id))||'null');}catch{}}
   // a kept draft only holds what still differs from the server (a copy left behind after a send shows nothing)
   const same=(a,b)=>{try{return (a===''||a===null?null:fixed(D(String(a)),6))===(b===null||b===undefined?null:fixed(D(String(b)),6));}catch{return false;}};
@@ -86,7 +86,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
   const sd=Object.fromEntries(Object.entries(kept?.season||{}).filter(([k,x])=>{const [child,cid]=k.split('|');const row=r.rows?.find(y=>y.cells[cid]?.node===child);const cur=row?.cells[cid]?.season;
    return cur&&(x===null?cur.custom:!cur.custom||x.map(v=>Number(v).toFixed(2)).join()!==cur.pcts.join());}));
   setDraft(dr);setNotes(nt);setSeasonDrafts(sd);return r;};
- useEffect(()=>{act.run(()=>load(node));},[node,cycleId]);
+ useEffect(()=>{act.run(()=>load(node));},[node,cycleId,cell]);
  const nChanged=Object.values(draft).reduce((n,x)=>n+Object.keys(x).length,0)+Object.keys(notes).length+Object.keys(seasonDrafts).length,dirty=nChanged>0;
  const sentMode=!!(d?.view?.sent&&d.view.editable&&!readOnly);
  useUnsavedChanges(dirty);
@@ -135,7 +135,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
  const send=({confirm=false,acting=false}={})=>act.run(async()=>{
   if(!sentMode&&dirty)await save();
   let r;try{r=await api(`cycles/${cycleId}/split/${v.id}/send`,{method:'POST',data:{...(sentMode?{cells:cellsOf(draft),seasonality:seasonList(seasonDrafts)}:{}),confirm,act:acting}});}
-  catch(e){if(e.details?.code==='CONFIRM_OVERWRITE'){setAsk({changes:e.details.changes,acting});return;}if(e.details?.code==='ACT_FOR_MISSING'){setActAsk({nodes:e.details.nodes,confirm});return;}throw e;}
+  catch(e){if(e.details?.code==='CONFIRM_OVERWRITE'){setAsk({changes:e.details.changes,segments:e.details.segments||[],acting});return;}if(e.details?.code==='ACT_FOR_MISSING'){setActAsk({nodes:e.details.nodes,confirm});return;}throw e;}
   setAsk(null);setActAsk(null);try{localStorage.removeItem(draftKey(v.id));}catch{}
   await load(v.id);
   act.setMessage([t(r.kind==='RESEND'?'sv.resent':'sv.sent',{names:r.sentTo.join(rtl?'، ':', ')}),r.acting?.length?t('sv.act.done',{names:r.acting.map(x=>'\u2068'+x.name+'\u2069').join(rtl?'، ':', '),role:roleOf(r.acting[0].type)}):''].filter(Boolean).join(' '));});
@@ -189,6 +189,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
   {ask?<div className="panel sv-ask" role="alertdialog" aria-labelledby="sv-ask-title"><div className="panel-head"><h3 id="sv-ask-title">{t('sv.ask.title')}</h3></div><div className="panel-body">
    <p>{t('sv.ask.lead')}</p>
    <ul>{ask.changes.map((c,i)=><li key={i}><bdi>{c.name}</bdi>: {c.valueChanged?t('sv.ask.value',{old:fmt(c.old),new:fmt(c.new),cell:`${company(c.company)} ${c.channel}`}):''}{c.valueChanged&&c.season?' · ':''}{c.season?t('sv.ask.season',{cell:`${company(c.company)} ${c.channel}`}):''} <small className="sub">({t('sv.state.'+c.state)})</small></li>)}</ul>
+   {ask.segments?.length?ask.segments.map(x=><p key={x.cell} className="sv-ask-warn" role="alert">⚠ {t('seg.warn.upAsk',{cell:`${company(x.company)} ${x.channel}`,stage:t('seg.stage.'+x.status)})}</p>):null}
    {ask.changes.some(c=>['WORKING','SENT','SUBMITTED'].includes(c.state))?<p className="sv-ask-warn">⚠ {t('sv.ask.started',{names:[...new Set(ask.changes.filter(c=>['WORKING','SENT','SUBMITTED'].includes(c.state)).map(c=>c.name))].join(rtl?'، ':', ')})}</p>:null}
    <p>{t('sv.ask.question')}</p>
    <div className="actions"><button className="primary" disabled={act.busy} onClick={()=>send({confirm:true,acting:ask.acting})}>{t('sv.ask.yes')}</button><button className="ghost" disabled={act.busy} onClick={()=>setAsk(null)}>{t('common.cancel')}</button></div>

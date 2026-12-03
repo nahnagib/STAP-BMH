@@ -79,7 +79,9 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
   :field&&!c.targetPublished?<WaitingScreen/>:<>
    {seller?null:field?<Stepper steps={steps} onGo={go}/>
     :tab==='wizard'&&session.role==='Admin'?null   // D-93: the wizard is its own stepper
-    :<ol className="stepper" aria-label={t('app.cycle')}>{STEPS.map((s,i)=><li key={s} className={i<idx?'done':i===idx?'current':''} aria-current={i===idx?'step':undefined}>{t('status.'+s)}</li>)}</ol>}
+    :<><ol className="stepper" aria-label={t('app.cycle')}>{STEPS.map((s,i)=><li key={s} className={i<idx?'done':i===idx?'current':''} aria-current={i===idx?'step':undefined}>{t('status.'+s)}</li>)}</ol>
+     {/* D-115: each segment moves on its own — where they are, e.g. "1 With CCO · 1 At Admin · 2 Being split" */}
+     {c.segments?.some(x=>x.status!=='BEING_SPLIT')?<p className="seg-strip sub" role="status">{c.segments.map(x=>t('seg.strip',{n:x.n,stage:t('seg.stage.'+x.status)})).join(' · ')}</p>:null}</>}
    {tab==='wizard'&&session.role==='Admin'||field||seller?null:<div className="notice next-step" role="status"><strong>{t('next.title')}:</strong> {nextStep(t,session.role,c.status)}</div>}
    {/* D-95: everyone moves with the sidebar menu; the Admin's Monthly Targets sits beside the Control Tower and the
        Advanced details lead back to Data › Advanced */}
@@ -94,7 +96,7 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
    // D-91: field roles review problems first; the Admin and the executives use Control Tower / Approve (D-92, D-95)
    :tab==='reviews'&&field?<ReviewPage api={api} data={data} session={session} focus={focusOn('reviews')} onChange={refresh}/>
    :tab==='approve'?<ApprovePage api={api} data={data} session={session} onChange={refresh}/>
-   :tab==='tower'?<ControlTower api={api} data={data} onChange={refresh}/>
+   :tab==='tower'?<ControlTower api={api} data={data} session={session} onChange={refresh}/>
    :tab==='dashboard'&&field?<HomeTab api={api} data={data} session={session} steps={steps} home={home} onGo={go} onChange={refresh}/>
    :tab==='dashboard'?<DashboardTab api={api} data={data} session={session} onOpen={setTab} onChange={refresh}/>
    // D-94/D-95: Monthly Targets for every role but the salesperson (Admin and executives: the whole group)

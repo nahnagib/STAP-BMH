@@ -162,11 +162,15 @@ test('step 7: the Admin gate is all green → CCO → CFO sends one plan back �
  o=await ok(W.get('approve',S.CFO),'approve CFO');
  assert.deepEqual(execSteps(o.executive,o.cycle.status).map(x=>x.state),['done','current','todo']);
  const sc=o.scopes.find(x=>x.id===N.muhaned.id);assert.equal(sc.owner.employeeKey,53,'the owner of the plan is named');
- await ok(W.post('return',{node:sc.id,version:sc.version,comment:'Majaal B2B East: please lower the East team'},S.CFO),'CFO sends back');
+ // D-114: the CFO returns the segment to the Admin, who sends it back to the person who made it
+ await ok(W.post('return',{node:sc.id,version:sc.version,comment:'Majaal B2B East: please lower the East team'},S.CFO),'CFO returns to the Admin');
+ assert.equal(await status(),'ADMIN_REVIEW');
+ const tsc=(await ok(W.get('tower',S.Admin),'tower')).scopes.find(x=>x.id===N.muhaned.id);
+ await ok(W.post('return',{node:tsc.id,version:tsc.version,comment:'Majaal B2B East: please lower the East team'},S.Admin),'Admin sends back');
  assert.equal(await status(),'ORGANIZATIONAL_REVIEW');
  assert.equal((await scope(N.muhaned.id)).status,'RETURNED_FOR_REVISION','routed to the Senior Manager who made it');
  assert.equal((await scope(N.b2b.id)).status,'IN_PROGRESS','the director approval above is invalidated');
- assert.equal((await scope(N.b2c.id)).status,'APPROVED','the other channel keeps its approval');
+ assert.equal((await scope(N.b2c.id)).status,'SUBMITTED','the other channel keeps its approvals');
  o=await ok(W.get('approve',S.CEO),'approve CEO');assert.notEqual(o.executive[0].status,'APPROVED','the CCO approval is redone');
  assert.ok(JSON.stringify(await home(S.Muhaned)).includes('please lower the East team'),'the comment reaches Muhaned');
  assert.ok(!JSON.stringify(await home(S.Marwan)).includes('please lower the East team'),'and nobody else');

@@ -67,19 +67,26 @@ test('Admin gate: reconciliation and completeness, then CCO → CFO → CEO in o
  assert.equal(await status(),'PENDING_CFO');
  assert.equal((await W.post('executive/approve',{},S.CCO)).status,409);
 });
-test('CFO returns one scope: new plan version, affected approvals invalidated, sibling approvals kept (D-14)', async()=>{
+// D-114 (per-segment approval): an executive returns the segment to the Admin, never straight to a scope owner, and no
+// new plan version is made (D-117); the Admin then sends it back to the owner who fixes it.
+test('CFO returns a segment to the Admin; the Admin sends it back to the owner: affected approvals redone, siblings kept (D-14)', async()=>{
+ const mjB2B=W.cell('MAJAAL','B2B');
  assert.equal((await W.post('return',{node:N.muhaned.id},S.CFO)).status,422);        // comment required
  const r=await ok(W.post('return',{node:N.muhaned.id,comment:'Majaal B2B East too aggressive'},S.CFO),'cfo returns');
- assert.equal(r.version,2);
- const c=(await W.read()).cycle;assert.equal(c.currentVersion,2);assert.equal(c.status,'ORGANIZATIONAL_REVIEW');
- const v1=(await query('SELECT status,approved_hash FROM plan_version WHERE cycle_id=$1 AND version=1',[W.id])).rows[0];
- assert.equal(v1.status,'SUPERSEDED');assert.ok(v1.approved_hash,'the previous snapshot is preserved');
+ assert.equal(r.returnedTo,'Admin');assert.deepEqual(r.segments,[mjB2B]);
+ let c=(await W.read()).cycle;assert.equal(c.currentVersion,1,'no new plan version (D-117)');assert.equal(c.status,'ADMIN_REVIEW');
+ const segs=(await ok(W.get('segments',S.Admin),'segments')).segments;
+ assert.equal(segs.find(s=>s.cell===mjB2B).status,'AT_ADMIN');assert.equal(segs.find(s=>s.cell===mjB2B).returned.comment,'Majaal B2B East too aggressive');
+ assert.ok(segs.filter(s=>s.cell!==mjB2B).every(s=>s.status==='PENDING_CFO'),'the other segments keep their approvals');
+ const live=(await query("SELECT stage,status FROM approval WHERE cycle_id=$1 AND company_channel_id=$2 AND status IN ('PENDING','APPROVED')",[W.id,mjB2B])).rows;
+ assert.deepEqual(live,[{stage:'ADMIN',status:'PENDING'}],'executive approvals never survive a return; it restarts with the Admin');
+ assert.equal((await W.post('return',{node:N.muhaned.id,comment:'again'},S.CFO)).status,403,'no longer with the CFO');
+ await ok(W.post('return',{node:N.muhaned.id,comment:'Majaal B2B East too aggressive'},S.Admin),'admin sends it back to Muhaned');
+ c=(await W.read()).cycle;assert.equal(c.status,'ORGANIZATIONAL_REVIEW');
  assert.equal((await scope(N.muhaned.id)).status,'RETURNED_FOR_REVISION');
  assert.equal((await scope(N.b2b.id)).status,'IN_PROGRESS');                           // D-83 (D-14): the approval above is redone
  assert.equal((await scope(N.marwan.id)).status,'APPROVED');                           // sibling keeps its approval
- assert.equal((await scope(N.b2c.id)).status,'APPROVED');                              // other channel untouched
- const live=(await query("SELECT stage,status FROM approval WHERE cycle_id=$1 AND plan_version=2 AND org_node_id IS NULL ORDER BY stage",[W.id])).rows;
- assert.ok(live.every(a=>a.status==='INVALIDATED'),'executive and Admin approvals never survive');
+ assert.equal((await scope(N.b2c.id)).status,'SUBMITTED');                             // other channel untouched (D-113: submitted per segment)
  const inbox=await ok(W.get('approvals',S.Muhaned),'inbox');
  assert.ok(inbox.revisions.some(x=>x.comment==='Majaal B2B East too aggressive'&&x.status==='OPEN'));
 });
@@ -108,25 +115,25 @@ test('finalization rolls back completely when monthly generation fails', async()
  const r=await W.post('executive/approve',{},S.CEO);assert.equal(r.status,422);assert.ok(r.body.details.problems.length);
  assert.equal(await status(),'PENDING_CEO');
  assert.equal((await query('SELECT count(*)::int n FROM monthly_target WHERE cycle_id=$1',[W.id])).rows[0].n,0);
- assert.equal((await query("SELECT status FROM approval WHERE cycle_id=$1 AND plan_version=2 AND stage='CEO' AND status IN ('PENDING','APPROVED')",[W.id])).rows[0].status,'PENDING');
+ assert.equal((await query("SELECT status FROM approval WHERE cycle_id=$1 AND plan_version=1 AND stage='CEO' AND status IN ('PENDING','APPROVED')",[W.id])).rows[0].status,'PENDING');
  await query('UPDATE workforce_member SET expected_joining_date=$2 WHERE id=$1',[hire.id,hire.d]);
 });
 test('CEO approval finalizes once: snapshot, lock, monthly targets = approved annual; repeats create nothing', async()=>{
  const f=await ok(W.post('executive/approve',{comment:'Approved',idempotencyKey:'ceo-final-1'},S.CEO),'ceo');
- assert.equal(f.status,'FINALIZED');assert.ok(f.monthlyRows>0);
+ assert.equal(f.status,'FINALIZED');const monthlyRows=f.finalized.reduce((n,x)=>n+x.monthlyRows,0);assert.ok(monthlyRows>0);assert.equal(f.finalized.length,4,'every segment finalised (D-116)');
  const again=await ok(W.post('executive/approve',{comment:'Approved',idempotencyKey:'ceo-final-1'},S.CEO),'replay');
  assert.equal(again.replayed,true);
  assert.equal((await W.post('executive/approve',{},S.CEO)).status,409);
  const rows=(await query('SELECT workforce_member_id m,month,value::text v FROM monthly_target WHERE cycle_id=$1',[W.id])).rows;
- assert.equal(rows.length,f.monthlyRows);
+ assert.equal(rows.length,monthlyRows);
  assert.equal(fixed(sum(rows.map(r=>D(r.v))),2),'1300000.00','Σ months = group reference target');
- const alloc=(await query(`SELECT a.value::text v,m.id FROM allocation a JOIN org_node n ON n.id=a.org_node_id JOIN workforce_member m ON m.id=n.workforce_member_id WHERE a.cycle_id=$1 AND a.plan_version=2`,[W.id])).rows;
+ const alloc=(await query(`SELECT a.value::text v,m.id FROM allocation a JOIN org_node n ON n.id=a.org_node_id JOIN workforce_member m ON m.id=n.workforce_member_id WHERE a.cycle_id=$1 AND a.plan_version=1`,[W.id])).rows;
  for(const a of alloc)assert.equal(fixed(sum(rows.filter(r=>r.m===a.id).map(r=>D(r.v))),2),fixed(D(a.v),2));
  const hire=(await query("SELECT id FROM workforce_member WHERE cycle_id=$1 AND kind='PLANNED'",[W.id])).rows[0].id;
  const hm=rows.filter(r=>r.m===hire).sort((a,b)=>a.month-b.month);
  assert.ok(hm.slice(0,6).every(r=>D(r.v)===0n)&&hm.slice(6).every(r=>D(r.v)>0n),'planned hire: target from 1 Jul (D-01)');
- assert.equal((await query("SELECT count(*)::int n FROM scope_state WHERE cycle_id=$1 AND plan_version=2 AND status<>'LOCKED'",[W.id])).rows[0].n,0);
- assert.equal((await query('SELECT status FROM plan_version WHERE cycle_id=$1 AND version=2',[W.id])).rows[0].status,'FINAL');
+ assert.equal((await query("SELECT count(*)::int n FROM scope_state WHERE cycle_id=$1 AND plan_version=1 AND status<>'LOCKED'",[W.id])).rows[0].n,0);
+ assert.equal((await query('SELECT status FROM plan_version WHERE cycle_id=$1 AND version=1',[W.id])).rows[0].status,'FINAL');
 });
 test('a finalized plan is immutable', async()=>{
  const cell=W.cell('MAJAAL','B2C'),t=await W.table(N.b2c.id,cell,S.Mohamed);
@@ -138,6 +145,6 @@ test('a finalized plan is immutable', async()=>{
 });
 test('the whole flow is in the audit trail', async()=>{
  const a=new Set((await query('SELECT DISTINCT action FROM audit_event WHERE cycle_id=$1',[W.id])).rows.map(r=>r.action));
- for(const x of ['CYCLE_CREATED','REFERENCE_TARGETS_CHANGED','CYCLE_LAUNCHED','PLANNED_HIRE_ADDED','WORKFORCE_COMPLETED','FORECAST_RECALCULATED','ALLOCATION_SAVED','APPROVAL_SUBMIT','APPROVAL_APPROVE','APPROVAL_AUTO_APPROVE','APPROVAL_INVALIDATE','APPROVAL_RETURN','RETURNED_FOR_REVISION','PLAN_VERSION_CREATED','MONTHLY_TARGETS_GENERATED','CYCLE_FINALIZED'])
+ for(const x of ['CYCLE_CREATED','REFERENCE_TARGETS_CHANGED','CYCLE_LAUNCHED','PLANNED_HIRE_ADDED','WORKFORCE_COMPLETED','FORECAST_RECALCULATED','ALLOCATION_SAVED','APPROVAL_SUBMIT','APPROVAL_APPROVE','APPROVAL_AUTO_APPROVE','APPROVAL_INVALIDATE','APPROVAL_RETURN','RETURNED_FOR_REVISION','SEGMENT_STATUS','MONTHLY_TARGETS_GENERATED','CYCLE_FINALIZED'])
   assert.ok(a.has(x),x);
 });

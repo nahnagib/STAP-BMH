@@ -21,12 +21,20 @@ function Mark({ok}){
 export default function SubmitTab({api,data,session,onFix,onChange}){
  const {t,date,company,role,locale}=useT(),act=useAction(),c=data.cycle;
  const [mine,setMine]=useState(null),[node,setNode]=useState(null),[pf,setPf]=useState(null),[done,setDone]=useState(null);
+ const [pickSeg,setPickSeg]=useState(null);   // D-113: the segments ticked (null = every segment still being split)
+ useEffect(()=>setPickSeg(null),[node]);
  const load=async(n=node)=>{if(!n)return;setPf(await api(`cycles/${c.id}/scopes/${n}/preflight`));};
  useEffect(()=>{act.run(async()=>{const s=(await api(`cycles/${c.id}/scopes`)).filter(x=>x.allocates);setMine(s);
   const first=(s.find(x=>!['SUBMITTED','UNDER_REVIEW',...APPROVED].includes(x.status))||s[0])?.id||null;setNode(first);if(first)await load(first);});},[c.id,c.version,session.role]);
  if(!mine||(node&&!pf))return act.error?<Notice error={act.error}/>:<p className="sub">{t('common.loading')}</p>;
  if(!node)return <p>{t('submit.none')}</p>;
- const cur=pf.cycle.currency||'LYD',items=preflightItems(pf),ready=submitReadiness(pf,items),{state,returned}=submitState(pf);
+ const cur=pf.cycle.currency||'LYD',items=preflightItems(pf),{state,returned}=submitState(pf);
+ // D-113: a channel plan with several segments goes up segment by segment — only the ticked ones count
+ const segs=pf.segments?.length>1?pf.segments:null,open=segs?segs.filter(x=>x.status==='BEING_SPLIT'):[];
+ const chosen=segs?(pickSeg??open.map(x=>x.cell)).filter(id=>open.some(x=>x.cell===id)):null;
+ const hard=pf.blockers.some(b=>['STAGE','ALREADY_SUBMITTED','NOT_OWNER','ACT_AS_FIRST'].includes(b.code));
+ const segBad=segs?open.filter(x=>chosen.includes(x.cell)).reduce((n,x)=>n+x.problems.length,0):0;
+ const ready=segs?{ok:!hard&&chosen.length>0&&!segBad,reason:chosen.length?'seg.submit.bad':'seg.submit.none',n:segBad}:submitReadiness(pf,items);
  const cellName=p=>p.company?`${company(p.company)} ${p.channel}`:'';
  const who=x=>x.holder?`${x.name} (${x.holder})`:x.name;
  const team=pf.team||[],teamById=new Map(team.map(x=>[x.node,x]));
@@ -42,7 +50,8 @@ export default function SubmitTab({api,data,session,onFix,onChange}){
    if(!g.has(k))g.set(k,[]);g.get(k).push(p);}return [...g.entries()];};
  const fixLabel=p=>p.fix?.page==='reviews'?t('submit.fix.review'):p.code==='CHILD_NOT_APPROVED'?t('submit.fix.open'):t('submit.fix');
  const submit=()=>act.run(async()=>{
-  try{const r=await api(`cycles/${c.id}/scopes/${node}/submit`,{method:'POST',data:{version:pf.scope.version,planVersion:pf.cycle.planVersion,referenceVersion:pf.cycle.referenceVersion}});setDone(r);}
+  try{const r=await api(`cycles/${c.id}/scopes/${node}/submit`,{method:'POST',data:{version:pf.scope.version,planVersion:pf.cycle.planVersion,referenceVersion:pf.cycle.referenceVersion,...(segs?{cells:chosen}:{})}});
+   if(r.status==='PARTLY_SUBMITTED'){setPickSeg(null);act.setMessage(t('seg.submit.partly',{cells:r.segments.map(id=>{const x=segs.find(y=>y.cell===id);return x?`${company(x.company)} ${x.channel}`:id;}).join(', ')}));}else setDone(r);}
   finally{await load();}
   onChange?.();});
  const reviewer=done?.reviewer||pf.reviewer;
@@ -56,7 +65,12 @@ export default function SubmitTab({api,data,session,onFix,onChange}){
   <div className="sb-head"><div><h2>{t('submit.title')}</h2><p className="sub">{t('submit.intro',{name:pf.node.name})}</p></div>
    {mine.length>1?<label className="plan-pick">{t('submit.pick')} <select value={node} onChange={e=>{const n=e.target.value;setNode(n);setPf(null);setDone(null);act.run(()=>load(n));}}>
     {mine.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>:null}</div>
-  <Notice error={act.error}/>
+  <Notice error={act.error} message={act.message}/>
+  {segs&&state!=='submitted'&&state!=='approved'?<section className="seg-submit" aria-labelledby="seg-submit-h"><h3 id="seg-submit-h">{t('seg.submit.title')}</h3><p className="sub">{t('seg.submit.hint')}</p>
+   <ul>{segs.map(x=>{const on=chosen.includes(x.cell),isOpen=x.status==='BEING_SPLIT';
+    return <li key={x.cell} className={isOpen?(x.problems.length?'bad':'ok'):'up'}><label><input type="checkbox" disabled={!isOpen||state==='readonly'} checked={isOpen&&on} onChange={e=>setPickSeg((pickSeg??open.map(y=>y.cell)).filter(id=>id!==x.cell).concat(e.target.checked?[x.cell]:[]))}/> <strong>{company(x.company)} {x.channel}</strong></label>
+     {isOpen?<small className={x.problems.length?'rv-count red':'rv-count green'}> · {x.problems.length?t('seg.submit.bad',{n:x.problems.length}):t('seg.submit.ok')}</small>:<small className="sub"> · {t('seg.submit.up',{stage:t('seg.stage.'+x.status)})}</small>}
+     {isOpen&&x.problems.length?<ul className="sb-probs">{x.problems.map((p,i)=><li key={i}><bdi>{textOf(p)}</bdi>{p.fix?<button type="button" className="link small" onClick={()=>onFix?.(p.fix)}>{fixLabel(p)}</button>:null}</li>)}</ul>:null}</li>;})}</ul></section>:null}
 
   {returned&&pf.sentBack?<div className="notice error sb-returned" role="status"><CornerUpLeft size={18} aria-hidden="true"/> <div>
    <strong>{pf.sentBack.by?t('submit.returned',{by:pf.sentBack.by}):t('submit.returned.anon')}</strong> <q><bdi>{pf.sentBack.comment}</bdi></q>

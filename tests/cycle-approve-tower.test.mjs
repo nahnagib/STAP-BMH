@@ -73,14 +73,19 @@ test('happy path: gate → CCO → CFO sends a plan back → right owner, approv
  const steps=execSteps(o.executive,o.cycle.status);
  assert.deepEqual(steps.map(x=>x.state),['done','current','todo']);assert.ok(steps[0].by&&steps[0].at,'CCO named with the date');
  assert.equal(o.canApprove,true);assert.equal(o.canSendBack,true);
- // CFO sends Muhaned's plan back with the version the page showed
+ // D-114: the CFO returns Majaal B2B (Muhaned's plan is in it) to the Admin with a comment …
  const sc=o.scopes.find(x=>x.id===N.muhaned.id);assert.equal(sc.owner.employeeKey,53);assert.ok(o.returnable.includes(sc.status));
- await ok(W.post('return',{node:sc.id,version:sc.version,comment:'Majaal B2B East: please lower the East team'},S.CFO),'cfo sends back');
+ await ok(W.post('return',{node:sc.id,version:sc.version,comment:'Majaal B2B East: please lower the East team'},S.CFO),'cfo returns to the Admin');
+ assert.equal(await status(),'ADMIN_REVIEW');
+ o=await overview(S.CEO);assert.notEqual(o.executive[0].status,'APPROVED','the CCO approval does not survive');
+ // … and the Admin sends it back to Muhaned, the comment carried over
+ tw=await tower();assert.equal(tw.segments.find(s=>s.cell===W.cell('MAJAAL','B2B')).returned.role,'CFO');
+ const tsc=tw.scopes.find(x=>x.id===N.muhaned.id);
+ await ok(W.post('return',{node:tsc.id,version:tsc.version,comment:'Majaal B2B East: please lower the East team'},S.Admin),'admin sends back');
  assert.equal(await status(),'ORGANIZATIONAL_REVIEW');
  assert.equal((await scope(N.muhaned.id)).status,'RETURNED_FOR_REVISION');
  assert.equal((await scope(N.b2b.id)).status,'IN_PROGRESS','the approval above is redone (D-14)');
- assert.equal((await scope(N.b2c.id)).status,'APPROVED','the other channel keeps its approval');
- o=await overview(S.CEO);assert.notEqual(o.executive[0].status,'APPROVED','the CCO approval does not survive');
+ assert.equal((await scope(N.b2c.id)).status,'SUBMITTED','the other channel keeps its approvals');
  const home=await ok(W.get('home',S.Muhaned),'home');
  assert.ok(JSON.stringify(home).includes('please lower the East team'),'the comment reaches Muhaned');
  const pf=await ok(W.get(`scopes/${N.muhaned.id}/preflight`,S.Muhaned),'preflight');

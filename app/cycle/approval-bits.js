@@ -7,7 +7,10 @@ import {useEffect,useRef,useState} from 'react';
 import {CheckCircle2,AlertTriangle,XCircle,CornerUpLeft,Circle,MinusCircle} from 'lucide-react';
 import {useT} from '../i18n.js';
 import {lydPlain,lydShort} from '../../lib/format.mjs';
-import {tileText,execSteps,problemWords,daysSince} from '../../lib/ux/flow.mjs';
+import {tileText,execSteps,problemWords,daysSince,sendBackDraft} from '../../lib/ux/flow.mjs';
+import {useConfirm} from '../ux.js';
+import {Notice,useAction} from './common.js';
+import SplitScreen from './split-screen.js';
 
 export function Amount({v,cur='LYD'}){
  const {t}=useT();if(v===null||v===undefined)return <span className="sub" title={t('common.na')}>{t('common.na')}</span>;
@@ -60,12 +63,21 @@ export function ExecLine({executive,status}){
     :<>{s.holders?.length?<bdi>{s.holders.join(', ')}</bdi>:t('ap.step.todo')}</>}</small></div></li>;})}</ol>;
 }
 
-// The company × channel tiles: green / red with the gap in words.
-export function Tiles({tiles,cur,selected,onPick}){
+// D-112: a segment's own stage — Being split · At Admin · With CCO … · Finalised · Returned by CFO — with since when.
+export function SegmentPill({s}){
+ const {t,date}=useT();if(!s)return null;
+ const tone=s.status==='FINALIZED'?'done':s.returned?'returned':s.status==='BEING_SPLIT'?'todo':'current';
+ const since=s.waitingFor?.since??s.since;
+ return <span className={'seg-pill '+tone} title={since?date(since):undefined}>{s.returned?t('seg.pill.returned',{role:t('stage.'+s.returned.role)}):t('seg.stage.'+s.status)}
+  {since&&s.status!=='FINALIZED'?<small> · {t('seg.pill.since',{when:daysText(t,since,'seg')})}</small>:null}</span>;
+}
+// The company × channel tiles: green / red with the gap in words; with `segments`, each tile carries its stage pill.
+export function Tiles({tiles,cur,selected,onPick,segments=null}){
  const {t,company}=useT();
  return <div className="ap-tiles" role="list">{tiles.map(x=>{const w=tileText(x),I=x.state==='green'?CheckCircle2:x.state==='red'?XCircle:AlertTriangle,on=selected===x.cell;
   return <button key={x.cell} type="button" role="listitem" className={'ap-tile '+x.state+(on?' on':'')} aria-pressed={on} onClick={()=>onPick?.(on?null:x.cell)}>
    <span className="ap-tile-name">{company(x.company)} {x.channel}</span>
+   {segments?<SegmentPill s={segments.find(y=>y.cell===x.cell)}/>:null}
    <span className="ap-tile-gap"><I size={20} aria-hidden="true"/> {w.amount!==null?<>{t(w.key+'.pre')}<Amount v={w.amount} cur={cur}/> {t(w.key)}</>:t(w.key,{n:w.n})}</span>
    <span className="ap-tile-sub">{t('ap.tile.target')} <Amount v={x.target} cur={cur}/> · {t('ap.tile.planned')} <Amount v={x.planned} cur={cur}/></span>
    {x.red&&w.key!=='ap.tile.problems'?<span className="ap-tile-sub red">{t('ap.tile.problems',{n:x.red})}</span>:x.amber?<span className="ap-tile-sub amber">{t('ap.tile.amber',{n:x.amber})}</span>:null}
@@ -93,4 +105,62 @@ export function OwnerGroups({groups,cur,canSendBack,returnable=[],onSendBack,onO
    </div>;})}
  </>))}</div>;
 }
-export const daysText=(t,at)=>{const d=daysSince(at);return d===null?t('common.na'):d===0?t('tw.today'):t('tw.days',{n:d});};
+export const daysText=(t,at,ns='tw')=>{const d=daysSince(at);return d===null?t('common.na'):d===0?t(ns+'.today'):t(ns+'.days',{n:d});};
+
+// D-112: one segment's plan for the Admin (Control Tower) or an executive (Approve): what they gave against the
+// total, the checks in plain words, far-from-forecast rows (information only), the Split screen read-only for this
+// company-channel (rows, drill-down, seasonality, trend), the segment's timeline, and the buttons of the viewer's
+// stage. Everything comes from GET segments/:cell; the server decides again on every action.
+export function SegmentView({api,c,session,cell,crumb,onBack,onDone}){
+ const {t,company,role,num}=useT(),act=useAction(),[ui,confirm]=useConfirm(),words=useWords();
+ const [x,setX]=useState(null),[dlg,setDlg]=useState(null);
+ const load=async()=>setX(await api(`cycles/${c.id}/segments/${cell}`));
+ useEffect(()=>{setX(null);act.run(load);},[cell,c.version]);
+ if(!x)return act.error?<><button className="link back" onClick={onBack}>← {crumb}</button><Notice error={act.error}/></>:<p className="sub">{t('common.loading')}</p>;
+ const s=x.segment,cur=x.cycle.currency||'LYD',name=`${company(s.company)} ${s.channel}`,w={...words,cur};
+ const pct=v=>v===null||v===undefined?'—':`${Number(v)>0?'+':''}${num(v,1)}%`;
+ const why=s.why?t(s.why.key,{...s.why.params,cell:name,stage:s.why.params?.stage?t('seg.stage.'+s.why.params.stage):undefined}):null;
+ const done=async msg=>{await load();onDone?.();act.setMessage(msg);};
+ const post=(path,data)=>api(`cycles/${c.id}/${path}`,{method:'POST',data:{idempotencyKey:crypto.randomUUID?crypto.randomUUID():String(Date.now()),...data}});
+ const send=async()=>{if(await confirm({title:t('seg.send'),message:t('seg.send.confirm',{cell:name,amount:lydShort(s.total??s.target),cur}),confirmLabel:t('seg.send.yes')}))
+  act.run(async()=>{await post('segments/send',{cells:[cell],versions:{[cell]:s.version}});await done(t('seg.sent',{cells:name}));});};
+ const approve=async()=>{const ceo=session.role==='CEO';if(await confirm({title:ceo?t('seg.ap.approveFinal'):t('seg.ap.approve'),message:t(ceo?'seg.ap.confirm.ceo':'seg.ap.confirm',{cell:name,stage:t('stage.'+session.role)}),confirmLabel:ceo?t('seg.ap.approveFinal'):t('seg.ap.approve')}))
+  act.run(async()=>{await post('segments/approve',{cells:[cell]});await done(t('seg.ap.approved',{cells:name}));});};
+ const sendDlg=comment=>{const d=dlg;setDlg(null);act.run(async()=>{
+  if(d.kind==='return')await post('segments/return',{cell,comment});else await post('return',{node:s.director.id,cell,comment});
+  await done(d.kind==='return'?t('seg.ap.returned'):t('seg.sentBack',{name:d.name}));});};
+ const owner=s.director?.holder||s.director?.name||'—';
+ const draft=sendBackDraft({node:{name},problems:x.problems.map(p=>({...p,severity:'red'}))},w)||t('rev.draft.none',{name});
+ return <section className="seg-view" aria-labelledby="seg-h">{ui}
+  <nav className="sv-crumbs" aria-label={t('sv.crumbs')}><ol><li><button type="button" className="link" onClick={onBack}>{crumb}</button></li><li><strong aria-current="page">{name}</strong></li></ol></nav>
+  <div className="sb-head"><div><h2 id="seg-h">{name} <SegmentPill s={s}/></h2>
+   <p className="sub">{s.director?<>{t('seg.ownerOf',{name:owner})} · </>:null}{s.waitingFor?.names?.length?t('seg.ap.notYours',{who:s.waitingFor.names.join(', ')}):null}</p></div></div>
+  <Notice error={act.error} message={act.message}/>
+  {act.details?.checks?<div className="notice error"><ul>{act.details.checks.map(k=><li key={k.code}>{t('seg.check.'+k.code)}</li>)}</ul></div>:null}
+  {act.details?.messages?<div className="notice error">{act.details.messages[w.locale]}</div>:null}
+  {s.returned?<blockquote className="rv-comment"><strong>{t('seg.returnedBy',{role:t('stage.'+s.returned.role)})}</strong> <bdi>{s.returned.comment}</bdi></blockquote>:null}
+  <section className="rv-compare"><h3>{t('seg.cmp.title')}</h3><div className="table-wrap"><table className="xl-mini rv-cmp">
+   <thead><tr><th scope="col" className="n">{t('seg.cmp.target')} ({cur})</th><th scope="col" className="n">{t('seg.cmp.total')} ({cur})</th><th scope="col" className="n">{t('seg.cmp.diff')}</th><th scope="col" className="n">{t('seg.cmp.ly')}</th><th scope="col" className="n">{t('seg.cmp.fc')}</th></tr></thead>
+   <tbody><tr><td className="n"><Amount v={s.target} cur={cur}/></td><td className="n"><Amount v={s.total} cur={cur}/></td>
+    <td className={'n'+(s.difference!==null&&Number(s.difference)!==0?' rv-off':'')}>{s.difference===null?'—':Number(s.difference)===0?'✓':<Amount v={s.difference} cur={cur}/>}</td>
+    <td className="n">{pct(s.vsLastYear)}</td><td className="n">{pct(s.vsForecast)}</td></tr></tbody></table></div></section>
+  <section className="seg-checks"><h3>{t('seg.checks')}</h3><ul>{x.checks.map(k=>{const I=k.ok?CheckCircle2:k.info?AlertTriangle:XCircle;
+   return <li key={k.code} className={k.ok?'ok':k.info?'info':'bad'}><I size={16} aria-hidden="true"/> {t('seg.check.'+k.code)}
+    {!k.ok&&k.info?<small className="sub"> · {t('seg.check.missing',{n:k.items.length})}</small>:null}
+    {!k.ok&&k.items?.length&&!k.info?<small className="sub"> · {k.items.map(i=>i.name).join(', ')}</small>:null}
+    {!k.ok&&k.problems?.length?<ul className="rv-problems">{k.problems.map((p,i)=><li key={i} className="sev-red"><span className="rv-dot rv-red" aria-hidden="true"/><span>{problemWords({...p,severity:'red'},w)}</span></li>)}</ul>:null}</li>;})}</ul>
+   {x.flags.length?<details className="ap-amber"><summary><span className="rv-dot rv-amber" aria-hidden="true"/>{t('seg.flags',{n:x.flags.length})}</summary>
+    <ul className="rv-problems">{x.flags.map((f,i)=><li key={i} className="sev-amber"><span className="rv-dot rv-amber" aria-hidden="true"/><span>{problemWords({...f,code:'FAR_FROM_FORECAST',warning:f.code,severity:'amber'},w)}</span></li>)}</ul></details>:null}</section>
+  <div className="rv-actions seg-actions">
+   {s.canSend||session.role==='Admin'?<>{!s.canSend||!s.ready?<small className="sub send-why" id="seg-why">{why}</small>:null}
+    <span aria-describedby={s.ready?undefined:'seg-why'}><button className="primary" disabled={!s.ready||act.busy} onClick={send}>{t('seg.send')}</button></span>
+    {s.canSendBack&&s.director?<button className="danger" disabled={act.busy} onClick={()=>setDlg({kind:'back',name:owner})}>{t('seg.sendBackTo',{name:owner})}</button>:null}</>:null}
+   {s.canReturn?<button className="danger" disabled={act.busy} onClick={()=>setDlg({kind:'return',name:role('Admin')})}>{t('seg.ap.return')}</button>:null}
+   {s.canReturn?<span title={s.canApprove?undefined:t('ap.why.'+(s.approveWhy||'NOT_YOUR_TURN'))}><button className="primary" disabled={!s.canApprove||act.busy} onClick={approve}>{session.role==='CEO'?t('seg.ap.approveFinal'):t('seg.ap.approve')}</button></span>:null}
+  </div>
+  <section className="rv-grid"><h3>{t('seg.rows')}</h3>
+   {s.director?<SplitScreen key={cell+'|'+s.version} api={api} cycleId={c.id} session={session} start={s.director.id} cell={cell} readOnly/>:<p className="sub">{t('common.na')}</p>}</section>
+  <Timeline items={x.timeline.map(i=>({...i,version:1}))}/>
+  {dlg?<SendBack name={dlg.name} plan={name} draft={dlg.kind==='return'?'':draft} busy={act.busy} onSend={sendDlg} onClose={()=>setDlg(null)}/>:null}
+ </section>;
+}

@@ -42,7 +42,8 @@ test('calculated values cannot be injected: the server recomputes and rejects co
 });
 test('no skipped stages, no approval outside responsibility, no approving your own submission (D-12)', async()=>{
  await allocateAll(W);
- assert.equal((await W.post('gate',{},S.Admin)).status,409);                     // not in Admin review yet
+ const early=await W.post('gate',{},S.Admin);                                     // nothing is with the Admin yet (D-112: per segment)
+ assert.equal(early.status,422);assert.equal(early.body.details.code,'NONE_READY');
  assert.equal((await W.post('executive/approve',{},S.CEO)).status,409);
  const sub=(id,s)=>ok(W.submit(id,s),'submit'),app=(id,s)=>ok(W.post(`scopes/${id}/approve`,{},s),'approve');
  await sub(team.id,S.Samar);
