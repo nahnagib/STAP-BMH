@@ -481,3 +481,38 @@ tr.selected td{background:var(--ps-color-accent-bg)}
 .seat-plan select{font-size:12px;padding:2px 4px}
 /* Server not reachable: one banner, fixed at the top, with Retry (app/net.js). */
 .offline-banner{position:fixed;top:var(--ps-space-2);left:50%;transform:translateX(-50%);z-index:60;display:flex;gap:var(--ps-space-3);align-items:center;max-width:calc(100vw - 2 * var(--ps-space-3));padding:var(--ps-space-2) var(--ps-space-3);border-radius:var(--ps-card-radius-sm);border:1px solid var(--ps-color-alert);background:var(--ps-color-surface);color:var(--ps-color-alert);box-shadow:var(--ps-card-shadow-hover);font-size:13.5px}
+
+/* VOLUME_PLAN Part 9 (D-130): "Print as PDF" — the browser prints what is on screen for the current level / segment:
+   A4 landscape, the table at full width with its header repeated on every page, no buttons, inputs or menus, page
+   numbers in the footer; RTL follows the page direction. */
+.print-only{display:none}
+@page{size:A4 landscape;margin:10mm 8mm 12mm;@bottom-center{content:counter(page) " / " counter(pages);font:9px system-ui,sans-serif;color:#555}}
+@media print{
+ html,body{background:#fff!important;color:#000}
+ .print-only{display:block}
+ nav,aside,.app-header,.sidebar,.drawer,.drawer-scrim,.offline-banner,.skip,.build-version,.plan-pick,.rail,.tabs,.stepper,.sv-tools,.sv-bottom,.alloc-actions,.menu,.actions,button,.seg,.notice.next-step,.ch-strip,.seg-strip,.sv-roles,.autofill-preview,.sv-ask,.sv-season,.side-panel-wrap,.lang-toggle,.no-print{display:none!important}
+ .app,.app-main,.cycle,.sv,.mtr,.rv-page,.tw-page,main,.page,.content{display:block!important;grid-template-columns:none!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important;box-shadow:none!important;border:0!important}
+ .pagehead,.flow-stepper,.sv-head .sub,.rv-filter,.search{display:none!important}
+ .xl-wrap,.mtr-scroll,.table-wrap{overflow:visible!important;max-height:none!important;border:0!important}
+ .xl-grid{width:100%!important;min-width:0!important;font-size:8.5px!important}
+ .xl-grid th,.xl-grid td{padding:2px 4px!important;position:static!important;box-shadow:none!important}
+ .xl-grid thead{display:table-header-group}.xl-grid tfoot{display:table-row-group}
+ .xl-grid tr{break-inside:avoid}
+ .xl-grid .hc-s{font-size:7.5px!important}
+ .xl-grid .xl-person{min-width:0!important;max-width:none!important}
+ .xl-grid .row-status,.xl-grid .hc-why,.flag-icon{display:none!important}
+ .xl-grid .xl-person button{display:inline!important;border:0;background:none;padding:0;color:inherit;font:inherit;text-decoration:none}
+ .xl-in{min-width:0!important}.xl-grid .xl-reason{max-width:110px;white-space:normal!important}
+ .sv-season-btn{display:none!important}
+ .split-bars .split-bar{break-inside:avoid;border:1px solid #999;margin:2px 0;padding:2px 6px}
+ .sb-progress{display:none}
+ .mtr{break-inside:avoid;page-break-before:auto}
+ .mtr-chart{max-width:100%;height:auto}
+ .mtr-table{font-size:8px}
+ .print-head{display:flex!important;justify-content:space-between;gap:12px;border-bottom:1px solid #000;margin-bottom:6px;padding-bottom:4px;font-size:10px}
+ .print-head h1{font-size:13px;margin:0}
+ .print-season{break-before:auto;font-size:8px}
+ .print-season table{width:100%;border-collapse:collapse}.print-season th,.print-season td{border:1px solid #bbb;padding:1px 3px;text-align:right}
+ .print-season th:first-child,.print-season td:first-child{text-align:start}
+ a{color:inherit;text-decoration:none}
+}

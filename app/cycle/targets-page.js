@@ -10,7 +10,8 @@ import {useT} from '../i18n.js';
 import {Chip,Notice,useAction,py} from './common.js';
 import {KvTable,MonthTable} from './xl-blocks.js';
 import {Amount,ExecLine} from './approval-bits.js';
-import {lydPlain,lydShort} from '../../lib/format.mjs';
+import {lydPlain,lydShort,printName} from '../../lib/format.mjs';
+import {printPage,PrintHead} from '../ux.js';
 import {D,fixed} from '../../lib/engine/decimal.mjs';
 import {targetsLock,thisMonthOf} from '../../lib/ux/flow.mjs';
 
@@ -82,7 +83,9 @@ export function MonthlyTargets({api,data,session}){
   <span className="mt-name"><bdi>{label}</bdi>{sub?<small>{sub}</small>:null}</span>{annual?<Amount v={annual} cur={cur}/>:null}</button></li>;
  return <div className="mt">
   <div className="mt-bar-head"><h2 className="xl-title">{t('mt.title')}</h2>
-   <button className="ghost" disabled={ex.act.busy} onClick={()=>ex.run()}>{t('mt.export')}</button></div>
+   <button className="ghost" disabled={ex.act.busy} onClick={()=>ex.run()}>{t('mt.export')}</button>
+   <button className="ghost" onClick={()=>printPage(printName({year:o.cycle.year??c.planningYear,segment:sel?`${sel.company||''}-${sel.channel||''}`:null,owner:sel?.name||null}))}>{t('sv.print')}</button></div>
+  <PrintHead plan={c.name} version={c.currentVersion} segments={sel?`${company(sel.company)} ${sel.channel}`:''} owner={sel?.type==='GROUP'?t('mt.group'):sel?.name||''} status={t('status.'+c.status)} user={session?.user?.name}/>
   <Notice error={act.error||ex.act.error}/>
   <div className="mt-layout">
    <nav className="mt-list" aria-label={t(all?'mt.peopleAll':'mt.people')}>

@@ -318,7 +318,8 @@ Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test 
 - Open: business to confirm D-112…D-117 (renumbered from the requested D-105: D-105…D-111 are the prognosis rules). Pre-existing: the shared confirm dialog's "Cancel" / "Continue" stay English in Arabic.
 - [x] 7 fill for me (D-128): Accept prognosis / Manual / History / Equally on volume, residual to the largest row; seasonality Equally (8.33, rounding in the last month). Verified: lint OK · build OK · `npm test` 363/363 (new fill-for-me, golden Accept prognosis).
 - [x] 8 chart (D-129): Consolidated / segment, Annual · Monthly, Volume · Value; actual bars with December projected (hatched), plan line, growth %, prognosis marker; `historyOf` on the split view. Verified: lint OK · build OK · `npm test` 364/364 (chart data in split-golden) · UAT 4315 checked monthly and annual for Tika B2B and Consolidated.
-- Resume here: Part 9 (Print as PDF: print stylesheet in globals.css, printPage/PrintHead in ux.js, buttons on Split (also Reviews / segment view / approve) and Monthly Targets). Specs s33, ux-append.js, print.css in the scratchpad.
+- [x] 9 Print as PDF (D-130): button on Split (Reviews / segment view / Approve) and Monthly Targets; print stylesheet (A4 landscape, header repeated, page numbers, read-only cells, seasonality table, chart). Verified: lint OK · build OK · `npm test` 367/367 (new print-pdf) · UAT: print rules applied on screen in EN and AR.
+- Resume here: end-to-end run on UAT 4315, then disable test logins and write the final report.
 
 ## Volume plan + admin setup + teams + channels + hires + table/fill/chart/PDF (claude-code/VOLUME_PLAN prompt, 2026-12-03) — in progress
 - Start: Part 7 already committed (b176326); golden + prognosis-run 21/21 green (Docker had to be started).

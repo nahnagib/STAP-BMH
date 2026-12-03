@@ -10,7 +10,8 @@
 // on the server (CLAUDE.md rule 1).
 import {Fragment,useEffect,useRef,useState} from 'react';
 import {useT} from '../i18n.js';
-import {useUnsavedChanges,useConfirm} from '../ux.js';
+import {useUnsavedChanges,useConfirm,printPage,PrintHead} from '../ux.js';
+import {printName} from '../../lib/format.mjs';
 import {Notice,useAction} from './common.js';
 import {D,fixed,cmp,absD,mul,div,sum,round} from '../../lib/engine/decimal.mjs';
 import {variance,planWarnings} from '../../lib/engine/calc.mjs';
@@ -88,7 +89,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
  const [preview,setPreview]=useState(null),[season,setSeason]=useState(null),[seasonDraft,setSeasonDraft]=useState(null);
  const [explain,setExplain]=useState(null);   // D-111: View calculation of a person's forecast
  const [seasonDrafts,setSeasonDrafts]=useState({}),[ask,setAsk]=useState(null),[actAsk,setActAsk]=useState(null);   // + D-103: act for a level without an owner   // D-102: seasonality kept on the screen after a send; the overwrite question
- const saveRef=useRef(null),[confirmUi,confirmDlg]=useConfirm();
+ const saveRef=useRef(null),[confirmUi,confirmDlg]=useConfirm(),[printing,setPrinting]=useState(false);
  // D-102: after a send, changes stay a draft on this screen (kept in this browser) until "Send it to the team"
  const draftKey=id=>`stap.splitDraft.${cycleId}.${session?.user?.id||'-'}.${id}`;   // per person and view: never another user's draft
  const load=async(id=node)=>{const r=await api(`cycles/${cycleId}/split${id?'/'+id:''}${cell?'?cell='+cell:''}`);setD(r);setTrend(null);setPreview(null);setSeason(null);setSeasonDraft(null);setAsk(null);setActAsk(null);
@@ -115,7 +116,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
   api(`cycles/${cycleId}/split/${d.view.id}/preview`,{method:'POST',data:{cells:cellsOf(draft),seasonality:list}}).then(r=>setTrend(r.trend)).catch(()=>{});},400);return ()=>clearTimeout(h);},[draft,seasonDraft,seasonDrafts]);
  if(!d)return <Notice error={act.error}/>;
  if(d.none)return <p>{t('alloc.noScope')}</p>;
- const cy=d.cycle,dp=cy.moneyDecimals??2,vdp=cy.volumeDecimals??2,cur=cy.currency,v=d.view,ed=v.editable&&!readOnly;
+ const cy=d.cycle,dp=cy.moneyDecimals??2,vdp=cy.volumeDecimals??2,cur=cy.currency,v=d.view,ed=v.editable&&!readOnly&&!printing;   // D-130: printed read-only
  const fmt=(x,p=dp)=>x===null||x===undefined?'—':num(fixed(dec(x),p),p);
  const fmt0=x=>x===null||x===undefined?'—':num(fixed(dec(x),0),0);
  const pctTxt=x=>x===null||x===undefined?'—':`${cmp(x,0n)>0?'+':''}${num(fixed(x,1),1)}%`;
@@ -194,6 +195,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
  const anyPlan=d.rows.some(r=>rowPlan(r)!==null),totalPlan=anyPlan?sum(bars.map(b=>b.worth?.distributed??null).filter(x=>x!==null)):null,totalF=dec(d.total.forecast.value);
  const own=d.path.at(-1);
  return <section className="alloc xl sv" data-editable={ed?'1':'0'}>
+  <PrintHead plan={cy.name} version={cy.planVersion} segments={d.cells.map(c=>cellName(c.id)).join(' · ')} owner={v.owner||v.name} status={t('scope.'+v.status)} user={session?.user?.name}/>
   <header className="sv-head">
    <h2 className="xl-title">{v.mine?t('sv.title',{year:cy.year}):t('sv.titleOther',{name:v.name,year:cy.year})}</h2>
    <p className="sub"><bdi>{v.mine?session?.user?.name||v.name:v.name}</bdi> · {[...new Set(d.cells.map(c=>c.channel))].join(' · ')}</p>
@@ -233,6 +235,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
     <input type="search" className="search" aria-label={t('sv.find')} placeholder={t('sv.find')} value={q} onChange={e=>setQ(e.target.value)}/>
     {ed?<span className="xl-save" role="status">{saving==='saving'?t('sv.saving'):dirty?t(sentMode?'sv.unsent':'sv.unsaved',{n:nChanged}):sentMode?'✓ '+t('sv.sentState'):'✓ '+t('sv.saved')}</span>:<span className="xl-save">🔒 {t('split.state.locked')}</span>}
     <button className="ghost small" disabled={act.busy} onClick={exportXlsx}>{t('sv.export')}</button>
+    <button className="ghost small" disabled={act.busy} onClick={()=>printPage(printName({year:cy.year,segment:d.cells.map(c=>`${c.company}-${c.channel}`).join('+'),owner:v.owner||v.name}),{before:()=>setPrinting(true),after:()=>setPrinting(false)})}>{t('sv.print')}</button>
    </div>
   </div>
 
@@ -288,6 +291,9 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
 
   {seasonRow?<SeasonPanel key={seasonRow.key} row={seasonRow} cells={d.cells} cellName={cellName} months={d.months} tolerance={cy.seasonTolerance} editable={ed} busy={act.busy}
    onSave={saveSeason} onReset={resetSeason} onClose={()=>{setSeason(null);setSeasonDraft(null);}} onDraft={(cell,pcts)=>{if(ed)setSeasonDraft({child:seasonRow.cells[cell].node,cell,pcts});}}/>:null}
+  {/* D-130: each row's seasonality as a compact 12-month table, on paper only */}
+  <section className="print-only print-season"><h3>{t('sv.col.season')}</h3><table><thead><tr><th>{t('sv.col.name')}</th>{d.months.map(m=><th key={m}>{t('month.'+m)}</th>)}</tr></thead>
+   <tbody>{d.rows.flatMap(r=>Object.entries(r.cells).map(([cid,x])=><tr key={r.key+cid}><td><bdi>{r.name}</bdi>{d.cells.length>1?` · ${cellName(cid)}`:''}</td>{d.months.map(m=><td key={m}>{num(x.season?.pcts?.[m-1],2)}</td>)}</tr>))}</tbody></table></section>
   <MonthlyTrend trend={trend||d.trend} history={d.history} cells={d.cells} months={d.months} cur={cur} cellName={cellName} year={cy.year}/>
 
   {ed?<div className="alloc-actions sv-bottom">
