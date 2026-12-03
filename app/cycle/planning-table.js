@@ -9,6 +9,7 @@
 // submitted values are always recomputed on the server; seasonality and months come from the server's engines.
 // Earlier rules kept: rows are the scope's direct children (D-72); an empty manager / Team Leader slot is edited only
 // while acting for it (D-73); Value is the only hard rule (D-75); a reason on far rows is optional (D-98); top-down (D-76).
+import {apiUrl,fileName} from '../net.js';
 import {Fragment,useEffect,useRef,useState} from 'react';
 import {useT} from '../i18n.js';
 import {useUnsavedChanges} from '../ux.js';
@@ -207,9 +208,9 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,onGo,root
  const takeFrom=id=>{const x=d.rows.find(r=>r.id===id),v=(live(x).value??0n)+bal.remaining;
   if(v<0n){act.setError(t('alloc.fix.negative',{name:x.name}));return;}applyValues({[id]:v},null);};
  // Export to Excel: the server writes the workbook (this scope and the scopes below it, one sheet each)
- const exportXlsx=()=>act.run(async()=>{const res=await fetch(`/api/cycles/${cycleId}/scopes/${nodeId}/export?lang=${locale}`,{headers:role?{'x-stap-role':role}:{}});
+ const exportXlsx=()=>act.run(async()=>{const res=await fetch(apiUrl(`cycles/${cycleId}/scopes/${nodeId}/export?lang=${locale}`),{headers:role?{'x-stap-role':role}:{}});
   if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||res.statusText);
-  const url=URL.createObjectURL(await res.blob()),a=document.createElement('a');a.href=url;a.download=`STAP-split-${d.node.name}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+  const url=URL.createObjectURL(await res.blob()),a=document.createElement('a');a.href=url;a.download=fileName(`STAP-split-${d.node.name}.xlsx`);a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
  const kind=d.summary.childType||'EMPLOYEE_ASSIGNMENT',leafScope=kind==='EMPLOYEE_ASSIGNMENT';
  const slot=d.node.slot||{},roleName=s=>t('alloc.role.'+s.actingAs);
  const hint=!d.editable?(slot.empty&&!slot.acting?t('alloc.acting.readOnly',{slot:t('alloc.slot.'+slot.actingAs)}):t('alloc.hint.readOnly')):t(leafScope?'alloc.hint.leaf':'alloc.hint.teams',{cell:cellLabel});

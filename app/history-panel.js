@@ -1,13 +1,13 @@
 'use client';
 // Admin: sales history template and import (preview → commit, errors per row).
-import {request,errorOf} from './net.js';
+import {request,errorOf,apiUrl,fileName} from './net.js';
 import {useState} from 'react';
 import {useT} from './i18n.js';
 export default function HistoryPanel({api,role}){
  const {t}=useT();
  const [file,setFile]=useState(null),[p,setP]=useState(null),[done,setDone]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[show,setShow]=useState('error');
  async function run(fn){setBusy(true);setError('');try{await fn();}catch(e){setError(e.message);}finally{setBusy(false);}}
- async function download(){await run(async()=>{const res=await request('/api/history/template',{headers:{'x-stap-role':role}});if(!res.ok)throw Error((await errorOf(res)).message);const url=URL.createObjectURL(await res.blob()),a=document.createElement('a');a.href=url;a.download='STAP-Sales-History-Template.xlsx';a.click();URL.revokeObjectURL(url);});}
+ async function download(){await run(async()=>{const res=await request(apiUrl('history/template'),{headers:{'x-stap-role':role}});if(!res.ok)throw Error((await errorOf(res)).message);const url=URL.createObjectURL(await res.blob()),a=document.createElement('a');a.href=url;a.download=fileName('STAP-Sales-History-Template.xlsx');a.click();URL.revokeObjectURL(url);});}
  const issues=p?.issues||[];
  return <>
   <section className="panel"><div className="panel-head"><h2>{t('setup.tab.history')}</h2><div className="actions"><button onClick={download} disabled={busy}>Download template</button></div></div><div className="panel-body">

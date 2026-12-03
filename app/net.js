@@ -2,6 +2,12 @@
 // Every request to the STAP server goes through here. A network failure is never shown as the browser's raw
 // "Failed to fetch": reads are retried a few times, then the screen says the server is not reachable (and the
 // banner retries by itself). Changes (POST) are not retried automatically: the server may have done them already.
+// D-133: inside the demo every call goes to /api/demo (the visitor's sandbox) and files are named STAP_DEMO_….
+let base='/api/',demo=false;
+export const setDemo=on=>{demo=!!on;base=demo?'/api/demo/':'/api/';};
+export const isDemo=()=>demo;
+export const apiUrl=route=>base+route;
+export const fileName=name=>demo?'STAP_DEMO_'+String(name).replace(/^STAP[-_]/,''):name;
 export const UNREACHABLE='The STAP server is not reachable — retrying. If this stays, start STAP again (Start STAP.cmd).';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let offlineListener=null;
@@ -23,4 +29,4 @@ export async function errorOf(res){
  if(json?.error)return {message:json.error+(json.detail?` (${json.detail})`:''),details:json.details};
  return {message:`The server answered ${res.status}${res.statusText?' '+res.statusText:''}. Try again in a moment.`};
 }
-export async function reachable(){try{const r=await fetch('/api/health',{cache:'no-store',signal:AbortSignal.timeout(3000)});return r.ok;}catch{return false;}}
+export async function reachable(){try{const r=await fetch(apiUrl('health'),{cache:'no-store',signal:AbortSignal.timeout(3000)});return r.ok;}catch{return false;}}

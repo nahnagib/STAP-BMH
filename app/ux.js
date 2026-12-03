@@ -1,5 +1,6 @@
 'use client';
 // CR-05 shared presentation components: every planning screen uses these, so they look and behave the same.
+import {fileName,isDemo} from './net.js';
 import {useEffect,useRef,useState} from 'react';
 import {useT} from './i18n.js';
 import {lydShort,lydTable,lydExact,lydPlain,toMilli,unitsText,dmyFromIso,isoFromDmy} from '../lib/format.mjs';
@@ -129,12 +130,12 @@ export function printPage(name,{before=null,after=null}={}){
  const old=document.title;
  const done=()=>{document.title=old;window.removeEventListener('afterprint',done);after?.();};
  window.addEventListener('afterprint',done);
- before?.();document.title=name;
+ before?.();document.title=fileName(name);
  setTimeout(()=>window.print(),60);
 }
 // The header printed on every report: plan, version, segment(s), owner, status, printed on / by.
 export function PrintHead({plan,version,segments,owner,status,user}){
  const {t,date}=useT(),now=new Date();
- return <div className="print-only print-head"><div><h1>{plan}</h1><div>{t('print.version',{v:version})}{segments?` · ${segments}`:''}{owner?` · ${owner}`:''}</div></div>
+ return <div className="print-only print-head"><div>{isDemo()?<div className="print-demo">{t('demo.watermark')}</div>:null}<h1>{plan}</h1><div>{t('print.version',{v:version})}{segments?` · ${segments}`:''}{owner?` · ${owner}`:''}</div></div>
   <div className="print-meta"><div>{status}</div><div>{t('print.printed',{date:date(now.toISOString()),time:now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}),user:user||''})}</div></div></div>;
 }

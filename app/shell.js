@@ -1,6 +1,7 @@
 'use client';
 // CR-06 app shell, ported from 07PREPORT: IconNavRail (navy rail), AppHeader (BMH lockup, title, selectors,
 // theme toggle, user chip), AuthLayout (sign-in), ThemeProvider (light/dark) and the per-company logo swap.
+import {apiUrl} from './net.js';
 import {useEffect,useState} from 'react';
 import Brand from './brand.js';
 import {useConfirm} from './ux.js';
@@ -34,15 +35,15 @@ export function useTheme(userId){
 const ICONS={home:Home,team:Users,split:Target,reviews:Inbox,monthly:CalendarRange,mytarget:Target,approve:CheckCircle2,explore:TrendingUp,tower:Gauge,data:Database,users:UserCog,audit:History,cycle:CalendarRange,teams:Building2,reports:TrendingUp,setup:Settings,planning:Archive,inbox:Inbox,activity:History,performance:TrendingUp,holding:Building2,legacy:Archive};
 // An item is [id, label] or [id, label, {locked, reason}]: a step that is not open yet stays visible, greyed, with why (D-84).
 function NavItems({items,view,onNav}){return items.map(([id,label,x={}])=>{const Icon=ICONS[id]||Target,locked=!!x.locked;return <button key={id} type="button" className={'rail-item'+(view===id?' active':'')+(locked?' locked':'')} aria-current={view===id?'page':undefined} aria-disabled={locked||undefined} title={locked?`${label}: ${x.reason}`:label} aria-label={locked?`${label}. ${x.reason}`:label} onClick={()=>{if(!locked)onNav(id);}}><Icon size={20} aria-hidden="true"/><span className="rail-label rail-text"><span>{label}</span>{locked?<small className="rail-reason">{x.reason}</small>:null}</span></button>;});}
-export function AppShell({session,items,view,onNav,title,tools,theme,onTheme,onLogout,busy,children}){
+export function AppShell({demo=false,session,items,view,onNav,title,tools,theme,onTheme,onLogout,busy,children}){
  const {t,role:roleName}=useT();
  const [drawer,setDrawer]=useState(false),[build,setBuild]=useState(null);
  // D-97/D-99: every user sees which version runs in the sidebar footer (package version, commit, build time; "+" = built from uncommitted code)
- useEffect(()=>{fetch('/api/health',{cache:'no-store'}).then(r=>r.json()).then(h=>setBuild(h.version||{})).catch(()=>{});},[]);
+ useEffect(()=>{fetch(apiUrl('health'),{cache:'no-store'}).then(r=>r.json()).then(h=>setBuild(h.version||{})).catch(()=>{});},[]);
  const [confirmUi,confirm]=useConfirm();
  const leave=async action=>{if(!window.dispatchEvent(new Event('stap-before-leave',{cancelable:true}))&&!(await confirm({title:'Leave with unsaved changes?',message:'Save your plan before leaving to keep your changes.',confirmLabel:'Leave without saving',danger:true})))return;action();};
  const navigate=id=>leave(()=>{if(id!==view)window.history.replaceState(null,'',window.location.pathname);onNav(id);});
- useEffect(()=>{document.title=title?`${title} | STAP · Sales Target Planning`:'STAP · Sales Target Planning';},[title]);
+ useEffect(()=>{const base=title?`${title} | STAP · Sales Target Planning`:'STAP · Sales Target Planning';document.title=demo?'DEMO · '+base:base;},[title,demo]);
  const initials=String(session.user.name||'U').replace(/\(.*\)/,'').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
  return <>
   <a className="skip" href="#main">{t('shell.skip')}</a>

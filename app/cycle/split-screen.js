@@ -8,6 +8,7 @@
 // (drill-down; the server checks the subtree). Every figure is the server's; while typing the page previews with the
 // shared engine functions and asks the server for the months (POST split/:node/preview). Saved values are recomputed
 // on the server (CLAUDE.md rule 1).
+import {apiUrl,fileName} from '../net.js';
 import {Fragment,useEffect,useRef,useState} from 'react';
 import {useT} from '../i18n.js';
 import {useUnsavedChanges,useConfirm,printPage,PrintHead} from '../ux.js';
@@ -172,9 +173,9 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
   const vals={};for(const r of per)for(const x of r.rows){const row=d.rows.find(y=>y.cells[r.cell]?.node===x.child);if(row)vals[row.key]={...(vals[row.key]||{}),[r.cell]:x.volume};}   // D-119: volumes
   setPreview({method,vals});});
  const applyFill=()=>{const nd={...draft};for(const [k,cells] of Object.entries(preview.vals))nd[k]={...(nd[k]||{}),...Object.fromEntries(Object.entries(cells).map(([c,x])=>[c,x===null?'':fixed(D(x),vdp)]))};setDraft(nd);setPreview(null);};
- const exportXlsx=()=>act.run(async()=>{const res=await fetch(`/api/cycles/${cycleId}/scopes/${v.id}/export?lang=${locale}`,{headers:session?.role?{'x-stap-role':session.role}:{}});
+ const exportXlsx=()=>act.run(async()=>{const res=await fetch(apiUrl(`cycles/${cycleId}/scopes/${v.id}/export?lang=${locale}`),{headers:session?.role?{'x-stap-role':session.role}:{}});
   if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||res.statusText);
-  const url=URL.createObjectURL(await res.blob()),a=document.createElement('a');a.href=url;a.download=`STAP-split-${v.name}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+  const url=URL.createObjectURL(await res.blob()),a=document.createElement('a');a.href=url;a.download=fileName(`STAP-split-${v.name}.xlsx`);a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
  // a row with the seasonality kept on the screen (after a send) shown as if saved
  const withSeasonDraft=r=>{const cells={};for(const [cid,x] of Object.entries(r.cells)){const k=`${x.node}|${cid}`;
    cells[cid]=k in seasonDrafts?{...x,season:{...x.season,pcts:seasonDrafts[k]??x.season.default,custom:seasonDrafts[k]!==null,source:seasonDrafts[k]!==null?'OWN':'PARENT',draft:true}}:x;}

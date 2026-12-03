@@ -4,6 +4,7 @@
 // chart, for my whole scope and for each of my people; a salesperson sees only their own target, this month and
 // their history. Every figure is the server's (GET targets, targets/:node = the finalized monthly_target rows);
 // nothing is computed here. Before finalization the page says who still has to approve (CCO → CFO → CEO line).
+import {apiUrl,fileName} from '../net.js';
 import {useEffect,useMemo,useState} from 'react';
 import {Lock} from 'lucide-react';
 import {useT} from '../i18n.js';
@@ -58,9 +59,9 @@ function Locked({locked}){
 function useExport(api,cycleId,role){
  const {t,locale}=useT(),act=useAction();
  const run=(node=null)=>act.run(async()=>{const q=new URLSearchParams({lang:locale,...(node?{node}:{})});
-  const res=await fetch(`/api/cycles/${cycleId}/targets/export?${q}`,{headers:role?{'x-stap-role':role}:{}});
+  const res=await fetch(apiUrl(`cycles/${cycleId}/targets/export?${q}`),{headers:role?{'x-stap-role':role}:{}});
   if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||t('mt.exportFailed'));
-  const url=URL.createObjectURL(await res.blob()),a=document.createElement('a');a.href=url;a.download='STAP-monthly-targets.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+  const url=URL.createObjectURL(await res.blob()),a=document.createElement('a');a.href=url;a.download=fileName('STAP-monthly-targets.xlsx');a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
  return {run,act};
 }
 const keyOf=x=>x.id+'|'+x.cell;

@@ -1,6 +1,6 @@
 'use client';
 // Activity log (Admin): every plan action, decision, notification and setup change. Append-only.
-import {request,errorOf} from './net.js';
+import {request,errorOf,apiUrl,fileName} from './net.js';
 import {useEffect,useState,useCallback} from 'react';
 import {unitsText} from '../lib/format.mjs';
 import {Money,DateInput} from './ux.js';
@@ -11,7 +11,7 @@ export default function ActivityPage({api,role}){
  const params=()=>new URLSearchParams(Object.entries(f).filter(([,v])=>v));
  const load=useCallback(async()=>{try{setError('');setData(await api('activity?'+params()));}catch(e){setError(e.message);}},[api,f]);
  useEffect(()=>{const t=setTimeout(load,250);return ()=>clearTimeout(t);},[load]);
- async function exportXlsx(){try{const res=await request('/api/activity/export?'+params(),{headers:{'x-stap-role':role}});if(!res.ok)throw Error((await errorOf(res)).message);const url=URL.createObjectURL(await res.blob()),a=document.createElement('a');a.href=url;a.download='STAP-activity-log.xlsx';a.click();URL.revokeObjectURL(url);}catch(e){setError(e.message);}}
+ async function exportXlsx(){try{const res=await request(apiUrl('activity/export?'+params()),{headers:{'x-stap-role':role}});if(!res.ok)throw Error((await errorOf(res)).message);const url=URL.createObjectURL(await res.blob()),a=document.createElement('a');a.href=url;a.download=fileName('STAP-activity-log.xlsx');a.click();URL.revokeObjectURL(url);}catch(e){setError(e.message);}}
  const set=k=>e=>setF(x=>({...x,[k]:e.target.value}));
  return <><div className="pagehead"><div><h1>Activity log</h1><p className="sub">Every plan action, decision, notification and setup change, recorded automatically. Nobody can edit or delete an entry.</p></div><button onClick={exportXlsx}>Export to Excel</button></div>
   {error?<div className="notice error" role="alert">{error}</div>:null}
