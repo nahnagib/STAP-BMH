@@ -7,6 +7,6 @@ export const dynamic='force-dynamic';
 export const metadata={title:'STAP demo · training only'};
 export default async function DemoPage(){
  let st=null;try{st=await demoStatus();}catch{st=null;}
- if(!st?.active)redirect('/?demo=ended');
+ if(!st?.active)redirect('/login?demo=ended');
  return <DemoClient ends={st.ends}/>;
 }

@@ -556,3 +556,4 @@ tr.selected td{background:var(--ps-color-accent-bg)}
  .demo-print-mark{display:block!important;position:fixed;top:0;inset-inline:0;text-align:center;font:700 11px system-ui,sans-serif;color:#b45309;border-bottom:1px solid #b45309}
  .print-demo{display:block!important;font-weight:800;color:#b45309}
 }
+.demo-period-facts{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0}.demo-period-facts dt{font-weight:600}.demo-period-facts dd{margin:0}

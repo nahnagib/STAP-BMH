@@ -79,7 +79,7 @@ if ($stapHealth) {
         & $stapNode $stapBuilder
         if ($LASTEXITCODE -ne 0) { throw 'The application build failed. STAP keeps running the previous version; the browser was not opened.' }
     }
-    if (-not $stapProblems) { if (-not $NoBrowser) { Start-Process $stapUrl }; exit 0 }
+    if (-not $stapProblems) { if (-not $NoBrowser) { Start-Process ($stapUrl + '/login') }; exit 0 }
     $stapOwn = $stapHealth.installationId -eq (Get-Content -LiteralPath (Join-Path $stapData 'runtime.json') -Raw | ConvertFrom-Json).installationId -and [string]$stapHealth.codeFolder -and [IO.Path]::GetFullPath([string]$stapHealth.codeFolder).TrimEnd('\') -eq [IO.Path]::GetFullPath($stapRoot).TrimEnd('\')
     if ($stapOwn) {
         # This STAP, started before a code update: stop it, then apply the new migrations and start again.
@@ -145,7 +145,7 @@ for ($stapAttempt=0; $stapAttempt -lt 40; $stapAttempt++) {
         $stapHealth = Get-STAPHealth
     } catch { continue }
     $stapProblems = Test-STAPHealth $stapHealth
-    if (-not $stapProblems) { if (-not $NoBrowser) { Start-Process $stapUrl }; Write-Host ('STAP is running at ' + $stapUrl); exit 0 }
+    if (-not $stapProblems) { if (-not $NoBrowser) { Start-Process ($stapUrl + '/login') }; Write-Host ('STAP is running at ' + $stapUrl); exit 0 }
     throw ('STAP started but failed its health check: ' + ($stapProblems -join '; ') + '. The browser was not opened.')
 }
 throw "STAP did not start. See $stapData\logs\server-error.log"

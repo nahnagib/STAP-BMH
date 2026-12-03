@@ -11,6 +11,8 @@ import {passwordHash} from '../lib/auth.mjs';
 import {call,ok,planWorld,planTools} from './plan-world.mjs';
 import {smoke,failures,table} from '../scripts/smoke.mjs';
 import {newestSlot,status} from '../scripts/build.mjs';
+import {controlPool} from '../lib/demo/store.mjs';
+import {demoReady} from './demo-helpers.mjs';
 
 const root=path.resolve(import.meta.dirname,'..'),PORT=4312,BASE=`http://127.0.0.1:${PORT}`;
 let server,logins=[];
@@ -51,7 +53,7 @@ test.before(async()=>{
  for(let i=0;i<60;i++){try{if((await fetch(BASE+'/api/health')).ok)return;}catch{}await new Promise(r=>setTimeout(r,500));}
  throw Error('The built app did not start on '+BASE);
 });
-test.after(async()=>{server?.kill();await pool.end();});
+test.after(async()=>{server?.kill();await controlPool().end().catch(()=>{});await pool.end();});
 
 test('every role opens every page: no failure, no server error, every answer under 1 second',async()=>{
  await smoke(BASE,logins.slice(0,1));   // first requests compile and warm the routes; they are not timed
@@ -82,4 +84,22 @@ test('the Admin deletes a plan through the built app: backup named, plan gone, t
  assert.equal((await query("SELECT count(*)::int n FROM audit_event WHERE cycle_id=$1 AND action='PLAN_DELETED'",[id])).rows[0].n,1,'delete audited');
  const gone=await admin('GET','cycles/'+id);assert.equal(gone.status,410);assert.equal(gone.body.details?.code,'PLAN_DELETED');
  const again=await admin('POST','cycles',{planningYear:2029,historicalCutoffDate:'2028-11-01'});assert.equal(again.status,200,'the year is free again: '+JSON.stringify(again.body));
+});
+
+// D-134 on the built app (Proxy in front of `/`): the same running server switches with the setting, no restart.
+test('the domain root: 302 + no-store to /demo while the demo is active, to /login once it ends; /demo then sends to /login',async()=>{
+ await demoReady();
+ const get=(p,method='GET')=>fetch(BASE+p,{method,redirect:'manual'});
+ const target=r=>new URL(r.headers.get('location'),BASE);
+ const root=async(expect)=>{for(const m of ['GET','HEAD']){const r=await get('/',m);assert.equal(r.status,302,m);assert.equal(target(r).pathname,expect,m);assert.match(r.headers.get('cache-control')||'',/no-store/,m);}};
+ await root('/demo');
+ assert.equal((await get('/demo')).status,200);assert.equal((await get('/login')).status,200,'the real app works during the demo period');
+ await controlPool().query("UPDATE demo_setting SET ends_at=now()-interval '1 minute' WHERE id=1");
+ await root('/login');
+ const d=await get('/demo');assert.ok([302,303,307].includes(d.status),String(d.status));assert.equal(target(d).pathname+target(d).search,'/login?demo=ended');
+ await controlPool().query("UPDATE demo_setting SET ends_at=now()+interval '1 day',enabled=false WHERE id=1");
+ await root('/login');
+ await controlPool().query("UPDATE demo_setting SET enabled=true WHERE id=1");
+ await root('/demo');
+ assert.equal((await get('/login')).status,200);
 });

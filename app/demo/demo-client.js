@@ -17,10 +17,10 @@ async function post(url){
 function Demo({ends}){
  const {t}=useT();
  const [status,setStatus]=useState(null),[inside,setInside]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const load=()=>fetch('/api/demo/status',{cache:'no-store'}).then(r=>r.json()).then(s=>{if(!s.active){window.location.href='/?demo=ended';return;}setStatus(s);}).catch(()=>setError(t('demo.unreachable')));
+ const load=()=>fetch('/api/demo/status',{cache:'no-store'}).then(r=>r.json()).then(s=>{if(!s.active){window.location.href='/login?demo=ended';return;}setStatus(s);}).catch(()=>setError(t('demo.unreachable')));
  useEffect(()=>{load();},[]);
  // the app's calls go to /api/demo from its very first request: set before it mounts (a parent's effect runs after the child's)
- const enter=()=>{setBusy(true);setError('');post('/api/demo/start').then(()=>{setDemo(true);setInside(true);}).catch(e=>{if(e.code==='DEMO_ENDED')window.location.href='/?demo=ended';else setError(t('err.'+e.code)!=='err.'+e.code?t('err.'+e.code):e.message);}).finally(()=>setBusy(false));};
+ const enter=()=>{setBusy(true);setError('');post('/api/demo/start').then(()=>{setDemo(true);setInside(true);}).catch(e=>{if(e.code==='DEMO_ENDED')window.location.href='/login?demo=ended';else setError(t('err.'+e.code)!=='err.'+e.code?t('err.'+e.code):e.message);}).finally(()=>setBusy(false));};
  if(inside)return <StapApp demo onExit={()=>{setDemo(false);setInside(false);load();}}/>;
  const shown=status?.ends||ends;
  return <main className="demo-landing">
@@ -34,7 +34,7 @@ function Demo({ends}){
    {error?<div className="notice error" role="alert">{error}</div>:null}
    <div className="demo-actions">
     <button type="button" className="primary" disabled={busy||!status} onClick={enter}>{busy?t('demo.starting'):status?.hasSandbox?t('demo.continue'):t('demo.start')}</button>
-    <a className="demo-real" href="/">{t('demo.realApp')}</a>
+    <a className="demo-real" href="/login">{t('demo.realApp')}</a>
    </div>
    {status?.hasSandbox?<p className="sub">{t('demo.continue.note')}</p>:null}
   </section>
