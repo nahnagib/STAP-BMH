@@ -3,6 +3,7 @@
 // month, cutoff); per plan Edit cutoff (while nothing is submitted), Reset, Archive / Unarchive and Delete. Each action
 // opens a preview with the counts it touches and needs a confirm; Delete also needs the plan name typed (and takes a
 // backup on the server). Every string from the EN/AR message files.
+import {DateInput} from './ux.js';
 import {useCallback,useEffect,useId,useRef,useState} from 'react';
 import {useT} from './i18n.js';
 import DeletePlanDialog from './plan-delete.js';
@@ -35,7 +36,7 @@ export default function PlansPanel({api,onChange}){
     <td><strong><bdi>{p.name}</bdi></strong></td><td className="nowrap">{range(p.period)}</td><td>{t('status.'+p.stage)}</td>
     <td><span className={'badge '+(p.state==='ACTIVE'?'':p.state==='ARCHIVED'?'warm':'red')}>{t('plans.st.'+p.state)}</span></td>
     <td className="nowrap">{p.state==='ACTIVE'&&!['DRAFT','ADMIN_SETUP','FINALIZING','FINALIZED'].includes(p.stage)?<span className="inline-edit">
-      <input type="date" aria-label={t('plans.cutoff')+' '+p.name} value={cut[p.id]??p.historicalCutoff} onChange={e=>setCut(x=>({...x,[p.id]:e.target.value}))}/>
+      <DateInput aria-label={t('plans.cutoff')+' '+p.name} value={cut[p.id]??p.historicalCutoff} onChange={v=>setCut(x=>({...x,[p.id]:(v??'')}))}/>
       {cut[p.id]&&cut[p.id]!==p.historicalCutoff?<button className="small" disabled={busy} onClick={()=>saveCutoff(p)}>{t('common.save')}</button>:null}</span>:date(p.historicalCutoff)}</td>
     <td className="nowrap">{date(p.createdAt)}{p.createdBy?<small className="cell-note"><bdi>{p.createdBy}</bdi></small>:null}</td>
     <td>{p.state==='DELETED'?<span className="muted">—</span>:<div className="actions">
@@ -69,7 +70,7 @@ export default function PlansPanel({api,onChange}){
 // backup) or Cancel; after the delete the plan is created and the caller continues into the wizard.
 export function NewPlanForm({api,onCreated,onCancel}){
  const {t}=useT(),uid=useId();
- const y=new Date().getFullYear()+1,[f,setF]=useState({name:'',planningYear:y,fromMonth:1,toMonth:12,historicalCutoffDate:`${y-1}-12-11`});
+ const y=new Date().getFullYear()+1,[f,setF]=useState({name:'',planningYear:y,fromMonth:1,toMonth:12,historicalCutoffDate:`${y-1}-11-30`});
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[clash,setClash]=useState(null),[del,setDel]=useState(null);
  async function create(e){e?.preventDefault();setError('');setClash(null);setBusy(true);
   try{const r=await api('cycles',{method:'POST',data:{...f,planningYear:Number(f.planningYear),fromMonth:Number(f.fromMonth),toMonth:Number(f.toMonth)}});
@@ -78,10 +79,10 @@ export function NewPlanForm({api,onCreated,onCancel}){
  return <>
   <form className="actions plans-form" onSubmit={create}>
    <div className="field"><label htmlFor={uid+"-name"}>{t('plans.name')}</label><input id={uid+"-name"} maxLength={60} placeholder={t('plans.namePh')} value={f.name} onChange={e=>setF({...f,name:e.target.value})}/></div>
-   <div className="field"><label htmlFor={uid+"-year"}>{t('cycle.year')}</label><input id={uid+"-year"} type="number" min={2020} max={2100} value={f.planningYear} onChange={e=>setF({...f,planningYear:e.target.value,historicalCutoffDate:`${Number(e.target.value)-1}-12-11`})}/></div>
+   <div className="field"><label htmlFor={uid+"-year"}>{t('cycle.year')}</label><input id={uid+"-year"} type="number" min={2020} max={2100} value={f.planningYear} onChange={e=>setF({...f,planningYear:e.target.value,historicalCutoffDate:`${Number(e.target.value)-1}-11-30`})}/></div>
    <div className="field"><label htmlFor={uid+"-from"}>{t('plans.from')}</label><select id={uid+"-from"} value={f.fromMonth} onChange={e=>setF({...f,fromMonth:e.target.value})}>{MONTHS.map(m=><option key={m} value={m}>{t('month.'+m)}</option>)}</select></div>
    <div className="field"><label htmlFor={uid+"-to"}>{t('plans.to')}</label><select id={uid+"-to"} value={f.toMonth} onChange={e=>setF({...f,toMonth:e.target.value})}>{MONTHS.map(m=><option key={m} value={m}>{t('month.'+m)}</option>)}</select></div>
-   <div className="field"><label htmlFor={uid+"-cut"}>{t('cycle.cutoff')}</label><input id={uid+"-cut"} type="date" value={f.historicalCutoffDate} onChange={e=>setF({...f,historicalCutoffDate:e.target.value})}/></div>
+   <div className="field"><label htmlFor={uid+"-cut"}>{t('cycle.cutoff')}</label><DateInput id={uid+"-cut"} value={f.historicalCutoffDate} onChange={v=>setF({...f,historicalCutoffDate:(v??'')})}/></div>
    <button className="primary" type="submit" disabled={busy}>{t('plans.create')}</button>
    {onCancel?<button type="button" onClick={onCancel}>{t('common.cancel')}</button>:null}
   </form>

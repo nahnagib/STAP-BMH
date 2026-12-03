@@ -96,7 +96,7 @@ test('API: live matrix totals come from the server and save nothing; launch alon
  const all=Object.entries(W.references).flatMap(([co,chs])=>Object.entries(chs).map(([ch,[value,asp]])=>({cell:W.cell(co,ch),value,asp})));
  const full=await ok(W.post('references/preview',{cells:all,independent:{GROUP:'1200000'}},S.Admin),'preview full');
  assert.equal(full.group.value,'1300000.000000');assert.equal(full.byCompany.MAJAAL.value,'800000.000000');
- assert.equal(full.checks.find(c=>c.code==='INDEPENDENT_GROUP').diff,'-100000.000000','the independent total is checked live');
+ assert.ok(!full.checks.some(c=>c.code.startsWith('INDEPENDENT')),'no typed totals (VOLUME_PLAN Part 2b)');assert.equal(full.group.volume,null,'no volume across companies');
  assert.deepEqual((await ok(W.get('matrix',S.Admin),'matrix 2')).cells,before.cells,'the preview saved nothing');
  // the wizard's references step: missing → done, from the server checklist
  const g1=await ok(W.get('guide',S.Admin),'guide');

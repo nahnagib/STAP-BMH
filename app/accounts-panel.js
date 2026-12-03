@@ -5,6 +5,7 @@
 // added by name. Every change is in the activity log and the audit trail. The Admin types the email and issues a one-time
 // password; it is shown here once and never stored, logged or emailed. The person must change it at first sign-in.
 // Every visible string comes from lib/i18n/messages.mjs (English / Arabic, D-78).
+import {DateInput} from './ux.js';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {useT} from './i18n.js';
 import './cycle/cycle.css';
@@ -119,7 +120,7 @@ export default function AccountsPanel({api,self}){
      <label className="menu-check"><input type="checkbox" checked={!!act.left} onChange={e=>setAct(x=>({...x,left:e.target.checked}))}/> {t('acc.dlg.left',{name:act.name})}</label></>:null}
     {act.kind==='scope'?<><p className="sub">{t('acc.dlg.scopeNote',{name:act.name})}</p><ScopeFields id="act" role={act.role} opt={opt} scope={act.scope} set={v=>setAct(x=>({...x,scope:v}))}/></>:null}
     {act.kind==='remove'?<p className="sub">{t('acc.dlg.removeNote',{name:act.name,role:roleName(act.role)})}</p>:null}
-    <div className="field"><label htmlFor="act-date">{t('acc.dlg.from')}</label><input id="act-date" type="date" value={act.date||''} onChange={e=>setAct(x=>({...x,date:e.target.value}))}/></div>
+    <div className="field"><label htmlFor="act-date">{t('acc.dlg.from')}</label><DateInput id="act-date" value={act.date||''} onChange={v=>setAct(x=>({...x,date:(v??'')}))}/></div>
     {act.error?<div className="notice error" role="alert">{act.error}</div>:null}
    </div>
    <div className="dialog-actions"><button type="button" onClick={()=>setAct(null)}>{t('common.cancel')}</button><button className={act.kind==='remove'?'danger':'primary'} type="submit" disabled={busy}>{t('acc.dlg.go.'+act.kind)}</button></div>

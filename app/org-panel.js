@@ -1,5 +1,6 @@
 'use client';
 // Admin setup: organisation (teams, team leaders with dates, scope rules) and planning rules.
+import {DateInput} from './ux.js';
 import {useCallback,useEffect,useState} from 'react';
 import {useT} from './i18n.js';
 import {SUGGEST_TYPES} from '../lib/cascade.mjs';
@@ -36,7 +37,7 @@ export function OrgPanel({api}){
    </tbody></table></div></section>
   {lead?<section className="panel"><div className="panel-head"><h2>{t('setup.h.leader',{name:lead.name})}</h2></div><div className="panel-body filter-grid">
    <div className="field"><label htmlFor="l-emp">Person</label><select id="l-emp" value={lead.employee} onChange={e=>setLead({...lead,employee:e.target.value})}><option value="">No Manager</option>{d.people.filter(p=>p.status==='Active').map(p=><option key={p.key} value={p.key}>{p.name} ({p.key})</option>)}</select></div>
-   <div className="field"><label htmlFor="l-from">From (ValidFrom)</label><input id="l-from" type="date" value={lead.from} onChange={e=>setLead({...lead,from:e.target.value})}/></div>
+   <div className="field"><label htmlFor="l-from">From (ValidFrom)</label><DateInput id="l-from" value={lead.from} onChange={v=>setLead({...lead,from:(v??'')})}/></div>
    <div className="field"><label>&nbsp;</label><div className="actions"><button onClick={()=>setLead(null)}>Cancel</button><button className="primary" onClick={()=>run(async()=>{await api('org/team-leaders',{method:'POST',data:{team:lead.team,employee:lead.employee===''?null:Number(lead.employee),from:lead.from}});setLead(null);},'Manager saved. A new Manager gets a login; issue the password under Accounts.')}>Save</button></div></div>
    <p className="sub">The current Manager's period ends the day before. Without a Manager, the next level up splits the team to seats.</p></div></section>:null}
   <section className="panel"><div className="panel-head"><h2>{t('setup.h.scopeRules')}</h2></div><div className="table-wrap"><table><thead><tr><th>Person</th><th>Role</th><th>Covers</th><th>From</th></tr></thead><tbody>

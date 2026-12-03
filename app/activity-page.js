@@ -3,7 +3,7 @@
 import {request,errorOf} from './net.js';
 import {useEffect,useState,useCallback} from 'react';
 import {unitsText} from '../lib/format.mjs';
-import {Money} from './ux.js';
+import {Money,DateInput} from './ux.js';
 import {roleLabel} from '../lib/i18n/messages.mjs';
 const when=v=>v?new Date(v).toLocaleString('en-GB',{timeZone:'Africa/Tripoli',dateStyle:'medium',timeStyle:'short'}):'—';
 export default function ActivityPage({api,role}){
@@ -21,8 +21,8 @@ export default function ActivityPage({api,role}){
    <div className="field"><label htmlFor="al-plan">Plan</label><select id="al-plan" value={f.plan} onChange={set('plan')}><option value="">All</option>{data?.plans.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
    <div className="field"><label htmlFor="al-user">User</label><select id="al-user" value={f.user} onChange={set('user')}><option value="">All</option>{data?.users.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></div>
    <div className="field"><label htmlFor="al-action">Action</label><select id="al-action" value={f.action} onChange={set('action')}><option value="">All</option>{data?Object.entries(data.actions).map(([k,v])=><option key={k} value={k}>{v}</option>):null}</select></div>
-   <div className="field"><label htmlFor="al-from">From</label><input id="al-from" type="date" value={f.from} onChange={set('from')}/></div>
-   <div className="field"><label htmlFor="al-to">To</label><input id="al-to" type="date" value={f.to} onChange={set('to')}/></div>
+   <div className="field"><label htmlFor="al-from">From</label><DateInput id="al-from" value={f.from} onChange={v=>set('from')({target:{value:v??''}})}/></div>
+   <div className="field"><label htmlFor="al-to">To</label><DateInput id="al-to" value={f.to} onChange={v=>set('to')({target:{value:v??''}})}/></div>
    <div className="field"><label>&nbsp;</label><button onClick={()=>setF({year:'',plan:'',user:'',action:'',from:'',to:'',q:''})}>Clear filters</button></div>
   </div></section>
   <section className="panel"><div className="panel-head"><h2>Entries</h2><span className="scope">{data?`${data.rows.length.toLocaleString('en')}${data.rows.length===2000?'+ (showing the latest 2,000)':''} entries`:'Loading…'}</span></div><div className="table-wrap"><table className="grid log-table"><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Plan</th><th>From → to</th><th>Comment</th><th className="num">Plan value (LYD)</th><th className="num">Units</th></tr></thead><tbody>

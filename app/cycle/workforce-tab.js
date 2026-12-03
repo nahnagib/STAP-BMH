@@ -3,6 +3,7 @@
 // revisions. Every person can be edited (grade, company, channel, reporting line, employment start, Team Leader),
 // removed (soft, with a reason) and restored, and people can be added. The server decides who may edit (the channel's
 // Director, or the Admin for any channel); the screen only shows what the server allows (ch.canEdit).
+import {DateInput} from '../ux.js';
 import {useEffect,useState} from 'react';
 import {useT} from '../i18n.js';
 import {Notice,useAction,ConfirmButton} from './common.js';
@@ -18,7 +19,7 @@ function EditRow({m,ch,all,isAdmin,companies,coName,label,onSave,onCancel,busy,c
  const set=(k,v)=>setF(x=>({...x,[k]:v,...(k==='channelId'?{parent:''}:{})}));
  return <tr className="edit-row"><td colSpan={cols}><form className="form-grid" onSubmit={e=>{e.preventDefault();onSave(f,{isTl,teamChanged:f.parent!==m.parent});}}>
   <div className="field"><label htmlFor={'g-'+m.id}>{t('wf.grade')}</label><select id={'g-'+m.id} value={f.grade} onChange={e=>set('grade',e.target.value)}><option value="">{t('common.na')}</option>{(m.kind==='PLANNED'?GRADES_HIRE:GRADES_EXISTING).map(g=><option key={g} value={g}>{t('grade.'+g)}</option>)}</select></div>
-  <div className="field"><label htmlFor={'s-'+m.id}>{m.kind==='PLANNED'?t('wf.joining'):t('wf.employmentStart')}</label><input id={'s-'+m.id} type="date" value={f.start} onChange={e=>set('start',e.target.value)}/>
+  <div className="field"><label htmlFor={'s-'+m.id}>{m.kind==='PLANNED'?t('wf.joining'):t('wf.employmentStart')}</label><DateInput id={'s-'+m.id} value={f.start} onChange={v=>set('start',(v??''))}/>
    {m.employmentStartInferred?<small className="sub">{t(m.employmentStartSource==='FIRST_SALE'?'wf.inferredHint':'wf.inferredHintMonth')}</small>:null}</div>
   {isAdmin?<div className="field"><label htmlFor={'c-'+m.id}>{t('wf.channel')}</label><select id={'c-'+m.id} value={f.channelId} onChange={e=>set('channelId',e.target.value)}>{all.map(x=><option key={x.director.channelId} value={x.director.channelId}>{x.director.name}</option>)}</select></div>:null}
   <div className="field"><label htmlFor={'p-'+m.id}>{t('wf.reportsTo')}</label><select id={'p-'+m.id} required value={f.parent} onChange={e=>set('parent',e.target.value)}><option value=""/>{parents.map(x=><option key={x.id} value={x.id}>{label(x)}</option>)}</select></div>
@@ -84,7 +85,7 @@ function Channel({api,c,ch,all,isAdmin,candidates,onChange}){
    <div className="field"><label htmlFor={'h-parent-'+ch.director.id}>{t('wf.reportsTo')}</label><select id={'h-parent-'+ch.director.id} required value={hire.parent} onChange={e=>setHire({...hire,parent:e.target.value})}><option value=""/>{parents.map(p=><option key={p.id} value={p.id}>{label(p)}</option>)}</select></div>
    {nodes.get(hire.parent)?.type==='DIRECTOR'?<div className="field"><label htmlFor={'h-co-'+ch.director.id}>{t('wf.company')}</label><select id={'h-co-'+ch.director.id} required value={hire.companyId} onChange={e=>setHire({...hire,companyId:e.target.value})}><option value=""/>{companies.map(x=><option key={x} value={x}>{coName(x)}</option>)}</select></div>:null}
    <div className="field"><label htmlFor={'h-grade-'+ch.director.id}>{t('wf.grade')}</label><select id={'h-grade-'+ch.director.id} value={hire.grade} onChange={e=>setHire({...hire,grade:e.target.value})}>{GRADES_HIRE.map(g=><option key={g} value={g}>{t('grade.'+g)}</option>)}</select></div>
-   <div className="field"><label htmlFor={'h-join-'+ch.director.id}>{t('wf.joining')}</label><input id={'h-join-'+ch.director.id} type="date" required value={hire.joiningDate} onChange={e=>setHire({...hire,joiningDate:e.target.value})}/></div>
+   <div className="field"><label htmlFor={'h-join-'+ch.director.id}>{t('wf.joining')}</label><DateInput id={'h-join-'+ch.director.id} required value={hire.joiningDate} onChange={v=>setHire({...hire,joiningDate:(v??'')})}/></div>
    <div className="field"><label htmlFor={'h-prob-'+ch.director.id}>{t('wf.probation')}</label><input id={'h-prob-'+ch.director.id} type="number" min="0" max="12" placeholder={String(c.config.probationMonths)} value={hire.probationMonths} onChange={e=>setHire({...hire,probationMonths:e.target.value})}/></div>
    <button className="primary" disabled={act.busy}>{t('wf.addHire')}</button></form>:null}
   {ch.removed?.length?<><h3>{t('wf.removed')} ({ch.removed.length})</h3><ul className="team-list">{ch.removed.map(m=><li key={m.id}><strong>{m.name}</strong> · {t('wf.removedOn',{date:date(m.removedAt),reason:m.removalReason||''})}

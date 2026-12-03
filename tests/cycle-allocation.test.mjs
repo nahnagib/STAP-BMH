@@ -9,15 +9,17 @@ import {cycleWorld,completeWorkforce,ok} from './cycle-world.mjs';
 let W,S;
 test.before(async()=>{W=await cycleWorld({launch:false});S=W.S;});
 
-test('matrix: company and channel totals are sums of the cells; independent totals that differ block launch', async()=>{
+test('matrix: company, channel and group totals are computed only (VOLUME_PLAN Part 2b); volume per company, never across companies', async()=>{
  assert.equal((await W.get('matrix',S.Mohamed)).status,403);
- const m=await W.setReferences(W.references,{GROUP:'1200000'});
+ const m=await W.setReferences(W.references,{GROUP:'1200000'});   // a typed total is ignored: totals cannot disagree
  assert.equal(m.byCompany.MAJAAL.value,'800000.000000');assert.equal(m.byChannel.B2B.value,'900000.000000');assert.equal(m.group.value,'1300000.000000');
  const MJB2B=m.cells.find(c=>c.company==='MAJAAL'&&c.channel==='B2B');assert.equal(MJB2B.volume,'5000.000000');   // 500,000 / 100
- assert.equal(m.ok,false);assert.equal(m.checks.find(c=>c.code==='INDEPENDENT_GROUP').diff,'-100000.000000');
+ assert.equal(m.byCompany.MAJAAL.volume,'11000.000000','within one company the volumes add up');
+ assert.equal(m.byChannel.B2B.volume,null,'Majaal + Tika: value only');assert.equal(m.group.volume,null);
+ assert.equal(m.ok,true);assert.ok(!m.checks.some(c=>c.code.startsWith('INDEPENDENT')));
  const r=await ok(W.get('readiness',S.Admin),'readiness');
  assert.equal(r.ok,false);
- assert.deepEqual(r.checks.filter(c=>!c.ok).map(c=>c.code).sort(),['HISTORICAL_DATA','MATRIX_RECONCILIATION']);
+ assert.deepEqual(r.checks.filter(c=>!c.ok).map(c=>c.code).sort(),['HISTORICAL_DATA']);
  assert.equal((await W.post('launch',{version:await W.version()},S.Admin)).status,422);
  assert.equal((await W.post('references',{version:await W.version(),cells:[{cell:W.cell('TIKA','B2C'),value:'-5',asp:'40'}]},S.Admin)).status,422);
  assert.equal((await W.post('references',{version:await W.version(),cells:[{cell:W.cell('TIKA','B2C'),value:'5',asp:'0'}]},S.Admin)).status,422);

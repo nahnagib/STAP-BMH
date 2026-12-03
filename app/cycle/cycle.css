@@ -228,3 +228,16 @@ button.link.small{font-size:12px}
 .adv-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}.adv-list li{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
 @media (max-width:1100px){.wizard .matrix .cell-edit input,.wizard .matrix .small-input{width:100%;min-width:96px;max-width:150px}.wizard .matrix th,.wizard .matrix td{padding-inline:6px}}
 .plan-clash .actions{flex-wrap:wrap;gap:var(--ps-space-2)}
+
+/* VOLUME_PLAN Part 2: the 8-number reference matrix (2 × 2 grid, totals read-only) and dd/mm/yyyy date fields */
+.mx-grid td.mx-cell{vertical-align:top;min-width:15rem}
+.mx-grid .cell-edit{display:grid;grid-template-columns:1fr 1fr;gap:.4rem}
+.mx-grid .cell-edit label{display:flex;flex-direction:column;font-size:.8rem;color:var(--ps-color-muted-text)}
+.mx-grid .mx-in{width:100%;text-align:end}
+.mx-grid .mx-vol{margin:.35rem 0 .15rem}
+.mx-grid .mx-ref{display:block;font-size:.75rem;color:var(--ps-color-muted-text)}
+.mx-grid .mx-total{background:var(--ps-color-muted-bg);vertical-align:top}
+.mx-tools{margin-bottom:.6rem}
+.date-in{width:8.5rem;text-align:start}
+.date-in[aria-invalid="true"]{border-color:var(--ps-color-alert);outline-color:var(--ps-color-alert)}
+.sb-worth{opacity:.85}

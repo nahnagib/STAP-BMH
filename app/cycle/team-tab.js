@@ -3,6 +3,7 @@
 // and team, a checklist from the server's workforce gate (green item by item; click a red item to see who causes
 // it), plain actions that open a small side panel, and "My team is ready" (the gate). Effective months and strength
 // come from the server. The Admin keeps the detailed page under "Advanced"; the server enforces every rule.
+import {DateInput} from '../ux.js';
 import {useEffect,useRef,useState} from 'react';
 import {CheckCircle2,XCircle,UserPlus,Users,ArrowRightLeft,Crown,Pencil,Trash2,X,AlertTriangle,MoreHorizontal} from 'lucide-react';
 import {useT} from '../i18n.js';
@@ -41,7 +42,7 @@ function ActionForm({kind,m,ch,c,busy,onSubmit,onClose,companies,coName,label}){
    <Field id="sp-title" label={t('wf.title')}><input id="sp-title" required value={f.title} onChange={e=>set('title',e.target.value)} placeholder={t('team.hire.titleHint')}/></Field>
    {parent(['DIRECTOR','MANAGER','TEAM'])}{needsCompany(f.parent)?company:null}
    <Field id="sp-grade" label={t('wf.grade')}><select id="sp-grade" value={f.grade} onChange={e=>set('grade',e.target.value)}>{GRADES_HIRE.map(g=><option key={g} value={g}>{t('grade.'+g)}</option>)}</select></Field>
-   <Field id="sp-join" label={t('wf.joining')} hint={t('team.hire.calcHint',{p:c.config.probationMonths})}><input id="sp-join" type="date" required value={f.joiningDate} onChange={e=>set('joiningDate',e.target.value)}/></Field>
+   <Field id="sp-join" label={t('wf.joining')} hint={t('team.hire.calcHint',{p:c.config.probationMonths})}><DateInput id="sp-join" required value={f.joiningDate} onChange={v=>set('joiningDate',(v??''))}/></Field>
   </>:kind==='team'?<>
    <Field id="sp-name" label={t('wf.teamName')}><input id="sp-name" required value={f.name} onChange={e=>set('name',e.target.value)}/></Field>
    {parent(['DIRECTOR','MANAGER'])}{needsCompany(f.parent)?company:null}
@@ -56,7 +57,7 @@ function ActionForm({kind,m,ch,c,busy,onSubmit,onClose,companies,coName,label}){
   :kind==='edit'?<>
    <div className="notice"><strong>{t('team.strength',{s:num(m.strengthScore,2)})}</strong> · {t('team.months',{m:m.effectiveMonths})}<br/><small>{t('team.strength.explain')}</small></div>
    <Field id="sp-grade" label={t('wf.grade')}><select id="sp-grade" value={f.grade} onChange={e=>set('grade',e.target.value)}><option value="">{t('common.na')}</option>{(m.kind==='PLANNED'?GRADES_HIRE:GRADES_EXISTING).map(g=><option key={g} value={g}>{t('grade.'+g)}</option>)}</select></Field>
-   <Field id="sp-start" label={m.kind==='PLANNED'?t('wf.joining'):t('wf.employmentStart')} hint={m.employmentStartInferred?t(m.employmentStartSource==='FIRST_SALE'?'wf.inferredHint':'wf.inferredHintMonth'):null}><input id="sp-start" type="date" value={f.start} onChange={e=>set('start',e.target.value)}/></Field>
+   <Field id="sp-start" label={m.kind==='PLANNED'?t('wf.joining'):t('wf.employmentStart')} hint={m.employmentStartInferred?t(m.employmentStartSource==='FIRST_SALE'?'wf.inferredHint':'wf.inferredHintMonth'):null}><DateInput id="sp-start" value={f.start} onChange={v=>set('start',(v??''))}/></Field>
   </>:kind==='remove'?<>
    <p>{m.kind==='PLANNED'?t('team.cancelHire.confirm',{name:m.name}):t('wf.removeConfirm',{name:m.name,year:c.planningYear})}</p>
    {m.kind==='PLANNED'?null:<Field id="sp-reason" label={t('wf.removeReason')}><input id="sp-reason" required value={f.reason} onChange={e=>set('reason',e.target.value)}/></Field>}

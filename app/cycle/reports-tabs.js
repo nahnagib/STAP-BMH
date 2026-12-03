@@ -2,6 +2,7 @@
 // Phase E screens: dashboard (§24; field roles' Home figures, the Admin's Data › Advanced) and the cycle audit trail
 // (§22; the Admin's Audit page, D-95). Monthly targets are on Monthly Targets (targets-page.js, D-94/D-95). A salesperson's own
 // targets are on My Target (targets-page.js, D-94). Real data only: every series comes from the server's employee-level rows.
+import {DateInput} from '../ux.js';
 import {useEffect,useState} from 'react';
 import {useT} from '../i18n.js';
 import {Notice,Num,useAction,py} from './common.js';
@@ -53,7 +54,7 @@ export function AuditTab({api,data}){
  return <section className="panel"><div className="panel-head"><h2>{t('tab.audit')}</h2></div><div className="panel-body stack"><Notice error={act.error}/>
   <form className="inline-form" onSubmit={e=>{e.preventDefault();load();}}>
    <select aria-label={t('audit.action')} value={f.action} onChange={e=>setF({...f,action:e.target.value})}><option value="">{t('audit.action')}: {t('common.all')}</option>{(r?.actions||[]).map(a=><option key={a}>{a}</option>)}</select>
-   <label>{t('audit.from')} <input type="date" value={f.from} onChange={e=>setF({...f,from:e.target.value})}/></label><label>{t('audit.to')} <input type="date" value={f.to} onChange={e=>setF({...f,to:e.target.value})}/></label>
+   <label>{t('audit.from')} <DateInput value={f.from} onChange={v=>setF({...f,from:(v??'')})}/></label><label>{t('audit.to')} <DateInput value={f.to} onChange={v=>setF({...f,to:(v??'')})}/></label>
    <input aria-label={t('audit.version')} placeholder={t('audit.version')} inputMode="numeric" value={f.version} onChange={e=>setF({...f,version:e.target.value})}/>
    <button>{t('audit.filter')}</button></form>
   {r?<div className="table-wrap"><table><thead><tr><th>{t('rev.when')}</th><th>{t('rev.by')}</th><th>{t('audit.action')}</th><th>{t('audit.entity')}</th><th>v</th><th>{t('common.comment')}</th><th>{t('audit.before')} / {t('audit.after')}</th></tr></thead>

@@ -1,7 +1,7 @@
 'use client';
 // CR-05 shared presentation components: every planning screen uses these, so they look and behave the same.
 import {useEffect,useRef,useState} from 'react';
-import {lydShort,lydTable,lydExact,lydPlain,toMilli,unitsText} from '../lib/format.mjs';
+import {lydShort,lydTable,lydExact,lydPlain,toMilli,unitsText,dmyFromIso,isoFromDmy} from '../lib/format.mjs';
 // A money figure: short or table form, the exact amount on hover and focus.
 export function Money({v,short=false,unit=false}){
  const exact=lydExact(v);
@@ -111,4 +111,13 @@ export function usePageParam(name){
  useEffect(()=>{const sync=()=>setValue(read());window.addEventListener('popstate',sync);return()=>window.removeEventListener('popstate',sync);},[name]);
  const update=next=>{const url=new URL(window.location.href);if(next)url.searchParams.set(name,next);else{url.searchParams.delete(name);url.hash='';}window.history.pushState(null,'',url);setValue(next);};
  return [value,update];
+}
+// A date typed as dd/mm/yyyy (the same in English and Arabic). `value` and `onChange` use YYYY-MM-DD; while the text
+// is not a valid date the field is marked invalid and onChange gets null.
+export function DateInput({id,value,onChange,disabled,label,required,className='',...rest}){
+ const [txt,setTxt]=useState(dmyFromIso(value));
+ useEffect(()=>{if(isoFromDmy(txt)!==(value||''))setTxt(dmyFromIso(value));},[value]);
+ const bad=txt!==''&&isoFromDmy(txt)===null;
+ return <input {...rest} id={id} dir="ltr" className={('date-in '+className).trim()} inputMode="numeric" placeholder="dd/mm/yyyy" aria-label={label??rest['aria-label']} aria-invalid={bad||undefined} required={required}
+  disabled={disabled} value={txt} onChange={e=>{setTxt(e.target.value);onChange?.(isoFromDmy(e.target.value));}}/>;
 }

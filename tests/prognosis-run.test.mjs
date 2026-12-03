@@ -73,6 +73,17 @@ test('golden: the cell panel and the totals are stored on the run', async()=>{
  assert.equal(fixed(D(roll.company.find(x=>x.key==='TIKA').volume27),2),'1926130.31');
  assert.equal(f.cells.find(x=>x.rollups).source.batch,batch);
 });
+test('golden: "Use prognosis" fills the reference matrix with each cell\'s Prognosis 2027 and ASP 2027 (VOLUME_PLAN Part 2b)', async()=>{
+ const s=await ok(call(`cycles/${id}/suggestions`,{s:S.Admin}),'suggestions');
+ const cell=(co,sg)=>s.cells.find(x=>x.company===co&&x.channel===sg),mb=cell('MAJAAL','B2B');
+ assert.equal(s.available,true);assert.ok(s.prognosisFrom.run,'read from the stored run');
+ assert.equal(fixed(D(mb.value),1),'49784765.5');assert.equal(fixed(D(mb.volume),2),'254380.44');assert.equal(fixed(D(mb.asp),2),'195.71');
+ assert.equal(fixed(D(mb.closed.value),1),'35898220.5','Closed 2026 Majaal B2B');
+ assert.equal(fixed(D(cell('TIKA','B2B').value),1),'92972312.5');
+ const pv=await ok(call(`cycles/${id}/references/preview`,{method:'POST',data:{cells:s.cells.map(x=>({cell:x.cell,value:x.value,asp:x.asp}))},s:S.Admin}),'preview');
+ assert.equal(pv.cells.find(x=>x.id===mb.cell).volume,'254380.440000','Value ÷ ASP = 254,380.44 UNIT assigned');
+ assert.equal(pv.group.volume,null,'no volume across Majaal and Tika');
+});
 test('the explanation (View calculation) carries the Dec rule, the share, the trend and ASP 2026 → 2027', async()=>{
  const m=(await query('SELECT id FROM workforce_member WHERE cycle_id=$1 AND employee_key=3',[id])).rows[0].id;
  const e=(await ok(call(`cycles/${id}/forecasts/${m}`,{s:S.Admin}),'explain')).line.explanation;
