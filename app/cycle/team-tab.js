@@ -124,7 +124,7 @@ export default function TeamTab({api,data,session,onChange,onGo,focus=null}){
  const groups=[{id:'_none',title:t('team.group.unplaced'),bad:true,list:shown.filter(m=>!m.placed)},groupOf(nodes.get(ch.director.id)),
   ...top.filter(n=>n.type==='MANAGER').map(groupOf),...top.filter(n=>n.type!=='MANAGER').map(groupOf)].filter(g=>g.node||g.list.length).filter(visible)
   .map(g=>g.teams?{...g,teams:g.teams.filter(visible)}:g);
- const ready=!!ch.completedAt,open=c.status==='WORKFORCE_PLANNING';
+ const ready=!!ch.completedAt,open=['WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW'].includes(c.status);   // D-124: per channel
  const gate=()=>act.run(async()=>{await call('complete',{});load();onChange?.();},t('team.ready.done'));
  const problems=act.details?.checklist?act.details.checklist.filter(x=>!x.ok):null;
  const why=!editable&&!ready?t(['ADMIN_SETUP','WORKFORCE_PLANNING'].includes(c.status)?'wf.readOnlyRole':'wf.readOnlyStatus'):null;

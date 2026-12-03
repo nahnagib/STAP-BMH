@@ -79,8 +79,15 @@ test('stepper — Director plans the team, then splits', ()=>{
  assert.equal(s[2].reason,'lock.splitOpens');assert.equal(s[3].reason,'step.lock.afterPrev');assert.equal(s[3].prev,'step.split');
  s=stepperFor('Director',{status:'WORKFORCE_PLANNING',published:true,workforceDone:true});
  assert.equal(currentStep(s),null,'team done, waiting for the other directors');assert.equal(s[1].state,'done');
- s=stepperFor('Director',{status:'TARGET_ALLOCATION',published:true,scopeStatus:'IN_PROGRESS'});
+ s=stepperFor('Director',{status:'TARGET_ALLOCATION',published:true,scopeStatus:'IN_PROGRESS',workforceDone:true});
  assert.deepEqual(states(s),['target:done','team:done','split:current','submit:open','approved:locked']);
+ // D-124: the other channel already splits (cycle in TARGET_ALLOCATION) while this director still plans the team
+ s=stepperFor('Director',{status:'TARGET_ALLOCATION',published:true,workforceDone:false});
+ assert.deepEqual(states(s),['target:done','team:current','split:locked','submit:locked','approved:locked']);assert.equal(s[2].reason,'lock.splitOpens');
+});
+test('stepper — a manager waits for his own channel only (D-124)', ()=>{
+ assert.deepEqual(states(stepperFor('Sales Manager',{status:'TARGET_ALLOCATION',published:true,channelOpen:false})),['target:done','split:locked','submit:locked','approved:locked']);
+ assert.deepEqual(states(stepperFor('Sales Manager',{status:'TARGET_ALLOCATION',published:true,channelOpen:true})),['target:done','split:current','submit:open','approved:locked']);
 });
 test('stepper — empty (not started), returned, submitted, approved, finalized; managers have no team step', ()=>{
  assert.deepEqual(states(stepperFor('Sales Manager',{status:'TARGET_ALLOCATION',published:true,scopeStatus:null})),['target:done','split:current','submit:open','approved:locked']);
@@ -123,8 +130,8 @@ test('home — waiting, team, split, waiting on others, returned, review, submit
  h=H('Director','WORKFORCE_PLANNING','NOT_STARTED',base,{workforceDone:true});assert.deepEqual([h.sentence.key,h.primary],['home.s.notOpen',null]);
  h=H('Sales Manager','WORKFORCE_PLANNING',null,base);assert.deepEqual([h.sentence.key,h.primary],['home.s.notOpen',null]);
  h=H('Sales Manager','TARGET_ALLOCATION','IN_PROGRESS',base);assert.deepEqual([h.sentence.key,h.primary.to],['home.s.split','split']);
- h=H('Director','TARGET_ALLOCATION','IN_PROGRESS',{...base,waiting:[{},{}]});assert.deepEqual([h.sentence.key,h.sentence.params.n,h.primary.to],['home.s.splitWaiting',2,'split']);
- h=H('Director','ORGANIZATIONAL_REVIEW','IN_PROGRESS',{...base,toReview:[{}]});assert.deepEqual([h.sentence.key,h.primary.to],['home.s.review','reviews']);
+ h=H('Director','TARGET_ALLOCATION','IN_PROGRESS',{...base,waiting:[{},{}]},{workforceDone:true});assert.deepEqual([h.sentence.key,h.sentence.params.n,h.primary.to],['home.s.splitWaiting',2,'split']);
+ h=H('Director','ORGANIZATIONAL_REVIEW','IN_PROGRESS',{...base,toReview:[{}]},{workforceDone:true});assert.deepEqual([h.sentence.key,h.primary.to],['home.s.review','reviews']);
  h=H('Team Leader','ORGANIZATIONAL_REVIEW','RETURNED_FOR_REVISION',{...base,returned:[{comment:'x'}],toReview:[{}]});assert.deepEqual([h.sentence.key,h.primary.to],['home.s.returned','split'],'sent back comes first');
  h=H('Team Leader','ORGANIZATIONAL_REVIEW','SUBMITTED',{...base,mine:[{reviewer:{role:'Director',name:'Mohamed'}}]});assert.deepEqual([h.sentence.key,h.sentence.params.name,h.primary],['home.s.submittedTo','Mohamed',null]);
  h=H('Sales Manager','PENDING_CFO','APPROVED',base);assert.deepEqual([h.sentence.key,h.primary],['home.s.executives',null]);

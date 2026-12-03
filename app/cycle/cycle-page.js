@@ -68,7 +68,7 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
  const [newPlan,setNewPlan]=useState(false);
  if(!cycles)return <div className="cycle"><Notice error={act.error}/>{t('common.loading')}</div>;
  const c=data?.cycle,idx=c?STEPS.indexOf(c.status):-1;
- const steps=c&&field?stepperFor(session.role,{status:c.status,published:c.targetPublished,scopeStatus:own?.status??null,workforceDone:c.workforceDone,targetShown:targetShownOf(home),splitDone:!!own?.splitDone}):[];
+ const steps=c&&field?stepperFor(session.role,{status:c.status,published:c.targetPublished,scopeStatus:own?.status??null,workforceDone:c.workforceDone,channelOpen:c.channelOpen!==false,targetShown:targetShownOf(home),splitDone:!!own?.splitDone}):[];
  return <div className="cycle">
   <div className="pagehead"><div><h1>{t('app.cycle')}{c?<> · <bdi>{c.name}</bdi></>:''}</h1>
    {c?<div className="sub"><Chip kind="status" value={c.status}/> · {periodRange(t,c.period)} · {t('common.version',{v:c.currentVersion})}</div>:null}</div>
@@ -87,6 +87,9 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
      {/* D-115: each segment moves on its own — where they are, e.g. "1 With CCO · 1 At Admin · 2 Being split" */}
      {c.segments?.some(x=>x.status!=='BEING_SPLIT')?<p className="seg-strip sub" role="status">{c.segments.map(x=>t('seg.strip',{n:x.n,stage:t('seg.stage.'+x.status)})).join(' · ')}</p>:null}</>}
    {tab==='wizard'&&session.role==='Admin'||field||seller?null:<div className="notice next-step" role="status"><strong>{t('next.title')}:</strong> {nextStep(t,session.role,c.status,c.segments)}</div>}
+   {/* D-124: B2B and B2C move on their own — each channel's state, and a channel that still waits names its own director */}
+   {!field&&!seller&&c.channels?.length>1&&['WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW'].includes(c.status)?<p className="ch-strip sub" role="status">{c.channels.map(x=>t(x.workforceDone?'ch.splitting':'ch.planning',{channel:x.channel,director:x.director})).join(' · ')}</p>:null}
+   {field&&c.waitingFor?.length&&!c.workforceDone&&session.role!=='Director'?<div className="notice" role="status">{c.waitingFor.map(x=>t('ch.waitMine',{channel:x.channel,director:x.director})).join(' ')}</div>:null}
    {/* D-95: everyone moves with the sidebar menu; the Admin's Monthly Targets sits beside the Control Tower and the
        Advanced details lead back to Data › Advanced */}
    {session.role==='Admin'&&['tower','monthly'].includes(tab)?<div className="tabs" role="tablist">{['tower','monthly'].map(k=><button key={k} role="tab" aria-selected={tab===k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t('menu.'+k)}</button>)}</div>
