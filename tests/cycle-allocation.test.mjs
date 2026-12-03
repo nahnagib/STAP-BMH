@@ -100,15 +100,14 @@ test('Balance Bar: under / over allocation, weighted planned ASP, negative and s
 test('assist actions preview exact splits and never save', async()=>{
  const team=await W.team('MJ-BEN-BC-01'),cell=W.cell('MAJAAL','B2C');
  const before=await W.table(team.id,cell,S.Samar);
- for(const method of ['PROPORTIONAL_FORECAST','PROPORTIONAL_HISTORY','EQUAL']){
+ for(const method of ['ACCEPT_PROGNOSIS','HISTORY','EQUAL']){
   const p=await ok(W.post(`scopes/${team.id}/assist`,{cell,method},S.Samar),method);
   assert.equal(fixed(sum(p.rows.map(r=>D(r.volume))),2),'5000.00',method);   // D-119: the assigned volume, exactly
  }
  const eq=await ok(W.post(`scopes/${team.id}/assist`,{cell,method:'EQUAL'},S.Samar),'equal');
- assert.deepEqual(eq.rows.map(r=>r.volume).sort(),['1666.660000','1666.670000','1666.670000']);
- assert.deepEqual(eq.rows.map(r=>r.value).sort(),['83333.000000','83333.500000','83333.500000'],'each worth volume × ASP 50');
- const fc=await ok(W.post(`scopes/${team.id}/assist`,{cell,method:'USE_FORECAST'},S.Samar),'use forecast');
- assert.equal(fc.rows.length,3);
+ assert.deepEqual(eq.rows.map(r=>r.volume).sort(),['1666.660000','1666.660000','1666.680000'],'the rounding goes to the largest row (D-11)');
+ assert.deepEqual(eq.rows.map(r=>r.value).sort(),['83333.000000','83333.000000','83334.000000'],'each worth volume × ASP 50');
+ assert.equal((await W.post(`scopes/${team.id}/assist`,{cell,method:'USE_FORECAST'},S.Samar)).status,422,'the old options are gone (D-128)');
  const after=await W.table(team.id,cell,S.Samar);
  assert.deepEqual(after.rows.map(r=>r.plan?.volume),before.rows.map(r=>r.plan?.volume));
  assert.equal((await W.post(`scopes/${team.id}/assist`,{cell,method:'EQUAL'},S.Mohamed)).status,403);

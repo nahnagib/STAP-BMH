@@ -10,17 +10,17 @@
 // on the server (CLAUDE.md rule 1).
 import {Fragment,useEffect,useRef,useState} from 'react';
 import {useT} from '../i18n.js';
-import {useUnsavedChanges} from '../ux.js';
+import {useUnsavedChanges,useConfirm} from '../ux.js';
 import {Notice,useAction} from './common.js';
 import {D,fixed,cmp,absD,mul,div,sum,round} from '../../lib/engine/decimal.mjs';
 import {variance,planWarnings} from '../../lib/engine/calc.mjs';
 import {balance} from '../../lib/engine/reconcile.mjs';
-import {barState} from '../../lib/ux/flow.mjs';
+import {barState,equalPcts} from '../../lib/ux/flow.mjs';
 import MonthlyTrend from './monthly-trend.js';
 import {Explain} from './planning-table.js';
 import {lydShort} from '../../lib/format.mjs';
 
-const AUTOFILL=['USE_FORECAST','PROPORTIONAL_FORECAST','PROPORTIONAL_HISTORY','EQUAL'];
+const AUTOFILL=['ACCEPT_PROGNOSIS','MANUAL','HISTORY','EQUAL'];   // VOLUME_PLAN Part 7 (D-128): exactly these four, in this order
 const dec=s=>s===null||s===undefined||s===''?null:typeof s==='bigint'?s:D(s);
 const txt=x=>typeof x==='bigint'?fixed(x,6):x;   // engine decimals (preview) and server strings alike
 const clean=(s,dp)=>{let x=String(s).replace(/[^\d.]/g,'');const i=x.indexOf('.');if(i>=0)x=x.slice(0,i+1)+x.slice(i+1).replace(/\./g,'').slice(0,dp);return x;};
@@ -63,6 +63,7 @@ function SeasonPanel({row,cells,cellName,months,tolerance,editable,busy,onSave,o
    {editable?<div className="actions">
     <button className="primary" disabled={!ok||busy} title={why||undefined} onClick={()=>onSave(cell,vals.map(v=>v===''?'0':v))}>{t('common.save')}</button>
     {why?<small className="send-why">{why}</small>:null}
+    <button className="ghost" disabled={busy} title={t('sv.season.equallyHint')} onClick={()=>setVals(equalPcts(months).map(String))}>{t('sv.season.equally')}</button>
     <button className="ghost" disabled={busy||!s?.custom} onClick={()=>onReset(cell)}>{t('sv.season.reset')}</button>
     <button className="ghost" onClick={onClose}>{t('common.cancel')}</button></div>
    :<div className="actions"><button className="ghost" onClick={onClose}>{t('common.close')}</button></div>}
@@ -87,7 +88,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
  const [preview,setPreview]=useState(null),[season,setSeason]=useState(null),[seasonDraft,setSeasonDraft]=useState(null);
  const [explain,setExplain]=useState(null);   // D-111: View calculation of a person's forecast
  const [seasonDrafts,setSeasonDrafts]=useState({}),[ask,setAsk]=useState(null),[actAsk,setActAsk]=useState(null);   // + D-103: act for a level without an owner   // D-102: seasonality kept on the screen after a send; the overwrite question
- const saveRef=useRef(null);
+ const saveRef=useRef(null),[confirmUi,confirmDlg]=useConfirm();
  // D-102: after a send, changes stay a draft on this screen (kept in this browser) until "Send it to the team"
  const draftKey=id=>`stap.splitDraft.${cycleId}.${session?.user?.id||'-'}.${id}`;   // per person and view: never another user's draft
  const load=async(id=node)=>{const r=await api(`cycles/${cycleId}/split${id?'/'+id:''}${cell?'?cell='+cell:''}`);setD(r);setTrend(null);setPreview(null);setSeason(null);setSeasonDraft(null);setAsk(null);setActAsk(null);
@@ -160,7 +161,11 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
   await load(v.id);
   act.setMessage([t(r.kind==='RESEND'?'sv.resent':'sv.sent',{names:r.sentTo.join(rtl?'، ':', ')}),r.acting?.length?t('sv.act.done',{names:r.acting.map(x=>'\u2068'+x.name+'\u2069').join(rtl?'، ':', '),role:roleOf(r.acting[0].type)}):''].filter(Boolean).join(' '));});
  // Fill for me: the server's assist per cell, shown as a preview with the new balance before it is applied
- const runFill=method=>act.run(async()=>{const per=[];for(const b of d.bars){if(b.assigned===null&&method!=='USE_FORECAST')continue;const r=await api(`cycles/${cycleId}/scopes/${b.node}/assist`,{method:'POST',data:{cell:b.cell,method}});per.push(r);}
+ // MANUAL: clear the numbers and type them yourself (asks first when there are numbers already)
+ const manual=async()=>{const any=d.rows.some(r=>d.cells.some(c=>r.cells[c.id]&&liveOf(r,c.id)!==null));
+  if(any&&!await confirmDlg({title:t('assist.MANUAL'),message:t('sv.fill.manualConfirm'),confirmLabel:t('assist.MANUAL')}))return;
+  const nd={};for(const r of d.rows)for(const c of d.cells)if(r.cells[c.id])nd[r.key]={...(nd[r.key]||{}),[c.id]:''};setDraft(nd);setPreview(null);};
+ const runFill=method=>method==='MANUAL'?manual():act.run(async()=>{const per=[];for(const b of d.bars){if(b.assigned===null)continue;const r=await api(`cycles/${cycleId}/scopes/${b.node}/assist`,{method:'POST',data:{cell:b.cell,method}});per.push(r);}
   const vals={};for(const r of per)for(const x of r.rows){const row=d.rows.find(y=>y.cells[r.cell]?.node===x.child);if(row)vals[row.key]={...(vals[row.key]||{}),[r.cell]:x.volume};}   // D-119: volumes
   setPreview({method,vals});});
  const applyFill=()=>{const nd={...draft};for(const [k,cells] of Object.entries(preview.vals))nd[k]={...(nd[k]||{}),...Object.fromEntries(Object.entries(cells).map(([c,x])=>[c,x===null?'':fixed(D(x),vdp)]))};setDraft(nd);setPreview(null);};
@@ -201,7 +206,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
   {d.banner&&!readOnly?<div className="notice warn sv-banner" role="alert"><strong>{t('sv.banner.title',{by:d.banner.by||'',date:date(d.banner.at)})}</strong>
    <ul>{d.banner.changes.map((c,i)=><li key={i}>{c.valueChanged?t('sv.banner.value',{cell:`${company(c.company)} ${c.channel}`,old:fmt(c.old,vdp),new:fmt(c.new,vdp),cur:c.unit||''})+(c.newValue!=null?` (${lydShort(c.newValue)} ${cur})`:''):null}{c.valueChanged&&c.season?' · ':''}{c.season?t('sv.banner.season',{cell:`${company(c.company)} ${c.channel}`}):null}</li>)}</ul>
    <span>{t('sv.banner.todo')}</span></div>:null}
-  <Notice error={act.error} message={act.message}/>
+  <Notice error={act.error} message={act.message}/>{confirmUi}
   {d.prognosis?.stale?<div className="notice warn" role="status">⚠ {t('sv.prog.stale',{what:t(d.prognosis.usedActuals?'sv.prog.actuals':'sv.prog.older'),date:d.prognosis.inForceAt?date(d.prognosis.inForceAt):'—'})}</div>:null}
   {actAsk?<div className="panel sv-ask" role="alertdialog" aria-labelledby="sv-act-title"><div className="panel-head"><h3 id="sv-act-title">{t('sv.act.title',{role:roleOf(actAsk.nodes[0].type)})}</h3></div><div className="panel-body">
    <p>{t('sv.act.lead',{names:actAsk.nodes.map(n=>'\u2068'+n.name+'\u2069').join(t('sv.and')),role:roleOf(actAsk.nodes[0].type)})}</p>

@@ -19,7 +19,7 @@ import {variance,planFromInput,planWarnings} from '../../lib/engine/calc.mjs';
 import {balance,proportional} from '../../lib/engine/reconcile.mjs';
 import {barState,sendReadiness,splitState} from '../../lib/ux/flow.mjs';
 
-const AUTOFILL=['USE_FORECAST','PROPORTIONAL_FORECAST','PROPORTIONAL_HISTORY','EQUAL'];   // "Fill for me" (spec page 4)
+const AUTOFILL=['ACCEPT_PROGNOSIS','HISTORY','EQUAL'];   // D-128 (MANUAL is the Split screen's)   // "Fill for me" (spec page 4)
 const EDIT_COLS=['volume','value','reason'];   // the grid's editable columns, in order
 const SHOWN_FLAGS=['PROVISIONAL','HIRE_DATE_INFERRED','EXTREME_GROWTH','FALLBACK_CMGR','CMGR_FALLBACK_FLAT'];
 const dec=s=>s===null||s===undefined||s===''?null:typeof s==='bigint'?s:D(s);

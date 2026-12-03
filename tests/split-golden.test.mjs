@@ -87,6 +87,14 @@ test('Shaddad\'s Split: one row per Senior Manager; each row = Σ golden results
  const bar=v.bars.find(b=>b.company==='MAJAAL');assert.equal(bar.assigned,'254380.440000','Admin "Use prognosis": 254,380.44 UNIT to split');
  near(bar.assignedValue,'49784765.5','worth 49,784,765.5');
 });
+test('Fill for me "Accept prognosis" with the Admin\'s target = the prognosis: each row gets its prognosis volume (D-128)', async()=>{
+ const v=await ok(call(`cycles/${id}/split`,{s:S.Mustapha}),'split');
+ for(const b of v.bars){
+  const p=await ok(call(`cycles/${id}/scopes/${b.node}/assist`,{method:'POST',data:{cell:b.cell,method:'ACCEPT_PROGNOSIS'},s:S.Mustapha}),'accept');
+  assert.equal(fixed(sum(p.rows.map(r=>D(r.volume))),2),fixed(D(b.assigned),2),b.company+': the rows add up to the assigned volume');
+  for(const r of p.rows){const row=v.rows.find(x=>x.cells[b.cell]?.node===r.child);near(r.volume,row.cells[b.cell].columns.forecast.volume,row.name+' gets its prognosis volume','0.01');}
+ }
+});
 test('the Admin can refresh the prognosis while splitting; refused for others; audited; allocations untouched', async()=>{
  assert.equal((await call(`cycles/${id}/forecasts/refresh`,{method:'POST',data:{},s:S.Mustapha})).status,403);
  const before=(await query('SELECT count(*)::int n,coalesce(sum(value),0)::text v FROM allocation WHERE cycle_id=$1',[id])).rows[0];
