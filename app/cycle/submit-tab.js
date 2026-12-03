@@ -82,7 +82,8 @@ export default function SubmitTab({api,data,session,onFix,onChange}){
    <h4>{t('submit.next.title')}</h4>
    <ul>{(state==='approved'?[t('submit.approved.next')]:nextLines()).map((x,i)=><li key={i}>{x}</li>)}</ul>
   </div>:<>
-   <ol className="sb-list">{items.map(it=><li key={it.key} className={it.ok===true?'ok':it.ok===false?'bad':'pending'}>
+   {/* D-113: with several segments their own list above is the checklist (only the ticked ones count) */}
+   <ol className="sb-list" hidden={!!segs}>{items.map(it=><li key={it.key} className={it.ok===true?'ok':it.ok===false?'bad':'pending'}>
     <div className="sb-item"><Mark ok={it.ok}/><strong>{t('submit.item.'+it.key)}</strong>
      {it.key==='team'?<small className="sub"> · {t('submit.team.count',{done:team.filter(x=>APPROVED.includes(x.status)).length,n:team.length})}</small>:null}</div>
     {it.ok===null?<p className="sub sb-note">{t('submit.people.pending')}</p>:null}

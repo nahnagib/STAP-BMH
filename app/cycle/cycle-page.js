@@ -24,8 +24,12 @@ import './cycle.css';
 const STEPS=['ADMIN_SETUP','WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW','ADMIN_REVIEW','PENDING_CCO','PENDING_CFO','PENDING_CEO','FINALIZED'];
 export const TABS_BY_ROLE=CYCLE_TABS;   // D-95: lib/ux/flow.mjs (tested)
 // What the acting role should do next at this stage (always shown under the stepper).
-function nextStep(t,role,status){
+function nextStep(t,role,status,segments=null){
  const has=k=>t(k)!==k;
+ // D-115: segments move on their own — what waits for me is per segment, not the plan status
+ const at=st=>segments?.find(x=>x.status===st)?.n||0;
+ if(role==='Admin'&&at('AT_ADMIN'))return t('next.admin.segments',{n:at('AT_ADMIN')});
+ if(['CCO','CFO','CEO'].includes(role)&&at('PENDING_'+role))return t('next.exec.segments',{n:at('PENDING_'+role)});
  if(status==='FINALIZED')return role==='Salesperson'?t('next.seller.FINALIZED'):t('next.FINALIZED');
  const k=role==='Admin'?`next.admin.${status}`:role==='Director'&&status==='WORKFORCE_PLANNING'?'next.director.WORKFORCE_PLANNING'
   :['Director','Sales Manager','Team Leader'].includes(role)?`next.owner.${status}`:['CCO','CFO','CEO'].includes(role)&&status==='PENDING_'+role?'next.exec.mine':null;
@@ -82,7 +86,7 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
     :<><ol className="stepper" aria-label={t('app.cycle')}>{STEPS.map((s,i)=><li key={s} className={i<idx?'done':i===idx?'current':''} aria-current={i===idx?'step':undefined}>{t('status.'+s)}</li>)}</ol>
      {/* D-115: each segment moves on its own — where they are, e.g. "1 With CCO · 1 At Admin · 2 Being split" */}
      {c.segments?.some(x=>x.status!=='BEING_SPLIT')?<p className="seg-strip sub" role="status">{c.segments.map(x=>t('seg.strip',{n:x.n,stage:t('seg.stage.'+x.status)})).join(' · ')}</p>:null}</>}
-   {tab==='wizard'&&session.role==='Admin'||field||seller?null:<div className="notice next-step" role="status"><strong>{t('next.title')}:</strong> {nextStep(t,session.role,c.status)}</div>}
+   {tab==='wizard'&&session.role==='Admin'||field||seller?null:<div className="notice next-step" role="status"><strong>{t('next.title')}:</strong> {nextStep(t,session.role,c.status,c.segments)}</div>}
    {/* D-95: everyone moves with the sidebar menu; the Admin's Monthly Targets sits beside the Control Tower and the
        Advanced details lead back to Data › Advanced */}
    {session.role==='Admin'&&['tower','monthly'].includes(tab)?<div className="tabs" role="tablist">{['tower','monthly'].map(k=><button key={k} role="tab" aria-selected={tab===k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t('menu.'+k)}</button>)}</div>

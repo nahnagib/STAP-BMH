@@ -47,6 +47,18 @@ test('Shaddad\'s case: the B2B director submits Majaal B2B alone — it reaches 
  assert.equal(await status(),'ORGANIZATIONAL_REVIEW');
 });
 
+test('migration 025 carry-over: an Admin approval holding the channel plan\'s hash (scope:<hash>) is checked against that plan', async()=>{
+ const {scopeHash}=await import('../lib/cycle/approvals.mjs'),{loadState}=await import('../lib/cycle/allocation.mjs'),{getCycle}=await import('../lib/cycle/store.mjs');
+ const c=await getCycle({query},W.id),h=scopeHash(await loadState({query},c),N.b2b.id);
+ const set=v=>query("UPDATE approval SET data_hash=$3 WHERE cycle_id=$1 AND company_channel_id=$2 AND stage='ADMIN' AND status='PENDING'",[W.id,C.mjB2B,v]);
+ const keep=(await query("SELECT data_hash FROM approval WHERE cycle_id=$1 AND company_channel_id=$2 AND stage='ADMIN' AND status='PENDING'",[W.id,C.mjB2B])).rows[0].data_hash;
+ await set('scope:'+h);
+ let p=await ok(W.get(`segments/${C.mjB2B}`,S.Admin),'carried over');assert.equal(p.checks.find(k=>k.code==='UNCHANGED').ok,true);assert.equal(p.segment.ready,true);
+ await set('scope:0000');
+ p=await ok(W.get(`segments/${C.mjB2B}`,S.Admin),'changed since');assert.equal(p.checks.find(k=>k.code==='UNCHANGED').ok,false);assert.equal(p.segment.ready,false);
+ await set(keep);
+});
+
 test('Admin: a tile opens the segment\'s plan; only the ready segment can be sent; "Send all" sends only the ready ones', async()=>{
  const tw=await ok(W.get('tower',S.Admin),'tower');
  assert.equal(tw.segments.length,4);assert.deepEqual(tw.ready,[C.mjB2B]);

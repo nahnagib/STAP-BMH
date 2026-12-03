@@ -445,3 +445,5 @@ tr.xl-focus>*{outline:2px solid var(--ps-color-accent);outline-offset:-2px}
 .seg-submit{margin-block:12px;padding:12px;border:1px solid var(--ps-color-border);border-radius:10px}
 .seg-submit>ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
 .seg-submit li.up{color:var(--ps-color-muted-text)}
+.seg-submit label{display:inline-flex;align-items:center;gap:6px}
+.sb-list[hidden]{display:none}
