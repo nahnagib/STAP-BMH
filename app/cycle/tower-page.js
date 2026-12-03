@@ -38,7 +38,7 @@ export default function ControlTower({api,data,session,onChange}){
  return <section className="rv-page tw-page">{ui}
   <div className="sb-head"><div><h2>{t('tw.title')}</h2><p className="sub">{t('tw.intro')}</p></div></div>
   <Notice error={act.error} message={act.message}/>
-  {x.prognosis?.stale&&session.role==='Admin'?<div className="notice warn" role="status"><span>{t('sv.prog.stale',{what:t(x.prognosis.usedActuals?'sv.prog.actuals':'sv.prog.older'),date:x.prognosis.inForceAt?date(x.prognosis.inForceAt):'—'})}</span>
+  {x.prognosis?.stale&&session.role==='Admin'?<div className="notice warn" role="status"><span>{x.prognosis.reason==='NO_SOURCE'?t('sv.prog.noSource.admin'):t('sv.prog.stale',{what:t(x.prognosis.usedActuals?'sv.prog.actuals':'sv.prog.older'),date:x.prognosis.inForceAt?date(x.prognosis.inForceAt):'—'})}</span>
    {['WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW'].includes(c.status)?<button type="button" className="primary small" disabled={act.busy} onClick={async()=>{if(await confirm({title:t('tw.prog.refresh'),message:t('tw.prog.confirm'),confirmLabel:t('tw.prog.refresh')}))act.run(async()=>{await api(`cycles/${c.id}/forecasts/refresh`,{method:'POST',data:{reason:'Prognosis refreshed from the sales source in force'}});reload();},t('tw.prog.done'));}}>{t('tw.prog.refresh')}</button>:null}</div>:null}
   {act.details?.segments?<div className="notice error"><ul>{act.details.segments.map(s=><li key={s.cell}>{s.why?t(s.why.key,{...s.why.params,stage:s.why.params?.stage?t('seg.stage.'+s.why.params.stage):undefined}):s.cell}</li>)}</ul></div>:null}
   {/* D-112: the all-or-nothing technical gate is replaced by one line and a shortcut */}

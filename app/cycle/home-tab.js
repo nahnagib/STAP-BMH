@@ -56,10 +56,11 @@ export default function HomeTab({api,data,session,steps,home:h,onGo,onChange}){
   </section>:null}
   {h.waiting.length||h.toReview.length||['TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW'].includes(c.status)&&session.role!=='Team Leader'?<section className="home-card" aria-labelledby="home-waiting">
    <h2 id="home-waiting"><Clock size={18} aria-hidden="true"/> {t('home.waitingOn.title')}</h2>
+   {h.acting?.length?<p className="sub">{t(h.acting.length===1?'home.acting.one':'home.acting.n',{n:h.acting.length,role:t(h.acting[0].type==='MANAGER'?'alloc.role.MANAGER':'alloc.role.TEAM_LEADER')})}</p>:null}
    {h.waiting.length?<ul className="home-people">{h.waiting.map(w=><li key={w.node}>
-    <div className="hp-who"><strong>{w.owner||t('home.owner.none')}</strong><span className="sub"> · <bdi>{w.name}</bdi></span>
+    <div className="hp-who"><strong>{w.acting?t('home.acting.you'):w.owner||t('home.owner.none')}</strong><span className="sub"> · <bdi>{w.name}</bdi></span>
      <small className={'hp-state'+(w.status==='RETURNED_FOR_REVISION'?' bad':'')}>{t('home.st.'+w.status)} · {t('home.waitingOn.since',{d:since(t,w.since)})}{w.lastReminder?<> · {t('home.waitingOn.reminded',{when:since(t,w.lastReminder)})}</>:null}</small></div>
-    {w.canRemind?<button type="button" className="ghost small" disabled={act.busy||cooling(w)} title={cooling(w)?t('home.remind.wait',{h:h.reminderCooldownHours}):undefined} onClick={()=>remind(w)}><Bell size={14} aria-hidden="true"/> {t('home.remind')}</button>
+    {w.acting?<small className="sub">{t('home.acting.split')}</small>:w.canRemind?<button type="button" className="ghost small" disabled={act.busy||cooling(w)} title={cooling(w)?t('home.remind.wait',{h:h.reminderCooldownHours}):undefined} onClick={()=>remind(w)}><Bell size={14} aria-hidden="true"/> {t('home.remind')}</button>
      :<small className="sub">{t('home.waitingOn.noLogin')}</small>}
    </li>)}</ul>:<p className="home-ok"><CheckCircle2 size={16} aria-hidden="true"/> {t('home.waitingOn.none')}</p>}
   </section>:null}

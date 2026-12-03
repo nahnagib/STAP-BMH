@@ -212,7 +212,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
    <ul>{d.banner.changes.map((c,i)=><li key={i}>{c.valueChanged?t('sv.banner.value',{cell:`${company(c.company)} ${c.channel}`,old:fmt(c.old,vdp),new:fmt(c.new,vdp),cur:c.unit||''})+(c.newValue!=null?` (${lydShort(c.newValue)} ${cur})`:''):null}{c.valueChanged&&c.season?' · ':''}{c.season?t('sv.banner.season',{cell:`${company(c.company)} ${c.channel}`}):null}</li>)}</ul>
    <span>{t('sv.banner.todo')}</span></div>:null}
   <Notice error={act.error} message={act.message}/>{confirmUi}
-  {d.prognosis?.stale?<div className="notice warn" role="status">⚠ {t('sv.prog.stale',{what:t(d.prognosis.usedActuals?'sv.prog.actuals':'sv.prog.older'),date:d.prognosis.inForceAt?date(d.prognosis.inForceAt):'—'})}</div>:null}
+  {d.prognosis?.stale?<div className="notice warn" role="status">⚠ {d.prognosis.reason==='NO_SOURCE'?t('sv.prog.noSource'):t('sv.prog.stale',{what:t(d.prognosis.usedActuals?'sv.prog.actuals':'sv.prog.older'),date:d.prognosis.inForceAt?date(d.prognosis.inForceAt):'—'})}</div>:null}
   {actAsk?<div className="panel sv-ask" role="alertdialog" aria-labelledby="sv-act-title"><div className="panel-head"><h3 id="sv-act-title">{t('sv.act.title',{role:roleOf(actAsk.nodes[0].type)})}</h3></div><div className="panel-body">
    <p>{t('sv.act.lead',{names:actAsk.nodes.map(n=>'\u2068'+n.name+'\u2069').join(t('sv.and')),role:roleOf(actAsk.nodes[0].type)})}</p>
    <div className="actions"><button className="primary" disabled={act.busy} onClick={()=>send({confirm:actAsk.confirm,acting:true})}>{t('sv.act.yes',{role:roleOf(actAsk.nodes[0].type)})}</button><button className="ghost" disabled={act.busy} onClick={()=>setActAsk(null)}>{t('common.cancel')}</button></div>
