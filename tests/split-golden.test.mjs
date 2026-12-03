@@ -95,6 +95,21 @@ test('Fill for me "Accept prognosis" with the Admin\'s target = the prognosis: e
   for(const r of p.rows){const row=v.rows.find(x=>x.cells[b.cell]?.node===r.child);near(r.volume,row.cells[b.cell].columns.forecast.volume,row.name+' gets its prognosis volume','0.01');}
  }
 });
+test('chart data (D-129): actual 2026 by month with December projected; annual 2024–2026 = the table; Consolidated = value only', async()=>{
+ const v=await ok(call(`cycles/${id}/split`,{s:S.Mustapha}),'split');
+ for(const c of v.cells){const h=v.history[c.id],rows=v.rows.filter(r=>r.cells[c.id]),tot=k=>sum(rows.map(r=>D(r.cells[c.id].columns[k].value)));
+  assert.equal(h.year,2026);assert.equal(h.months.length,12);
+  assert.ok(h.months.slice(0,11).every(m=>m.value!==null&&!m.projected),c.company+': Jan–Nov actual');
+  assert.equal(h.months[11].projected,true,'December is the projection');
+  near(h.years[0].value,fixed(tot('actual2024'),6),c.company+' 2024');near(h.years[1].value,fixed(tot('actual2025'),6),c.company+' 2025');
+  near(h.years[2].value,fixed(tot('closed'),6),c.company+' 2026 closed');
+  near(h.months[11].value,h.years[2].december.value,c.company+': the December bar = the projected December of the run');
+  near(fixed(D(h.years[2].ytd.value)+D(h.years[2].december.value),6),h.years[2].value,c.company+': Jan–Nov + December projected = Closed 2026 (annual bar)');
+  near(h.prognosis.value,fixed(tot('forecast'),6),c.company+' prognosis');
+  assert.ok(h.months[0].volume!==null,'a single segment has volumes');}
+ assert.ok(v.history.ALL,'Consolidated');assert.ok(v.history.ALL.months.every(m=>m.volume===null),'Consolidated: value only');
+ assert.equal(v.history.ALL.years[2].volume,null);
+});
 test('the Admin can refresh the prognosis while splitting; refused for others; audited; allocations untouched', async()=>{
  assert.equal((await call(`cycles/${id}/forecasts/refresh`,{method:'POST',data:{},s:S.Mustapha})).status,403);
  const before=(await query('SELECT count(*)::int n,coalesce(sum(value),0)::text v FROM allocation WHERE cycle_id=$1',[id])).rows[0];

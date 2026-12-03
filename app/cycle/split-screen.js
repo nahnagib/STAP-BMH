@@ -288,7 +288,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
 
   {seasonRow?<SeasonPanel key={seasonRow.key} row={seasonRow} cells={d.cells} cellName={cellName} months={d.months} tolerance={cy.seasonTolerance} editable={ed} busy={act.busy}
    onSave={saveSeason} onReset={resetSeason} onClose={()=>{setSeason(null);setSeasonDraft(null);}} onDraft={(cell,pcts)=>{if(ed)setSeasonDraft({child:seasonRow.cells[cell].node,cell,pcts});}}/>:null}
-  <MonthlyTrend trend={trend||d.trend} lastYear={d.lastYear} cells={d.cells} months={d.months} cur={cur} cellName={cellName} year={cy.year}/>
+  <MonthlyTrend trend={trend||d.trend} history={d.history} cells={d.cells} months={d.months} cur={cur} cellName={cellName} year={cy.year}/>
 
   {ed?<div className="alloc-actions sv-bottom">
    <button className="ghost" disabled={!dirty||act.busy} onClick={()=>{setDraft({});setNotes({});setSeasonDrafts({});setAsk(null);}}>{t('sv.cancel')}</button>
