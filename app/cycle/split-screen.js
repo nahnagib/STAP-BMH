@@ -245,7 +245,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
    <tbody>{rows.map(r=>{const far=farOf(r),plan=rowPlan(r),vf=variance(plan,dec(r.totals.forecast.value)).pct,notSplit=!ed&&plan===null;
     return <tr key={r.key} className={'xl-row'+(far.length?' far':'')+(markOf(r)?' mark-'+markOf(r):'')}>
      <th scope="row" className="xl-person"><div className="name-text">{markOf(r)?<span className={'rv-dot rv-'+markOf(r)} role="img" aria-label={t('split.mark.'+markOf(r))} title={t('split.mark.'+markOf(r))}/>:null}{r.drill?<button type="button" className="link" onClick={()=>open(r.drill)}><bdi>{r.name}</bdi> ›</button>:<bdi>{r.name}</bdi>}
-      <small className="row-status">{r.ownerless&&!r.acting?t('sv.ownerless')+' · ':''}{r.acting?t('sv.actingBy',{name:r.acting.name||''})+' · ':''}{t('sv.state.'+r.state)}</small></div></th>
+      <small className="row-status">{r.ownerless&&!r.acting?(r.owner?.name?t('team.group.acting',{name:r.owner.name}):t('sv.ownerless'))+' · ':''}{r.acting?t('sv.actingBy',{name:r.acting.name||''})+' · ':''}{t('sv.state.'+r.state)}</small></div></th>
      <td>{levelOf(r)}</td><td>{r.companies.map(c=>company(c)).join(' · ')}</td>
      <td className="n">{r.totals.actual2025.mixedUnits?<span title={t('sv.mixedUnits')}>—</span>:fmt0(r.totals.actual2025.volume)}</td><td className="n">{fmt0(r.totals.actual2025.value)}</td>
      <td className="n">{r.totals.closed.mixedUnits?<span title={t('sv.mixedUnits')}>—</span>:fmt0(r.totals.closed.volume)}</td><td className="n">{fmt0(r.totals.closed.value)}</td>
