@@ -132,7 +132,9 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
  // a row's plan in VALUE across its cells (comparisons are in value: vs forecast, vs last year)
  const rowPlan=r=>{const vals=d.cells.filter(c=>r.cells[c.id]).map(c=>valueOf(r,c.id)).filter(x=>x!==null);return vals.length?sum(vals):null;};
  // progress bars follow the typing (engine balance in VOLUME, preview only); `worth` = the value of the split volume
- const balanceOf=(b,volOf,valOf)=>balance({assigned:b.assigned===null?null:{value:dec(b.assignedValue),volume:dec(b.assigned)},basis:'VOLUME',volumeTolerance:cy.tolerance?.volume??'0',
+ // a leftover up to the absorb limit is put on the largest row when saved (D-75/D-119), so the preview counts it as split
+ const previewTol=(()=>{const a=dec(cy.tolerance?.absorbVolume??'1'),v=dec(cy.tolerance?.volume??'0');return fixed(a>v?a:v,6);})();
+ const balanceOf=(b,volOf,valOf)=>balance({assigned:b.assigned===null?null:{value:dec(b.assignedValue),volume:dec(b.assigned)},basis:'VOLUME',volumeTolerance:previewTol,
   children:d.rows.filter(r=>r.cells[b.cell]).map(r=>({value:valOf(r),volume:volOf(r),unit:b.unit}))});
  const bars=d.bars.map(b=>{const x=balanceOf(b,r=>liveOf(r,b.cell),r=>valueOf(r,b.cell));
   return {...b,distributed:x.distributed,remaining:x.remaining,ok:x.ok,worth:x.worth};});
@@ -141,7 +143,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
  // "worth 49.6M LYD vs 49.78M given (−0.4%)" — information only, never blocking (D-119)
  const worthText=b=>b.worth?.distributed===null||b.worth?.distributed===undefined||b.assignedValue===null?'':t('sv.bar.worth',{worth:lydShort(txt(b.worth.distributed)),given:lydShort(txt(b.assignedValue)),cur,pct:pctTxt(dec(b.worth.gapPct))});
  function cellsOf(dr){
-  const out=[];for(const b of d.bars){const rows=[];
+  const out=[];for(const b of d.bars){if(b.locked)continue;const rows=[];
    for(const r of d.rows){if(!r.cells[b.cell])continue;const hasV=dr[r.key]?.[b.cell]!==undefined,hasN=notes[r.key]!==undefined;if(!hasV&&!hasN)continue;
     rows.push({child:r.cells[b.cell].node,volume:hasV?(dr[r.key][b.cell]===''?null:dr[r.key][b.cell]):r.cells[b.cell].plan?.volume??null,justification:noteOf(r)||null});}
    if(rows.length)out.push({cell:b.cell,version:b.version,rows});}
@@ -166,7 +168,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
  const manual=async()=>{const any=d.rows.some(r=>d.cells.some(c=>r.cells[c.id]&&liveOf(r,c.id)!==null));
   if(any&&!await confirmDlg({title:t('assist.MANUAL'),message:t('sv.fill.manualConfirm'),confirmLabel:t('assist.MANUAL')}))return;
   const nd={};for(const r of d.rows)for(const c of d.cells)if(r.cells[c.id])nd[r.key]={...(nd[r.key]||{}),[c.id]:''};setDraft(nd);setPreview(null);};
- const runFill=method=>method==='MANUAL'?manual():act.run(async()=>{const per=[];for(const b of d.bars){if(b.assigned===null)continue;const r=await api(`cycles/${cycleId}/scopes/${b.node}/assist`,{method:'POST',data:{cell:b.cell,method}});per.push(r);}
+ const runFill=method=>method==='MANUAL'?manual():act.run(async()=>{const per=[];for(const b of d.bars){if(b.assigned===null||b.locked)continue;const r=await api(`cycles/${cycleId}/scopes/${b.node}/assist`,{method:'POST',data:{cell:b.cell,method}});per.push(r);}
   const vals={};for(const r of per)for(const x of r.rows){const row=d.rows.find(y=>y.cells[r.cell]?.node===x.child);if(row)vals[row.key]={...(vals[row.key]||{}),[r.cell]:x.volume};}   // D-119: volumes
   setPreview({method,vals});});
  const applyFill=()=>{const nd={...draft};for(const [k,cells] of Object.entries(preview.vals))nd[k]={...(nd[k]||{}),...Object.fromEntries(Object.entries(cells).map(([c,x])=>[c,x===null?'':fixed(D(x),vdp)]))};setDraft(nd);setPreview(null);};
@@ -268,7 +270,8 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
      {HIST.map(([k])=><td key={k} className="n hc"><Hist x={r.totals[k]} unit={unit}/>{k==='forecast'&&r.memberId&&r.totals.forecast.value!==null?<button type="button" className="link small hc-why" onClick={()=>setExplain(r.memberId)}>{t('alloc.why')}</button>:null}</td>)}
      {d.cells.map(c=>{const x=r.cells[c.id];if(!x)return <Fragment key={c.id}><td className="xl-lock n" title={t('sv.notInCell',{cell:cellName(c.id)})}>—</td><td className="xl-lock n">—</td><td className="xl-lock n">—</td></Fragment>;
       const live=liveOf(r,c.id),val=valueOf(r,c.id);
-      return <Fragment key={c.id}><td className={ed?'xl-edit':'xl-lock n sv-typed'}>{ed?<NumberInput value={inputOf(r,c.id)} dp={vdp} label={`${t('sv.col.targetVol',{y:year(0)})} · ${cellName(c.id)} · ${r.name}`} onNegative={()=>act.setError(t('sv.negative'))} onChange={val=>edit(r,c.id,val)}/>
+      const ce=ed&&!d.bars.find(b=>b.cell===c.id)?.locked;   // a finalised segment stays read-only (D-112)
+      return <Fragment key={c.id}><td className={ce?'xl-edit':'xl-lock n sv-typed'}>{ce?<NumberInput value={inputOf(r,c.id)} dp={vdp} label={`${t('sv.col.targetVol',{y:year(0)})} · ${cellName(c.id)} · ${r.name}`} onNegative={()=>act.setError(t('sv.negative'))} onChange={val=>edit(r,c.id,val)}/>
        :notSplit?<small className="sub">{t('sv.notSplit')}</small>:fmt(live,vdp)}</td>
        <td className="n xl-calc">{val===null?'—':fmt(val)}</td>
        <td className="n xl-calc sv-asp" title={t('sv.aspLocked')}>{fmt(x.asp,2)} <span aria-hidden="true">🔒</span></td></Fragment>;})}

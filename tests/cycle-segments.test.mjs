@@ -115,6 +115,7 @@ test('CEO finalises one segment: its monthly targets are published, the other se
  const mt=await ok(W.get('targets',S.Muhaned),'My Target / Monthly targets');
  assert.equal(mt.finalized,true);assert.equal(mt.partial,true);assert.ok(mt.people.length,'published to the segment\'s people at once');
  // a finalised segment is locked
+ {const sv=await ok(W.get('split',S.Mustapha),'split');assert.equal(sv.bars.find(b=>b.cell===C.mjB2B).locked,true,'read-only on the Split screen');assert.equal(sv.bars.find(b=>b.cell!==C.mjB2B).locked,false);}
  const t=await W.table(N.b2b.id,C.mjB2B,S.Mustapha);
  const r=await W.post(`scopes/${N.b2b.id}/allocations`,{cell:C.mjB2B,version:t.scope.version,rows:[{child:N.muhaned.id,value:'1'}]},S.Mustapha);
  assert.equal(r.status,409);assert.equal(r.body.details.code,'SEGMENT_FINALIZED');
