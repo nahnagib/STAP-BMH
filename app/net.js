@@ -12,10 +12,17 @@ export const UNREACHABLE='The STAP server is not reachable — retrying. If this
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let offlineListener=null;
 export const onOffline=fn=>{offlineListener=fn;};
+// A page left open while STAP was restarted on a newer build must not keep working with the old screens (they may
+// send figures the new server reads differently): the server stamps every answer with its build id, and a different
+// id than the one this page was built with tells the app to ask for a reload.
+const PAGE_BUILD=process.env.NEXT_PUBLIC_STAP_BUILD||null;
+let updatedListener=null,updated=false;
+export const onUpdated=fn=>{updatedListener=fn;if(updated)fn(true);};
+function checkBuild(res){const b=res.headers?.get?.('x-stap-build');if(PAGE_BUILD&&b&&b!==PAGE_BUILD&&!updated){updated=true;updatedListener?.(true);}}
 export async function request(url,options={}){
  const tries=(options.method||'GET')==='GET'?3:1;
  for(let i=0;;i++){
-  try{return await fetch(url,{cache:'no-store',...options});}
+  try{const res=await fetch(url,{cache:'no-store',...options});checkBuild(res);return res;}
   catch(e){
    if(e?.name==='AbortError')throw e;
    if(i>=tries-1){offlineListener?.(true);const err=new Error(UNREACHABLE);err.offline=true;throw err;}

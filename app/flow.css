@@ -463,7 +463,8 @@ tr.xl-focus>*{outline:2px solid var(--ps-color-accent);outline-offset:-2px}
 .sv .xl-grid .hc-v{display:block;font-weight:700}
 .sv .xl-grid .hc-s{display:block;font-size:11px;opacity:.9;white-space:nowrap}
 .sv .xl-grid .hc-why{display:block;margin-inline-start:auto;font-size:11px}
-.sv .xl-grid td.sv-asp{white-space:nowrap}
+.sv .xl-grid td.sv-vol{white-space:nowrap}
+.sv .xl-grid .sv-worth{display:block;font-size:11px;color:var(--ps-color-text-muted,#6b7280);white-space:nowrap;margin-top:2px}
 .sv .xl-grid tfoot .xl-total td,.sv .xl-grid tfoot .xl-total th{font-weight:700;background:var(--xl-total-bg)}
 .sv .xl-grid tr.mark-red th.xl-person{box-shadow:inset 3px 0 0 var(--ps-color-alert)}
 .sb-worth{display:inline}

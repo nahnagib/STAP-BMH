@@ -13,7 +13,7 @@ import ReportsPage from './reports-page.js';
 import {OrgPanel,RulesPanel} from './org-panel.js';
 import HistoryPanel from './history-panel.js';
 import DemoPeriodPanel from './demo-period-panel.js';
-import {request,errorOf,onOffline,reachable,apiUrl} from './net.js';
+import {request,errorOf,onOffline,onUpdated,reachable,apiUrl} from './net.js';
 import {DemoBar} from './demo/demo-bar.js';
 import {menuTarget} from '../lib/ux/flow.mjs';
 import {AppShell,AuthLayout,useTheme} from './shell.js';
@@ -84,9 +84,10 @@ export function StapApp({demo=false,onExit=null}){
  }catch(e){setError(e.message);}setReady(true);})();},[]);
  useEffect(()=>{if(!demo)return;document.documentElement.classList.add('demo-mode');return ()=>document.documentElement.classList.remove('demo-mode');},[demo]);
  useEffect(()=>{onOffline(setOffline);},[]);
+ const [updated,setUpdated]=useState(false);useEffect(()=>{onUpdated(setUpdated);},[]);
  useEffect(()=>{if(!offline)return;const t=setInterval(async()=>{if(await reachable()){setOffline(false);setReload(k=>k+1);}},5000);return ()=>clearInterval(t);},[offline]);
  const retry=async()=>{if(await reachable()){setOffline(false);setError('');setReload(k=>k+1);}};
- const banner=offline?<div className="offline-banner" role="alert"><span>Server not reachable — retrying every 5 seconds. If this stays, start STAP again (Start STAP.cmd).</span><button className="primary" onClick={retry}>Retry now</button></div>:null;
+ const banner=updated?<div className="offline-banner" role="alert"><span>{t('app.updated')}</span><button className="primary" onClick={()=>window.location.reload()}>{t('app.reload')}</button></div>:offline?<div className="offline-banner" role="alert"><span>Server not reachable — retrying every 5 seconds. If this stays, start STAP again (Start STAP.cmd).</span><button className="primary" onClick={retry}>Retry now</button></div>:null;
  async function run(fn){setBusy(true);setError('');setMessage('');try{await fn();}catch(e){setError(e.message);}finally{setBusy(false);}}
  const signIn=e=>{e.preventDefault();run(async()=>{await api(needsSetup?'setup':'login',{method:'POST',data:auth});const s=await (await request(apiUrl('session'))).json();setNeedsSetup(false);setSession(s);setAuth({name:'',email:'',password:''});setView(home(s.role));});};
  const choosePassword=e=>{e.preventDefault();run(async()=>{if(pw.password!==pw.repeat)throw Error('The two new passwords are not the same.');await api('password',{method:'POST',data:{current:pw.current,password:pw.password}});setPw({current:'',password:'',repeat:''});setSession(await api('session'));setMessage('Your password is set. Use it from now on.');});};

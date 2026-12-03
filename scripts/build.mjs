@@ -39,7 +39,7 @@ if(import.meta.filename===path.resolve(process.argv[1])){
  else{
   const target=SLOTS.find(s=>s!==currentSlot());
   fs.rmSync(file(target),{recursive:true,force:true});fs.rmSync(file('.next-ready'),{force:true});
-  const r=spawnSync(process.execPath,[path.join(root,'node_modules','next','dist','bin','next'),'build','--webpack'],{cwd:root,stdio:'inherit',env:{...process.env,STAP_DIST_DIR:target,NEXT_TELEMETRY_DISABLED:'1'}});
+  const r=spawnSync(process.execPath,[path.join(root,'node_modules','next','dist','bin','next'),'build','--webpack'],{cwd:root,stdio:'inherit',env:{...process.env,STAP_DIST_DIR:target,NEXT_TELEMETRY_DISABLED:'1',STAP_BUILD_ID:`${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`}});
   if(r.status!==0){fs.rmSync(file(target),{recursive:true,force:true});console.error('The build failed. The running app and its build were not changed.');process.exitCode=1;}
   else{fs.writeFileSync(path.join(root,target,'stap-version.json'),JSON.stringify(versionInfo()));fs.writeFileSync(file('.next-ready'),target);
    if(await running())console.log(`Built into ${target}. STAP keeps running the current build until it restarts (Start STAP.cmd switches).`);

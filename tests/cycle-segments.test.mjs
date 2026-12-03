@@ -126,8 +126,8 @@ test('a change below a segment that is with an executive: warning first, then th
  const v=await ok(W.get(`split/${N.b2c.id}`,S.Mohamed),'B2C split');
  const bar=v.bars.find(b=>b.cell===C.mjB2C),rows=v.rows.filter(r=>r.cells[C.mjB2C]?.plan);
  assert.ok(rows.length>=2,'two rows to move money between');
- const [a,b]=rows,val=r=>Number(r.cells[C.mjB2C].plan.value);
- const cells=[{cell:C.mjB2C,version:bar.version,rows:[{child:a.cells[C.mjB2C].node,value:(val(a)-1000).toFixed(2)},{child:b.cells[C.mjB2C].node,value:(val(b)+1000).toFixed(2)}]}];
+ const [a,b]=rows,vol=r=>Number(r.cells[C.mjB2C].plan.volume);   // the Split screen plans in volume (D-119)
+ const cells=[{cell:C.mjB2C,version:bar.version,rows:[{child:a.cells[C.mjB2C].node,volume:(vol(a)-20).toFixed(2)},{child:b.cells[C.mjB2C].node,volume:(vol(b)+20).toFixed(2)}]}];
  const ask=await W.post(`split/${N.b2c.id}/send`,{cells,act:true},S.Mohamed);
  assert.equal(ask.status,409);assert.equal(ask.body.details.code,'CONFIRM_OVERWRITE');
  assert.deepEqual(ask.body.details.segments.map(x=>[x.cell,x.status]),[[C.mjB2C,'PENDING_CCO']],'the warning names the segment and where it is');

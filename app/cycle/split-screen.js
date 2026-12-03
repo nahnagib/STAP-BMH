@@ -9,7 +9,7 @@
 // shared engine functions and asks the server for the months (POST split/:node/preview). Saved values are recomputed
 // on the server (CLAUDE.md rule 1).
 import {apiUrl,fileName} from '../net.js';
-import {Fragment,useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {useT} from '../i18n.js';
 import {useUnsavedChanges,useConfirm,printPage,PrintHead} from '../ux.js';
 import {printName} from '../../lib/format.mjs';
@@ -141,8 +141,8 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
   return {...b,distributed:x.distributed,remaining:x.remaining,ok:x.ok,worth:x.worth};});
  const blocked=bars.filter(b=>barState(b)!=='ok');
  const whyOf=b=>{const s=barState(b);return s==='none'?t('sv.why.noTarget',{cell:cellName(b.cell)}):t(s==='over'?'sv.why.over':'sv.why.under',{cell:cellName(b.cell),amount:`${fmt(absD(b.remaining),vdp)} ${b.unit}`});};
- // "worth 49.6M LYD vs 49.78M given (−0.4%)" — information only, never blocking (D-119)
- const worthText=b=>b.worth?.distributed===null||b.worth?.distributed===undefined||b.assignedValue===null?'':t('sv.bar.worth',{worth:lydShort(txt(b.worth.distributed)),given:lydShort(txt(b.assignedValue)),cur,pct:pctTxt(dec(b.worth.gapPct))});
+ // "worth 49.6M LYD of 49.8M given" — the value of the split volume, information only, never blocking (D-119)
+ const worthText=b=>b.worth?.distributed===null||b.worth?.distributed===undefined||b.assignedValue===null?'':t('sv.bar.worth',{worth:lydShort(txt(b.worth.distributed)),given:lydShort(txt(b.assignedValue)),cur});
  function cellsOf(dr){
   const out=[];for(const b of d.bars){if(b.locked)continue;const rows=[];
    for(const r of d.rows){if(!r.cells[b.cell])continue;const hasV=dr[r.key]?.[b.cell]!==undefined,hasN=notes[r.key]!==undefined;if(!hasV&&!hasN)continue;
@@ -229,7 +229,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
   <div className="sv-barline">
    <div className="split-bars" role="status" aria-live="polite" aria-label={t('split.bars')}>{bars.map(b=>{const st=barState(b),mark=st==='ok'?'✓':st==='none'?'•':'⚠';
     const pc=b.assigned&&dec(b.assigned)!==0n?Math.min(100,Number(fixed(mul(div(b.distributed??0n,dec(b.assigned)),D('100')),1))):0;
-    return <div key={b.cell} className={'split-bar sb-'+st}><span className="sb-text"><span aria-hidden="true">{mark}</span> {st==='none'?t('sv.bar.none',{cell:cellName(b.cell)}):t(st==='over'?'sv.bar.over':'sv.bar',{cell:cellName(b.cell),total:fmt(b.assigned,0),split:fmt(b.distributed,0),left:fmt(absD(b.remaining),vdp),cur:b.unit})}
+    return <div key={b.cell} className={'split-bar sb-'+st}><span className="sb-text"><span aria-hidden="true">{mark}</span> {st==='none'?t('sv.bar.none',{cell:cellName(b.cell)}):t(st==='over'?'sv.bar.over':'sv.bar',{cell:cellName(b.cell),total:fmt(b.assigned,0),split:fmt(b.distributed,0),left:fmt(absD(b.remaining),vdp),unit:b.unit})}
      {st!=='none'&&worthText(b)?<small className="sb-worth"> · {worthText(b)}</small>:null}</span>
      <span className="sb-progress" aria-hidden="true"><span style={{width:pc+'%'}}/></span></div>;})}</div>
    <div className="sv-tools">
@@ -246,7 +246,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
    <p className="sub">{t('assist.preview')}</p>
    {d.bars.map(b=>{const pv=r=>preview.vals[r.key]?.[b.cell]!==undefined?dec(preview.vals[r.key][b.cell]):liveOf(r,b.cell),pa=r=>{const q=pv(r),a=dec(r.cells[b.cell]?.asp);return q===null||a===null?null:round(mul(q,a),dp);};
     const x=balanceOf(b,pv,pa),st=barState({...b,...x}),wt=worthText({...b,worth:x.worth});
-    return <p key={b.cell} className={'split-bar sb-'+st+' sb-static'}><strong>{t('sv.fill.after')}</strong> {st==='none'?t('sv.bar.none',{cell:cellName(b.cell)}):t(st==='over'?'sv.bar.over':'sv.bar',{cell:cellName(b.cell),total:fmt(b.assigned,0),split:fmt(x.distributed,0),left:fmt(absD(x.remaining),vdp),cur:b.unit})}{wt?` · ${wt}`:''}</p>;})}
+    return <p key={b.cell} className={'split-bar sb-'+st+' sb-static'}><strong>{t('sv.fill.after')}</strong> {st==='none'?t('sv.bar.none',{cell:cellName(b.cell)}):t(st==='over'?'sv.bar.over':'sv.bar',{cell:cellName(b.cell),total:fmt(b.assigned,0),split:fmt(x.distributed,0),left:fmt(absD(x.remaining),vdp),unit:b.unit})}{wt?` · ${wt}`:''}</p>;})}
    <table className="mini"><thead><tr><th>{t('sv.col.name')}</th>{d.cells.map(c=><th key={c.id} className="n">{cellName(c.id)} · {c.unit}</th>)}</tr></thead>
     <tbody>{d.rows.map(r=><tr key={r.key}><td><bdi>{r.name}</bdi></td>{d.cells.map(c=><td key={c.id} className="n">{r.cells[c.id]?<><s className="sub">{fmt(liveOf(r,c.id),vdp)}</s> <strong>{fmt(preview.vals[r.key]?.[c.id]??null,vdp)}</strong></>:'—'}</td>)}</tr>)}</tbody></table>
    <div className="actions"><button className="primary" onClick={applyFill}>{t('sv.fill.apply')}</button><button className="ghost" onClick={()=>setPreview(null)}>{t('common.cancel')}</button></div>
@@ -257,9 +257,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
     <th scope="col" className="xl-person">{t('sv.col.name')}</th><th scope="col">{t('sv.col.level')}</th><th scope="col">{t('sv.col.company')}</th>
     {HIST.map(([k,dy])=><th key={k} scope="col" className="n">{k==='closed'?t('sv.col.closedY',{y:year(dy)}):k==='forecast'?t('sv.col.prognosis',{y:year(dy)}):year(dy)}
      {k==='closed'&&d.cycle?.forecastMethod==='TOP_DOWN_TREND_2027'?<small>{t('col.closedProjected',{y1:year(-3),y2:year(-2)})}</small>:<small>{t('sv.col.histSub')}</small>}</th>)}
-    {d.cells.map(c=><Fragment key={c.id}><th scope="col" className="n xl-h-edit">{t('sv.col.targetVol',{y:year(0)})}<small>{cellName(c.id)} · {c.unit}</small></th>
-     <th scope="col" className="n">{t('sv.col.targetVal')}<small>{cellName(c.id)} · {cur}</small></th>
-     <th scope="col" className="n">{t('sv.col.asp27',{y:year(0)})}<small>🔒 {cellName(c.id)}</small></th></Fragment>)}
+    {d.cells.map(c=><th key={c.id} scope="col" className="n xl-h-edit">{t('sv.col.targetVol',{y:year(0),unit:c.unit})}<small>{cellName(c.id)} · {t('sv.col.worthSub',{cur})}</small></th>)}
     {multi?<th scope="col" className="n">{t('sv.col.rowTotal')}<small>{cur}</small></th>:null}
     <th scope="col" className="n">{t('sv.col.vsF')}<small>{t('sv.col.vsFSub')}</small></th><th scope="col" className="xl-reason">{t('sv.col.reason')}</th><th scope="col">{t('sv.col.season')}</th>
    </tr></thead>
@@ -269,13 +267,13 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
       <small className="row-status">{r.ownerless&&!r.acting?(r.owner?.name?t('team.group.acting',{name:r.owner.name}):t('sv.ownerless'))+' · ':''}{r.acting?t('sv.actingBy',{name:r.acting.name||''})+' · ':''}{t('sv.state.'+r.state)}</small></div></th>
      <td>{levelOf(r)}</td><td>{r.companies.map(c=>company(c)).join(' · ')}</td>
      {HIST.map(([k])=><td key={k} className="n hc"><Hist x={r.totals[k]} unit={unit}/>{k==='forecast'&&r.memberId&&r.totals.forecast.value!==null?<button type="button" className="link small hc-why" onClick={()=>setExplain(r.memberId)}>{t('alloc.why')}</button>:null}</td>)}
-     {d.cells.map(c=>{const x=r.cells[c.id];if(!x)return <Fragment key={c.id}><td className="xl-lock n" title={t('sv.notInCell',{cell:cellName(c.id)})}>—</td><td className="xl-lock n">—</td><td className="xl-lock n">—</td></Fragment>;
+     {d.cells.map(c=>{const x=r.cells[c.id];if(!x)return <td key={c.id} className="xl-lock n" title={t('sv.notInCell',{cell:cellName(c.id)})}>—</td>;
       const live=liveOf(r,c.id),val=valueOf(r,c.id);
       const ce=ed&&!d.bars.find(b=>b.cell===c.id)?.locked;   // a finalised segment stays read-only (D-112)
-      return <Fragment key={c.id}><td className={ce?'xl-edit':'xl-lock n sv-typed'}>{ce?<NumberInput value={inputOf(r,c.id)} dp={vdp} label={`${t('sv.col.targetVol',{y:year(0)})} · ${cellName(c.id)} · ${r.name}`} onNegative={()=>act.setError(t('sv.negative'))} onChange={val=>edit(r,c.id,val)}/>
-       :notSplit?<small className="sub">{t('sv.notSplit')}</small>:fmt(live,vdp)}</td>
-       <td className="n xl-calc">{val===null?'—':fmt(val)}</td>
-       <td className="n xl-calc sv-asp" title={t('sv.aspLocked')}>{fmt(x.asp,2)} <span aria-hidden="true">🔒</span></td></Fragment>;})}
+      // the input is the VOLUME; under it, read-only: its value worth (volume × the row's ASP, the server recomputes) and the ASP
+      return <td key={c.id} className={ce?'xl-edit sv-vol':'xl-lock n sv-typed sv-vol'}>{ce?<NumberInput value={inputOf(r,c.id)} dp={vdp} label={`${t('sv.col.targetVol',{y:year(0),unit:c.unit})} · ${cellName(c.id)} · ${r.name}`} onNegative={()=>act.setError(t('sv.negative'))} onChange={val=>edit(r,c.id,val)}/>
+       :notSplit?<small className="sub">{t('sv.notSplit')}</small>:<span title={live===null?undefined:`${fmt(live,vdp)} ${c.unit}`}>{fmt0(live)}</span>}
+       <small className="sv-worth" title={t('sv.aspLocked')}>{t('sv.worthLine',{worth:val===null?'—':fmt0(val),cur,asp:fmt(x.asp,2)})} 🔒</small></td>;})}
      {multi?<td className="n xl-calc"><strong>{fmt(plan)}</strong></td>:null}
      <td className={'n xl-calc'+(far.length?' xl-amber':'')}>{pctTxt(vf)}{far.length?<span className="flag-icon" tabIndex={0} role="img" aria-label={t('sv.far',{pct:pctTxt(vf)})} data-tip={t('sv.far',{pct:pctTxt(vf)})}> ⚠</span>:null}</td>
      {ed?<td className="xl-edit xl-reason"><input className="xl-in xl-text" value={noteOf(r)} aria-label={`${t('sv.col.reason')} · ${r.name}`} onChange={e=>setNotes(n=>({...n,[r.key]:e.target.value}))}/></td>
@@ -283,11 +281,12 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
      <td><button type="button" className={'small ghost sv-season-btn'+(season===r.key?' on':'')} aria-pressed={season===r.key} onClick={()=>{setSeasonDraft(null);setSeason(s=>s===r.key?null:r.key);}}>
       {t('sv.col.season')}{Object.values(withSeasonDraft(r).cells).some(x=>x.season?.custom)?<span className="sv-custom"> · {t('sv.season.custom')}</span>:null}</button></td>
     </tr>;})}
-    {!rows.length?<tr><td colSpan={10+3*d.cells.length+(multi?1:0)} className="sub">{t('split.noRows')}</td></tr>:null}</tbody>
+    {!rows.length?<tr><td colSpan={10+d.cells.length+(multi?1:0)} className="sub">{t('split.noRows')}</td></tr>:null}</tbody>
    <tfoot><tr className="xl-total">
     <th scope="row" className="xl-person">{t('sv.total',{n:d.rows.length})}</th><td/><td/>
     {HIST.map(([k])=><td key={k} className="n hc"><Hist x={d.total[k]} unit={d.cells.length===1?d.cells[0].unit:null}/></td>)}
-    {bars.map(b=><Fragment key={b.cell}><td className="n">{anyPlan?fmt(b.distributed,vdp):'—'}</td><td className="n">{anyPlan&&b.worth?.distributed!=null?fmt(b.worth.distributed):'—'}</td><td className="n">{b.worth?.distributed!=null&&b.distributed&&dec(b.distributed)>0n?fmt(div(dec(b.worth.distributed),dec(b.distributed)),2):'—'}</td></Fragment>)}
+    {bars.map(b=><td key={b.cell} className="n sv-vol">{anyPlan?<span title={`${fmt(b.distributed,vdp)} ${b.unit}`}>{fmt0(b.distributed)} {b.unit}</span>:'—'}
+     {anyPlan&&b.worth?.distributed!=null?<small className="sv-worth">{t('sv.worthLine',{worth:fmt0(b.worth.distributed),cur,asp:b.distributed&&dec(b.distributed)>0n?fmt(div(dec(b.worth.distributed),dec(b.distributed)),2):'—'})}</small>:null}</td>)}
     {multi?<td className="n"><strong>{fmt(totalPlan)}</strong></td>:null}
     <td className="n">{pctTxt(variance(totalPlan,totalF).pct)}</td><td/><td/>
    </tr></tfoot>
