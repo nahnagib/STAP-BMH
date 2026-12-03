@@ -43,7 +43,7 @@ test('a demo session works only on /api/demo; the live endpoints refuse a demo t
 test('each visitor has their own sandbox: one visitor\'s changes never reach another; reset returns to the seed; exit ends it',async()=>{
  const A=await visitor('10.0.0.2'),B=await visitor('10.0.0.3');
  const before=await fingerprint(liveUrl());
- const created=await okd(demoCall('cycles',{method:'POST',s:A,data:{planningYear:2027,historicalCutoffDate:'2026-11-30',name:'A only'}}),'A creates a plan');
+ const created=await okd(demoCall('cycles',{method:'POST',s:A,data:{planningYear:2028,historicalCutoffDate:'2027-11-30',name:'A only'}}),'A creates a plan');
  const listA=await okd(demoCall('cycles',{s:A}),'A'),listB=await okd(demoCall('cycles',{s:B}),'B');
  assert.ok(listA.some(c=>c.id===created.id));assert.ok(!listB.some(c=>c.id===created.id),'B never sees A\'s plan');
  assert.deepEqual(await fingerprint(liveUrl()),before,'the live database is unchanged by demo work');

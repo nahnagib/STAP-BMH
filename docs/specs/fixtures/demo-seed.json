@@ -1,0 +1,63 @@
+{
+  "about": "STAP demo seed (DEMO_PROMPT Part 2, D-132). Made-up people, teams and scaled sales — NOT real people or real sales. Loaded by lib/demo/fixture.mjs into the demo seed database only. Deterministic: the same file always gives the same demo.",
+  "version": 1,
+  "cycle": { "name": "DEMO 2027 — training only", "planningYear": 2027, "historicalCutoffDate": "2026-11-30" },
+  "admin": { "code": "DEMO-ADMIN", "name": "Demo Admin" },
+  "executives": [
+    { "code": "DEMO-CCO", "name": "Nadia Chief (CCO)", "role": "CCO" },
+    { "code": "DEMO-CFO", "name": "Walid Finance (CFO)", "role": "CFO" },
+    { "code": "DEMO-CEO", "name": "Samir Head (CEO)", "role": "CEO" }
+  ],
+  "units": { "MAJAAL": "M2", "TIKA": "KG" },
+  "seasonality": [7, 7, 8, 8, 9, 8, 7, 7, 8, 9, 10, 12],
+  "asp": {
+    "MAJAAL|B2B": { "2024": "160", "2025": "170", "2026": "180" },
+    "MAJAAL|B2C": { "2024": "130", "2025": "140", "2026": "150" },
+    "TIKA|B2B": { "2024": "36", "2025": "38", "2026": "40" },
+    "TIKA|B2C": { "2024": "44", "2025": "46", "2026": "48" }
+  },
+  "directors": [
+    { "key": 801, "name": "Karim Haddad", "segment": "B2B" },
+    { "key": 804, "name": "Laila Mansour", "segment": "B2C" }
+  ],
+  "seniorManagers": [
+    { "key": 802, "name": "Omar Fadel", "company": "MAJAAL", "segment": "B2B", "region": null, "note": "Senior Manager who also sells (seated in Majaal Projects East)" },
+    { "key": 803, "name": "Yousef Nouri", "company": "TIKA", "segment": "B2B", "region": null },
+    { "key": 805, "name": "Tariq Bashir", "company": "MAJAAL", "segment": "B2C", "region": null }
+  ],
+  "teams": [
+    { "key": "MJ-DMO-BB-01", "name": "Majaal Projects East", "company": "MAJAAL", "segment": "B2B", "region": "East", "city": "Benghazi", "leader": null, "note": "team with no Manager: the Senior Manager acts for it" },
+    { "key": "MJ-DMO-BB-02", "name": "Majaal Projects West", "company": "MAJAAL", "segment": "B2B", "region": "West", "city": "Tripoli", "leader": 813 },
+    { "key": "TK-DMO-BB-01", "name": "Tika Contractors East", "company": "TIKA", "segment": "B2B", "region": "East", "city": "Benghazi", "leader": 815 },
+    { "key": "TK-DMO-BB-02", "name": "Tika Contractors West", "company": "TIKA", "segment": "B2B", "region": "West", "city": "Tripoli", "leader": 818 },
+    { "key": "MJ-DMO-BC-01", "name": "Majaal Showroom Central", "company": "MAJAAL", "segment": "B2C", "region": "Central", "city": "Misrata", "leader": 820 },
+    { "key": "MJ-DMO-BC-02", "name": "Majaal Showroom Coast", "company": "MAJAAL", "segment": "B2C", "region": "East", "city": "Tobruk", "leader": null },
+    { "key": "TK-DMO-BC-01", "name": "Tika Retail City", "company": "TIKA", "segment": "B2C", "region": "West", "city": "Tripoli", "leader": 824 },
+    { "key": "TK-DMO-BC-02", "name": "Tika Retail Market", "company": "TIKA", "segment": "B2C", "region": "Central", "city": "Misrata", "leader": 827 }
+  ],
+  "sellers": [
+    { "key": 802, "name": "Omar Fadel", "team": "MJ-DMO-BB-01", "rank": "Senior", "joined": "2019-02-01", "value": { "2024": 3600000, "2025": 3900000, "2026": 3850000 } },
+    { "key": 811, "name": "Aya Kamel", "team": "MJ-DMO-BB-01", "rank": "Mid", "joined": "2021-09-01", "value": { "2024": 4800000, "2025": 5200000, "2026": 5500000 } },
+    { "key": 812, "name": "Bilal Saad", "team": "MJ-DMO-BB-01", "rank": "Junior", "joined": "2023-05-01", "value": { "2024": 2400000, "2025": 3000000, "2026": 3300000 } },
+    { "key": 813, "name": "Rania Zidan", "team": "MJ-DMO-BB-02", "rank": "Senior", "joined": "2018-04-01", "value": { "2024": 4200000, "2025": 4500000, "2026": 4400000 } },
+    { "key": 814, "name": "Fares Amin", "team": "MJ-DMO-BB-02", "rank": "Mid", "joined": "2022-01-01", "value": { "2024": 3000000, "2025": 3300000, "2026": 3500000 } },
+    { "key": 815, "name": "Huda Salem", "team": "TK-DMO-BB-01", "rank": "Senior", "joined": "2017-03-01", "value": { "2024": 6000000, "2025": 6600000, "2026": 7000000 } },
+    { "key": 816, "name": "Jamal Idris", "team": "TK-DMO-BB-01", "rank": "Mid", "joined": "2020-06-01", "value": { "2024": 5400000, "2025": 5700000, "2026": 6100000 } },
+    { "key": 817, "name": "Lina Faraj", "team": "TK-DMO-BB-01", "rank": "Junior", "joined": "2023-10-01", "value": { "2024": 2600000, "2025": 3400000, "2026": 3900000 } },
+    { "key": 818, "name": "Sami Darwish", "team": "TK-DMO-BB-02", "rank": "Senior", "joined": "2016-11-01", "value": { "2024": 5000000, "2025": 5200000, "2026": 5300000 } },
+    { "key": 819, "name": "Noura Hamed", "team": "TK-DMO-BB-02", "rank": "Mid", "joined": "2021-02-01", "value": { "2024": 4000000, "2025": 4300000, "2026": 4700000 } },
+    { "key": 820, "name": "Mona Rashed", "team": "MJ-DMO-BC-01", "rank": "Senior", "joined": "2018-08-01", "value": { "2024": 1800000, "2025": 2000000, "2026": 2100000 } },
+    { "key": 821, "name": "Adel Mustafa", "team": "MJ-DMO-BC-01", "rank": "Mid", "joined": "2020-03-01", "value": { "2024": 1500000, "2025": 1600000, "2026": 1750000 } },
+    { "key": 822, "name": "Rami Saleh", "team": "MJ-DMO-BC-01", "rank": "Junior", "joined": "2023-01-01", "value": { "2024": 900000, "2025": 1200000, "2026": 1400000 } },
+    { "key": 823, "name": "Dina Kareem", "team": "MJ-DMO-BC-02", "rank": "Mid", "joined": "2019-07-01", "value": { "2024": 1600000, "2025": 1650000, "2026": 1600000 } },
+    { "key": 824, "name": "Khaled Omar", "team": "TK-DMO-BC-01", "rank": "Senior", "joined": "2017-05-01", "value": { "2024": 2200000, "2025": 2400000, "2026": 2500000 } },
+    { "key": 825, "name": "Salma Nasser", "team": "TK-DMO-BC-01", "rank": "Mid", "joined": "2021-04-01", "value": { "2024": 1700000, "2025": 1900000, "2026": 2050000 } },
+    { "key": 826, "name": "Ziad Hassan", "team": "TK-DMO-BC-01", "rank": "Junior", "joined": "2026-03-01", "value": { "2026": 900000 }, "note": "joined in 2026: first sale in March" },
+    { "key": 827, "name": "Yasmin Ali", "team": "TK-DMO-BC-02", "rank": "Senior", "joined": "2018-01-01", "value": { "2024": 2000000, "2025": 2100000, "2026": 2200000 } },
+    { "key": 828, "name": "Hadi Youssef", "team": "TK-DMO-BC-02", "rank": "Junior", "joined": "2025-06-01", "value": { "2025": 800000, "2026": 1500000 }, "note": "joined in 2025: first sale in June" }
+  ],
+  "plannedHires": [
+    { "team": "TK-DMO-BB-01", "title": "Contractor sales (new)", "grade": "Mid", "joiningDate": "2027-03-01", "city": "Benghazi" },
+    { "team": "MJ-DMO-BC-01", "title": "Showroom seller (new)", "grade": "Junior", "joiningDate": "2027-05-01", "city": "Misrata" }
+  ]
+}
