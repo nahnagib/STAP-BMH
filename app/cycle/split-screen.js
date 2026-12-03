@@ -172,6 +172,12 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
  const runFill=method=>method==='MANUAL'?manual():act.run(async()=>{const per=[];for(const b of d.bars){if(b.assigned===null||b.locked)continue;const r=await api(`cycles/${cycleId}/scopes/${b.node}/assist`,{method:'POST',data:{cell:b.cell,method}});per.push(r);}
   const vals={};for(const r of per)for(const x of r.rows){const row=d.rows.find(y=>y.cells[r.cell]?.node===x.child);if(row)vals[row.key]={...(vals[row.key]||{}),[r.cell]:x.volume};}   // D-119: volumes
   setPreview({method,vals});});
+ // SPLIT_FIXES Part 4 (D-137): "Split the rest equally" for one segment — the server spreads what is left / over
+ // over every row of the segment (from the figures on screen), shown as a preview first
+ const restEqual=b=>act.run(async()=>{const rows=d.rows.filter(r=>r.cells[b.cell]).map(r=>{const q=liveOf(r,b.cell);return {child:r.cells[b.cell].node,volume:q===null?null:txt(q)};});
+  const r=await api(`cycles/${cycleId}/scopes/${b.node}/assist`,{method:'POST',data:{cell:b.cell,method:'REST_EQUAL',rows}});
+  const vals={};for(const x of r.rows){const row=d.rows.find(y=>y.cells[r.cell]?.node===x.child);if(row)vals[row.key]={[r.cell]:x.volume};}
+  setPreview({method:'REST_EQUAL',vals,capped:r.capped||[]});});
  const applyFill=()=>{const nd={...draft};for(const [k,cells] of Object.entries(preview.vals))nd[k]={...(nd[k]||{}),...Object.fromEntries(Object.entries(cells).map(([c,x])=>[c,x===null?'':fixed(D(x),vdp)]))};setDraft(nd);setPreview(null);};
  const exportXlsx=()=>act.run(async()=>{const res=await fetch(apiUrl(`cycles/${cycleId}/scopes/${v.id}/export?lang=${locale}`),{headers:session?.role?{'x-stap-role':session.role}:{}});
   if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||res.statusText);
@@ -230,7 +236,9 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
    <div className="split-bars" role="status" aria-live="polite" aria-label={t('split.bars')}>{bars.map(b=>{const st=barState(b),mark=st==='ok'?'✓':st==='none'?'•':'⚠';
     const pc=b.assigned&&dec(b.assigned)!==0n?Math.min(100,Number(fixed(mul(div(b.distributed??0n,dec(b.assigned)),D('100')),1))):0;
     return <div key={b.cell} className={'split-bar sb-'+st}><span className="sb-text"><span aria-hidden="true">{mark}</span> {st==='none'?t('sv.bar.none',{cell:cellName(b.cell)}):t(st==='over'?'sv.bar.over':'sv.bar',{cell:cellName(b.cell),total:fmt(b.assigned,0),split:fmt(b.distributed,0),left:fmt(absD(b.remaining),vdp),unit:b.unit})}
+     {st==='ok'&&b.remaining!==null&&b.remaining!==undefined&&dec(b.remaining)!==0n?<small className="sb-round"> · {t('sv.bar.rounding',{amount:fmt(absD(dec(b.remaining)),vdp)})}</small>:null}
      {st!=='none'&&worthText(b)?<small className="sb-worth"> · {worthText(b)}</small>:null}</span>
+     {ed&&!b.locked&&st!=='none'?<button type="button" className="ghost small sb-rest" disabled={st==='ok'||act.busy} title={st==='ok'?t('sv.rest.balanced'):t('sv.rest.hint')} onClick={()=>restEqual(b)}>{t('sv.rest')}</button>:null}
      <span className="sb-progress" aria-hidden="true"><span style={{width:pc+'%'}}/></span></div>;})}</div>
    <div className="sv-tools">
     {ed?<Menu label={t('sv.fill')}>{AUTOFILL.map(m=><button key={m} data-close className="menu-item" disabled={act.busy} onClick={()=>runFill(m)}><strong>{t('assist.'+m)}</strong><small>{t('autofill.'+m,{y:year(-1)})}</small></button>)}</Menu>:null}
@@ -242,8 +250,9 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
    </div>
   </div>
 
-  {preview?<div className="panel autofill-preview"><div className="panel-head"><h3>{t('sv.fill.title',{name:t('assist.'+preview.method)})}</h3></div><div className="panel-body">
+  {preview?<div className="panel autofill-preview"><div className="panel-head"><h3>{preview.method==='REST_EQUAL'?t('sv.rest'):t('sv.fill.title',{name:t('assist.'+preview.method)})}</h3></div><div className="panel-body">
    <p className="sub">{t('assist.preview')}</p>
+   {preview.capped?.length?<p className="notice warn">{t('sv.rest.capped',{names:preview.capped.map(x=>'⁨'+x.name+'⁩').join(rtl?'، ':', ')})}</p>:null}
    {d.bars.map(b=>{const pv=r=>preview.vals[r.key]?.[b.cell]!==undefined?dec(preview.vals[r.key][b.cell]):liveOf(r,b.cell),pa=r=>{const q=pv(r),a=dec(r.cells[b.cell]?.asp);return q===null||a===null?null:round(mul(q,a),dp);};
     const x=balanceOf(b,pv,pa),st=barState({...b,...x}),wt=worthText({...b,worth:x.worth});
     return <p key={b.cell} className={'split-bar sb-'+st+' sb-static'}><strong>{t('sv.fill.after')}</strong> {st==='none'?t('sv.bar.none',{cell:cellName(b.cell)}):t(st==='over'?'sv.bar.over':'sv.bar',{cell:cellName(b.cell),total:fmt(b.assigned,0),split:fmt(x.distributed,0),left:fmt(absD(x.remaining),vdp),unit:b.unit})}{wt?` · ${wt}`:''}</p>;})}

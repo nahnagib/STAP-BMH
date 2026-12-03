@@ -15,7 +15,7 @@ test.before(async()=>{W=await cycleWorld({launch:false});S=W.S;});
 
 test('the suggested configuration: cutoff 30 Nov, no grade weights / lookback / growth %, uplift and volume tolerance', ()=>{
  const s=suggestedConfig(2027,DEFAULT_CONFIG);
- assert.equal(s.historicalCutoffDate,'2026-11-30');assert.equal(s.aspUpliftPct,'10');assert.equal(s.volumeTolerance,'0');
+ assert.equal(s.historicalCutoffDate,'2026-11-30');assert.equal(s.aspUpliftPct,'10');assert.equal(s.volumeTolerance,'1');   // SPLIT_FIXES Part 3 (D-137): 1 UNIT by default
  for(const k of ['gradeWeights','lookbackDays','referenceGrowthPct'])assert.equal(k in s,false,k);
  assert.equal('referenceGrowthPct' in validateConfig({referenceGrowthPct:'25'}),false,'a stored growth % is dropped');
 });
