@@ -55,7 +55,7 @@ test('add an existing employee (once) and a planned hire; the Admin may add in a
  assert.equal(m.employee_key,cand.key);assert.equal(m.kind,'EXISTING');
  assert.equal((await W.post('workforce/members',{employeeKey:cand.key,parent:team.id},S.Mohamed)).status,409,'counted once');
  assert.ok(!(await wf()).candidates.some(c=>c.key===cand.key));
- await ok(W.post('workforce/hires',{title:'Admin-planned seller',parent:team.id,grade:'Junior',joiningDate:'2027-02-01'},S.Admin),'admin adds a hire');
+ await ok(W.post('workforce/hires',{city:'Benghazi',title:'Admin-planned seller',parent:team.id,grade:'Junior',joiningDate:'2027-02-01'},S.Admin),'admin adds a hire');
  assert.equal((await W.post('workforce/members',{employeeKey:cand.key,parent:team.id},S.Marwan)).status,403,'a manager cannot');
 });
 test('after a director completes the gate, nobody edits that channel until it is reopened', async()=>{

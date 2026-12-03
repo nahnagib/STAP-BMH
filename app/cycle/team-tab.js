@@ -7,10 +7,13 @@ import {DateInput} from '../ux.js';
 import {useEffect,useRef,useState} from 'react';
 import {CheckCircle2,XCircle,UserPlus,Users,ArrowRightLeft,Crown,Pencil,Trash2,X,AlertTriangle,MoreHorizontal} from 'lucide-react';
 import {useT} from '../i18n.js';
+import {effectiveMonths} from '../../lib/engine/forecast.mjs';
+import {dmyFromIso} from '../../lib/format.mjs';
 import {Notice,useAction} from './common.js';
 import '../flow.css';
 
 const GRADES_EXISTING=['Junior','Mid','Senior','Lead'],GRADES_HIRE=['Junior','Mid','Senior'];
+const CITIES=['Tripoli','Benghazi','Misrata','Zawiya','Sabha','Zliten','Khoms','Gharyan','Sirte','Tobruk','Bayda','Derna','Ajdabiya','Zuwara','Sabratha'];   // pick list; any other city may be typed
 const CHECKS=['placed','hires','leaders','once'];
 
 function Panel({title,onClose,children}){
@@ -27,16 +30,29 @@ function Field({id,label,children,hint}){return <div className="field"><label ht
 function ActionForm({kind,m,ch,c,busy,onSubmit,onClose,companies,coName,label}){
  const {t,num}=useT();
  const groups=ch.structure.filter(n=>['DIRECTOR','MANAGER','TEAM'].includes(n.type));
- const [f,setF]=useState(()=>kind==='moveTeam'?{parent:m.team.parent||''}:kind==='hire'?{title:'',parent:'',grade:'Junior',joiningDate:'',companyId:''}
+ const [f,setF]=useState(()=>kind==='moveTeam'?{parent:m.team.parent||''}:kind==='hire'?{title:'',parent:'',grade:'Junior',joiningDate:'',companyId:'',city:'',country:'Libya',override:false,probationEnd:'',notes:''}
   :kind==='team'?{name:'',parent:ch.director.id,companyId:''}
   :kind==='move'?{parent:m.parent||'',companyId:m.companyId||''}
-  :kind==='edit'?{grade:m.grade||'',start:m.kind==='PLANNED'?m.expectedJoining||'':m.employmentStart||''}
+  :kind==='edit'?{grade:m.grade||'',start:m.kind==='PLANNED'?m.expectedJoining||'':m.employmentStart||'',city:m.city||'',country:m.country||'Libya',override:!!m.probationOverride,probationEnd:m.probationOverride?m.probationEnd||'':'',notes:m.notes||''}
   :kind==='remove'?{reason:''}:{});
  const set=(k,v)=>setF(x=>({...x,[k]:v}));
  const needsCompany=id=>groups.find(n=>n.id===id)?.type==='DIRECTOR';
  const company=<Field id="sp-co" label={t('wf.company')}><select id="sp-co" required value={f.companyId} onChange={e=>set('companyId',e.target.value)}><option value=""/>{companies.map(x=><option key={x} value={x}>{coName(x)}</option>)}</select></Field>;
  const parent=(types,hint)=><Field id="sp-parent" label={t('wf.reportsTo')} hint={hint}><select id="sp-parent" required value={f.parent} onChange={e=>set('parent',e.target.value)}><option value=""/>{groups.filter(n=>types.includes(n.type)).map(n=><option key={n.id} value={n.id}>{label(n)}</option>)}</select></Field>;
  const team=m&&groups.find(n=>n.id===m.parent);
+ // VOLUME_PLAN Part 5 (D-125): the team pick list grouped by Senior Manager (company and segment come from the team);
+ // the end of probation and the months with a target are previewed with the engine (the server recomputes)
+ const teamPick=<Field id="sp-team" label={t('team.hire.team')}><select id="sp-team" required value={f.parent} onChange={e=>set('parent',e.target.value)}><option value=""/>
+  {groups.filter(n=>n.type==='MANAGER'||n.type==='DIRECTOR').map(sm=>{const ts=groups.filter(x=>x.type==='TEAM'&&x.parent===sm.id);return ts.length?<optgroup key={sm.id} label={sm.type==='DIRECTOR'?t('team.group.directShort'):(sm.ownerName||sm.name)}>{ts.map(x=><option key={x.id} value={x.id}>{x.name}{x.companyId?' · '+coName(x.companyId):''}</option>)}</optgroup>:null;})}</select></Field>;
+ const calc=start=>{try{return start?effectiveMonths(start,c.config.probationMonths,c.config.effectiveMonthsPolicy,c.planningYear,c.period,f.override&&f.probationEnd?f.probationEnd:null):null;}catch{return null;}};
+ const placeFields=<>
+  <Field id="sp-city" label={t('team.hire.city')}><input id="sp-city" required list="sp-cities" value={f.city} onChange={e=>set('city',e.target.value)}/><datalist id="sp-cities">{CITIES.map(x=><option key={x} value={x}/>)}</datalist></Field>
+  <Field id="sp-country" label={t('team.hire.country')}><input id="sp-country" required value={f.country} onChange={e=>set('country',e.target.value)}/></Field></>;
+ const probationFields=start=>{const em=calc(start);return <>
+  <div className="field"><span className="lbl">{t('team.hire.probationEnd')}</span>
+   <p className="sub">{em?t(f.override&&f.probationEnd?'team.hire.probationSet':'team.hire.probationCalc',{date:dmyFromIso(em.probationEnd),p:c.config.probationMonths}):t('common.na')} · {em?t('team.months',{m:em.months}):''}</p>
+   <label className="check"><input type="checkbox" checked={!!f.override} onChange={e=>set('override',e.target.checked)}/> {t('team.hire.override')}</label>
+   {f.override?<DateInput id="sp-prob" label={t('team.hire.probationEnd')} value={f.probationEnd} onChange={v=>set('probationEnd',v??'')}/>:null}</div></>;};
  // VOLUME_PLAN Part 3: a team goes under the Director or a Senior Manager of the same company (the server checks it too)
  if(kind==='moveTeam')return <form className="stack" onSubmit={e=>{e.preventDefault();onSubmit(f);}}>
   <p>{t('team.moveTeam.lead',{name:m.team.name})}</p>
@@ -46,9 +62,11 @@ function ActionForm({kind,m,ch,c,busy,onSubmit,onClose,companies,coName,label}){
  return <form className="stack" onSubmit={e=>{e.preventDefault();onSubmit(f);}}>
   {kind==='hire'?<>
    <Field id="sp-title" label={t('wf.title')}><input id="sp-title" required value={f.title} onChange={e=>set('title',e.target.value)} placeholder={t('team.hire.titleHint')}/></Field>
-   {parent(['DIRECTOR','MANAGER','TEAM'])}{needsCompany(f.parent)?company:null}
+   {teamPick}{placeFields}
+   <Field id="sp-join" label={t('team.hire.start')}><DateInput id="sp-join" required value={f.joiningDate} onChange={v=>set('joiningDate',(v??''))}/></Field>
+   {probationFields(f.joiningDate)}
    <Field id="sp-grade" label={t('wf.grade')}><select id="sp-grade" value={f.grade} onChange={e=>set('grade',e.target.value)}>{GRADES_HIRE.map(g=><option key={g} value={g}>{t('grade.'+g)}</option>)}</select></Field>
-   <Field id="sp-join" label={t('wf.joining')} hint={t('team.hire.calcHint',{p:c.config.probationMonths})}><DateInput id="sp-join" required value={f.joiningDate} onChange={v=>set('joiningDate',(v??''))}/></Field>
+   <Field id="sp-notes" label={t('team.hire.notes')}><input id="sp-notes" value={f.notes} onChange={e=>set('notes',e.target.value)}/></Field>
   </>:kind==='team'?<>
    <Field id="sp-name" label={t('wf.teamName')}><input id="sp-name" required value={f.name} onChange={e=>set('name',e.target.value)}/></Field>
    {parent(['DIRECTOR','MANAGER'])}{needsCompany(f.parent)?company:null}
@@ -63,7 +81,8 @@ function ActionForm({kind,m,ch,c,busy,onSubmit,onClose,companies,coName,label}){
   :kind==='edit'?<>
    <div className="notice"><strong>{t('team.strength',{s:num(m.strengthScore,2)})}</strong> · {t('team.months',{m:m.effectiveMonths})}<br/><small>{t('team.strength.explain')}</small></div>
    <Field id="sp-grade" label={t('wf.grade')}><select id="sp-grade" value={f.grade} onChange={e=>set('grade',e.target.value)}><option value="">{t('common.na')}</option>{(m.kind==='PLANNED'?GRADES_HIRE:GRADES_EXISTING).map(g=><option key={g} value={g}>{t('grade.'+g)}</option>)}</select></Field>
-   <Field id="sp-start" label={m.kind==='PLANNED'?t('wf.joining'):t('wf.employmentStart')} hint={m.employmentStartInferred?t(m.employmentStartSource==='FIRST_SALE'?'wf.inferredHint':'wf.inferredHintMonth'):null}><DateInput id="sp-start" value={f.start} onChange={v=>set('start',(v??''))}/></Field>
+   <Field id="sp-start" label={m.kind==='PLANNED'?t('team.hire.start'):t('wf.employmentStart')} hint={m.employmentStartInferred?t(m.employmentStartSource==='FIRST_SALE'?'wf.inferredHint':'wf.inferredHintMonth'):null}><DateInput id="sp-start" value={f.start} onChange={v=>set('start',(v??''))}/></Field>
+   {m.kind==='PLANNED'?<>{placeFields}{probationFields(f.start)}<Field id="sp-notes" label={t('team.hire.notes')}><input id="sp-notes" value={f.notes} onChange={e=>set('notes',e.target.value)}/></Field></>:null}
   </>:kind==='remove'?<>
    <p>{m.kind==='PLANNED'?t('team.cancelHire.confirm',{name:m.name}):t('wf.removeConfirm',{name:m.name,year:c.planningYear})}</p>
    {m.kind==='PLANNED'?null:<Field id="sp-reason" label={t('wf.removeReason')}><input id="sp-reason" required value={f.reason} onChange={e=>set('reason',e.target.value)}/></Field>}
@@ -94,14 +113,15 @@ export default function TeamTab({api,data,session,onChange,onGo,focus=null}){
  const done=()=>{setPanel(null);load();onChange?.();};
  const submit=f=>{const {kind,m}=panel;act.run(async()=>{
   if(kind==='moveTeam')await call(`teams/${m.team.id}/move`,{parent:f.parent,version:m.team.version});
-  else if(kind==='hire')await call('hires',{...f,companyId:f.companyId||undefined});
+  else if(kind==='hire')await call('hires',{title:f.title,parent:f.parent,grade:f.grade,joiningDate:f.joiningDate,city:f.city,country:f.country,notes:f.notes,probationEnd:f.override&&f.probationEnd?f.probationEnd:null});
   else if(kind==='team')await call('teams',{...f,companyId:f.companyId||undefined});
   else if(kind==='move'){if(m.isLeader&&f.parent!==m.parent)await call(`team-leader/${m.parent}`,{member:null,version:nodes.get(m.parent).version});   // the server moves no Team Leader out of their team
    await call(`members/${m.id}`,{parent:f.parent,companyId:f.companyId||undefined,channelId:ch.director.channelId,version:(m.isLeader&&f.parent!==m.parent?(await api(`cycles/${c.id}/workforce`)).channels[0].members.find(x=>x.id===m.id).version:m.version)});}
   else if(kind==='leader')await call(`team-leader/${m.parent}`,{member:m.id,version:nodes.get(m.parent).version});
   else if(kind==='unleader')await call(`team-leader/${m.parent}`,{member:null,version:nodes.get(m.parent).version});
   else if(kind==='edit'){await call(`members/${m.id}`,{grade:f.grade||undefined,employmentStart:m.kind==='EXISTING'&&f.start&&f.start!==m.employmentStart?f.start:undefined,parent:m.parent,companyId:m.companyId,channelId:ch.director.channelId,version:m.version});
-   if(m.kind==='PLANNED'&&f.start&&f.start!==m.expectedJoining){const w=await api(`cycles/${c.id}/workforce`);const mm=w.channels[0].members.find(x=>x.id===m.id);await call(`hires/${m.id}`,{joiningDate:f.start,version:mm.version});}}
+   if(m.kind==='PLANNED'){const w=await api(`cycles/${c.id}/workforce`);const mm=w.channels[0].members.find(x=>x.id===m.id);
+    await call(`hires/${m.id}`,{joiningDate:f.start&&f.start!==m.expectedJoining?f.start:undefined,city:f.city,country:f.country,notes:f.notes,probationEnd:f.override&&f.probationEnd?f.probationEnd:null,version:mm.version});}}
   else if(kind==='remove')await(m.kind==='PLANNED'?call(`hires/${m.id}`,{cancel:true,version:m.version}):call(`members/${m.id}/remove`,{reason:f.reason,version:m.version}));
   done();},t('common.saved'));};
  const checklist=ch.checklist||[],bad=checklist.filter(x=>!x.ok),warnings=ch.warnings||[];
@@ -134,7 +154,8 @@ export default function TeamTab({api,data,session,onChange,onGo,focus=null}){
    <summary><span className="tg-title">{g.title}</span>{g.sub?<small className="sub"> · {g.sub}</small>:null}<span className="tg-count">{g.count||t('team.members',{n:g.list.length})}</span>
    {editable&&g.node?.type==='TEAM'?<button type="button" className="ghost small tg-move" onClick={e=>{e.preventDefault();open_('moveTeam',{team:g.node});}}><ArrowRightLeft size={14} aria-hidden="true"/> {t('team.act.moveTeam')}</button>:null}</summary>
    {g.list.length?<ul className="team-people">{g.list.map(m=><li key={m.id} data-member={m.id} className={focus?.member===m.id?'tp-focus':undefined}>
-    <span className="tp-name"><strong>{m.name}</strong>{m.kind==='PLANNED'?<span className="badge b-hire">{t('team.badge.hire')}</span>:null}{m.isLeader?<span className="badge b-leader"><Crown size={12} aria-hidden="true"/> {t('team.badge.leader')}</span>:null}</span>
+    <span className="tp-name"><strong>{m.name}</strong>{m.kind==='PLANNED'?<span className="badge b-hire">{t('team.badge.hire')}</span>:null}{m.isLeader?<span className="badge b-leader"><Crown size={12} aria-hidden="true"/> {t('team.badge.leader')}</span>:null}
+     {m.kind==='PLANNED'?<small className="sub tp-hire">{[nodes.get(m.parent)?.type==='TEAM'?nodes.get(m.parent).name:null,m.city,m.startDate?t('team.row.start',{date:dmyFromIso(m.startDate)}):null,m.probationEnd?t('team.row.probation',{date:dmyFromIso(m.probationEnd)}):null].filter(Boolean).join(' · ')}</small>:null}</span>
     <span className="tp-col">{m.grade?t('grade.'+m.grade):<span className="na">{t('team.noGrade')}</span>}</span>
     <span className="tp-col">{coName(m.companyId)}</span>
     <span className="tp-col tp-months" title={m.kind==='PLANNED'?t('team.joins',{date:date(m.expectedJoining)}):undefined}>{t('team.months',{m:m.effectiveMonths})}</span>

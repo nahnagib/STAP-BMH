@@ -72,7 +72,7 @@ test('step 3: the Director sees B2C split into TEKA-B2C and MAJAL-B2C, plans the
  const steps=stepperFor('Director',{status:sum.cycle.status,published:true,targetShown:true});
  assert.equal(homeFor('Director',{status:sum.cycle.status,steps,home:h}).primary.to,'team','Home: one button, "Plan my team"');
  // My Team: add a planned hire, the four-item checklist is green, "My team is ready"
- await ok(W.post('workforce/hires',{title:'Showroom seller',parent:N.samar.id,grade:'Senior',joiningDate:'2027-03-15'},S.Mohamed),'hire');
+ await ok(W.post('workforce/hires',{city:'Benghazi',title:'Showroom seller',parent:N.samar.id,grade:'Senior',joiningDate:'2027-03-15'},S.Mohamed),'hire');
  const ch=(await ok(W.get('workforce',S.Mohamed),'workforce')).channels[0];
  assert.deepEqual(ch.checklist.map(x=>[x.key,x.ok]),[['placed',true],['hires',true],['leaders',true],['once',true]]);
  assert.equal(ch.members.find(m=>m.name==='Showroom seller').kind,'PLANNED');

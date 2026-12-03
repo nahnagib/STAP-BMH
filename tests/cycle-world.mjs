@@ -50,7 +50,7 @@ export async function cycleWorld({launch=true}={}){
 // Workforce gate for both directors (with one planned hire in Samar's team).
 export async function completeWorkforce(W){
  const {S}=W,team=await W.team('MJ-BEN-BC-01');
- await ok(W.post('workforce/hires',{title:'Showroom seller',parent:team.id,grade:'Senior',joiningDate:'2027-03-15'},S.Mohamed),'hire');
+ await ok(W.post('workforce/hires',{city:'Benghazi',title:'Showroom seller',parent:team.id,grade:'Senior',joiningDate:'2027-03-15'},S.Mohamed),'hire');
  await ok(W.post('workforce/complete',{},S.Mohamed),'complete B2C');
  return ok(W.post('workforce/complete',{},S.Mustapha),'complete B2B');
 }

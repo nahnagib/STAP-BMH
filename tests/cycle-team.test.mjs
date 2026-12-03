@@ -20,7 +20,7 @@ test('a clean channel: four green items in the order the page shows them', async
 });
 
 test('new hire and new team through the page\'s actions; months and strength come from the server', async()=>{
- await ok(W.post('workforce/hires',{title:'Showroom seller',parent:N.samar.id,grade:'Senior',joiningDate:'2027-03-15'},S.Mohamed),'hire');
+ await ok(W.post('workforce/hires',{city:'Benghazi',title:'Showroom seller',parent:N.samar.id,grade:'Senior',joiningDate:'2027-03-15'},S.Mohamed),'hire');
  const h=(await wf()).members.find(m=>m.name==='Showroom seller');
  assert.equal(h.kind,'PLANNED');assert.ok(h.effectiveMonths>0&&h.effectiveMonths<12,'calculated, not typed');assert.ok(Number(h.strengthScore)>0);
  const co=W.cells.find(x=>x.company==='MAJAAL'&&x.channel==='B2C').companyId;

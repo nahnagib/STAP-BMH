@@ -42,9 +42,9 @@ test('launch: blocked until provisional data is accepted (D-09); then reference 
 });
 test('workforce: directors plan their own channel only; TLs come from the team; allocation is locked until both complete', async()=>{
  const team=await W.team('MJ-BEN-BC-01'),b2b=await W.team('MJ-EST-BB');
- {const r=await W.post('workforce/hires',{title:'x',parent:team.id,grade:'Senior',joiningDate:'2027-03-15'},S.Mustapha);assert.equal(r.status,403,JSON.stringify(r.body));}
- assert.equal((await W.post('workforce/hires',{title:'x',parent:b2b.id,grade:'Senior',joiningDate:'2027-03-15'},S.Mohamed)).status,403);
- assert.equal((await W.post('workforce/hires',{title:'x',parent:team.id,grade:'Lead',joiningDate:'2027-03-15'},S.Mohamed)).status,422);
+ {const r=await W.post('workforce/hires',{city:'Benghazi',title:'x',parent:team.id,grade:'Senior',joiningDate:'2027-03-15'},S.Mustapha);assert.equal(r.status,403,JSON.stringify(r.body));}
+ assert.equal((await W.post('workforce/hires',{city:'Benghazi',title:'x',parent:b2b.id,grade:'Senior',joiningDate:'2027-03-15'},S.Mohamed)).status,403);
+ assert.equal((await W.post('workforce/hires',{city:'Benghazi',title:'x',parent:team.id,grade:'Lead',joiningDate:'2027-03-15'},S.Mohamed)).status,422);
  const d=await W.director(42);
  const nt=await ok(W.post('workforce/teams',{name:'New Tika showroom',parent:d.id,companyId:W.cells.find(c=>c.company==='TIKA').companyId},S.Mohamed),'team');
  const samar=(await W.org()).find(n=>n.name==='Samar Elarebi');
@@ -57,7 +57,7 @@ test('workforce: directors plan their own channel only; TLs come from the team; 
  const r=await completeWorkforce(W);
  assert.equal(r.unlocked,true);
  const c=(await W.read()).cycle;assert.equal(c.status,'TARGET_ALLOCATION');
- assert.equal((await W.post('workforce/hires',{title:'late',parent:team.id,grade:'Mid',joiningDate:'2027-05-01'},S.Mohamed)).status,409);
+ assert.equal((await W.post('workforce/hires',{city:'Benghazi',title:'late',parent:team.id,grade:'Mid',joiningDate:'2027-05-01'},S.Mohamed)).status,409);
  const hire=wf.channels[0].members.length+1;
  const wf2=await ok(W.get('workforce',S.Mohamed),'workforce');assert.equal(wf2.channels[0].members.length,hire);
  const planned=wf2.channels[0].members.find(m=>m.kind==='PLANNED');
