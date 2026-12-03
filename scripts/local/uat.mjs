@@ -40,6 +40,9 @@ async function running(){try{const h=await (await fetch(`http://127.0.0.1:${UAT_
 async function start(){
  if(!await exists())throw Error(`No test instance database. Run npm run uat:copy first.`);
  if(await running()){console.log(`Test instance already running at http://127.0.0.1:${UAT_PORT}`);return;}
+ // D-131: the test instance's own demo stores (stap_uat_demo, stap_uat_demo_seed)
+ try{Object.assign(process.env,uatEnv());const {ensureDemo}=await import('../../lib/demo/seed.mjs'),{controlPool}=await import('../../lib/demo/store.mjs');try{await ensureDemo({appUser:'stap_app'});}finally{await controlPool().end().catch(()=>{});}}
+ catch(e){console.error('Demo store not ready (the test instance still starts): '+e.message);}
  fs.mkdirSync(path.dirname(logFile),{recursive:true});const out=fs.openSync(logFile,'a');
  const child=spawn(process.execPath,[path.join(root,'scripts','start.mjs')],{cwd:root,env:{...process.env,...uatEnv()},detached:true,stdio:['ignore',out,out],windowsHide:true});child.unref();
  for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,1000));const h=await running();if(h){console.log(`Test instance running at http://127.0.0.1:${UAT_PORT} (database ${h.database}, schema ${h.schema}). Log: ${logFile}`);return;}}

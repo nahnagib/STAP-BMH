@@ -33,7 +33,9 @@
     "uat:stop": "node --env-file-if-exists=.env scripts/local/uat.mjs stop",
     "uat:status": "node --env-file-if-exists=.env scripts/local/uat.mjs status",
     "test-plan": "node scripts/make-test-plan.mjs",
-    "local:reset-plan": "node --env-file-if-exists=.env scripts/local/with-env.mjs scripts/reset-cycle-plan.mjs"
+    "local:reset-plan": "node --env-file-if-exists=.env scripts/local/with-env.mjs scripts/reset-cycle-plan.mjs",
+    "demo:setup": "node --env-file-if-exists=.env scripts/demo-setup.mjs",
+    "local:demo-setup": "node --env-file-if-exists=.env scripts/local/with-env.mjs scripts/demo-setup.mjs"
   },
   "dependencies": {
     "@fontsource/cairo": "5.3.0",

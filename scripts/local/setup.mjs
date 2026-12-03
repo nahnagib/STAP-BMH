@@ -23,3 +23,10 @@ try{
  }
 }finally{await admin.end();}
 console.log(`Local PostgreSQL application and test databases are ready (schema ${version}).`);
+// D-131: the demo stores of the main instance (stap_demo, stap_demo_seed). A failure here never stops STAP from
+// starting: the live app does not depend on them; the demo stays closed until it works.
+try{
+ const {localEnv}=await import('./env.mjs');Object.assign(process.env,localEnv());
+ const {ensureDemo}=await import('../../lib/demo/seed.mjs'),{controlPool}=await import('../../lib/demo/store.mjs');
+ try{await ensureDemo({appUser:'stap_app'});}finally{await controlPool().end().catch(()=>{});}
+}catch(e){console.error('Demo store not ready (the live app is not affected): '+e.message);}

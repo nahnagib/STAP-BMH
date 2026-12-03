@@ -35,7 +35,8 @@ Stack: Next.js 16 + React 19, plain JavaScript ES modules (no TypeScript), Postg
 - Local DB + migrations (Docker): `npm run local:setup` (starts the Postgres container, creates `stap` and `stap_test`, migrates both)
 - Run the app: `..\Start STAP.cmd` / `npm run stap` (builds if needed, serves http://127.0.0.1:4310); stop: `..\Stop STAP.cmd` / `npm run stap:stop`
 - Dev server: `npm run dev` (Next dev on 127.0.0.1:4310 with the local environment)
-- Unit + integration tests: `npm test` (node:test, all `tests/*.test.mjs`, sequential, against `stap_test` only — it is emptied). Unit tests of `lib/engine/*` need no DB. One file: `npm test -- <part-of-file-name>` (e.g. `npm test -- engine`). Full suite ≈ 1 min.
+- Unit + integration tests: `npm test` (node:test, all `tests/*.test.mjs`, sequential, against `stap_test` only — it is emptied). Unit tests of `lib/engine/*` need no DB. One file: `npm test -- <part-of-file-name>` (e.g. `npm test -- engine`). Full suite ≈ 20–30 min (378 tests).
+- Safe test runs on this PC (low memory, see PROGRESS.md): the runner already runs one file at a time (`--test-concurrency=1`, i.e. 1 worker). Run the suite in foreground groups of about 10 files (`npm test -- <name> <name> …`), then the smoke test alone (`npm test -- smoke`, it starts a server on 4312); stop anything a group started before the next one.
 - E2E / smoke: the E2E acceptance scenario and the page smoke test are part of `npm test`; against a running server: `npm run smoke -- <url> <logins.json>`
 - Lint / typecheck: `npm run lint` (syntax check of all modules, D-39) + `npm run build` (compiles all client components)
 - Build: `npm run build` (builds into the free `.next-a`/`.next-b` slot; the running app keeps serving)
