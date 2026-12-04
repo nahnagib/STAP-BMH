@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {query} from '../lib/db.mjs';
 import {D,fixed,sum} from '../lib/engine/decimal.mjs';
-import {cycleWorld,completeWorkforce,allocateAll,submitLeaderless,ok} from './cycle-world.mjs';
+import {cycleWorld,completeWorkforce,allocateAll,submitLeaderless,ok,FULL_CHAIN} from './cycle-world.mjs';
 
 let W,S,N={};
 const node=async pred=>W.node(pred);
@@ -13,7 +13,7 @@ const submit=(id,s,extra={})=>W.submit(id,s,extra);
 const approve=(id,s,extra={})=>W.post(`scopes/${id}/approve`,extra,s);
 const status=async()=>(await W.read()).cycle.status;
 test.before(async()=>{
- W=await cycleWorld();S=W.S;await completeWorkforce(W);
+ W=await cycleWorld({chain:FULL_CHAIN});/* D-141: the three-step chain is the configured switch back */S=W.S;await completeWorkforce(W);
  N.b2b=await W.director(54);N.b2c=await W.director(42);
  N.muhaned=await node(n=>n.type==='MANAGER'&&n.responsible===53);N.marwan=await node(n=>n.type==='MANAGER'&&n.responsible===37);N.ibrahim=await node(n=>n.type==='MANAGER'&&n.responsible===34);
  N.samarTeam=await W.team('MJ-BEN-BC-01');N.tlless=await W.team('TK-TRI-BC-01');N.own=await W.team('MJ-BEN-BC-05');

@@ -8,7 +8,7 @@ import {query} from '../lib/db.mjs';
 import {passwordHash} from '../lib/auth.mjs';
 import {D,fixed,sum,div} from '../lib/engine/decimal.mjs';
 import {currentMonth} from '../lib/cycle/targets.mjs';
-import {cycleWorld,completeWorkforce,allocateAll,submitLeaderless,ok,call} from './cycle-world.mjs';
+import {cycleWorld,completeWorkforce,allocateAll,submitLeaderless,ok,call,FULL_CHAIN} from './cycle-world.mjs';
 
 let W,S;
 // The Excel export through the API handler (binary body), as in cycle-split.test.mjs.
@@ -20,7 +20,7 @@ async function download(path,s){
 }
 const money=x=>fixed(typeof x==='bigint'?x:D(x),2);
 test.before(async()=>{
- W=await cycleWorld();S=W.S;await completeWorkforce(W);await allocateAll(W);
+ W=await cycleWorld({chain:FULL_CHAIN});/* D-141: the three-step chain is the configured switch back */S=W.S;await completeWorkforce(W);await allocateAll(W);
  const sub=(id,s)=>ok(W.submit(id,s),'submit'),app=(id,s)=>ok(W.post(`scopes/${id}/approve`,{},s),'approve');
  const team=await W.team('MJ-BEN-BC-01');await sub(team.id,S.Samar);await app(team.id,S.Mohamed);
  await submitLeaderless(W);

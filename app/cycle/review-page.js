@@ -122,7 +122,7 @@ function RequestBar({api,c,onGoRow,onDone,flash}){
   act.run(async()=>{await api(`cycles/${c.id}/scopes/${pf.node.id}/submit`,{method:'POST',data:{version:pf.scope.version,planVersion:pf.cycle.planVersion,referenceVersion:pf.cycle.referenceVersion,...(segs?{cells}:{})}});
    await load();onDone?.(t('rb.requested',{what}));});};
  const tone=bar.state==='ready'||bar.state==='sent'?'green':bar.state==='locked'?'muted':'amber';
- const who=x=>['Admin','CCO','CFO','CEO'].includes(x)?t('rb.who.'+x):x;
+ const who=x=>['Admin','CCO'].includes(x)?t('rb.who.'+x):x;
  const sentLine=bar.sent?.length&&bar.state!=='sent'?<p className="sub">{bar.sent.map(x=>t('rb.segSent',{cell:segName(x),who:x.waitingFor?who(x.waitingFor):t('seg.stage.'+x.status)})).join(' · ')}</p>:null;
  const Icon=bar.state==='sent'||bar.state==='ready'?CheckCircle2:AlertTriangle;
  return <div className={'rb-bar tone-'+tone} role="status" aria-live="polite" data-state={bar.state}>{ui}

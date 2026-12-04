@@ -1,7 +1,7 @@
 // Unit tests (no database): the allowed-transition tables (§19).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CYCLE,SCOPE,APPROVAL,canTransition,assertTransition,stageForCycle,nextStage,TransitionError} from '../lib/engine/workflow.mjs';
+import {CYCLE,SCOPE,APPROVAL,canTransition,assertTransition,stageForCycle,nextStage,TransitionError,SEGMENT,chainOf} from '../lib/engine/workflow.mjs';
 
 test('the cycle moves through the stages in order; skipping is rejected', ()=>{
  const happy=['DRAFT','ADMIN_SETUP','WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW','ADMIN_REVIEW','PENDING_CCO','PENDING_CFO','PENDING_CEO','FINALIZING','FINALIZED'];
@@ -9,7 +9,10 @@ test('the cycle moves through the stages in order; skipping is rejected', ()=>{
  assert.equal(canTransition(CYCLE,'ADMIN_SETUP','TARGET_ALLOCATION'),false);   // workforce gate cannot be skipped
  assert.equal(canTransition(CYCLE,'PENDING_CCO','PENDING_CEO'),false);         // CFO cannot be skipped
  assert.equal(canTransition(CYCLE,'ADMIN_REVIEW','PENDING_CFO'),false);
- assert.equal(canTransition(CYCLE,'PENDING_CFO','FINALIZING'),false);
+ // D-141: the last step of the configured chain finalises — the CCO by default (CCO → Finalised), CFO / CEO only when configured
+ assert.equal(canTransition(CYCLE,'PENDING_CCO','FINALIZING'),true);assert.equal(canTransition(SEGMENT,'PENDING_CCO','FINALIZED'),true);
+ assert.deepEqual(chainOf({}),['CCO']);assert.equal(nextStage('ADMIN',chainOf({})),'CCO');assert.equal(nextStage('CCO',chainOf({})),null,'the CCO is the final approver');
+ assert.equal(nextStage('CCO',['CCO','CFO','CEO']),'CFO');assert.equal(nextStage('CEO',['CCO','CFO','CEO']),null);assert.equal(nextStage('CFO',['CCO']),null,'not in the chain');
  assert.deepEqual(CYCLE.FINALIZED,[]);                                          // finalized is terminal
  assert.throws(()=>assertTransition(CYCLE,'Cycle','DRAFT','FINALIZED'),TransitionError);
 });

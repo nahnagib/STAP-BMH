@@ -2,10 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {query} from '../lib/db.mjs';
-import {cycleWorld,completeWorkforce,allocateAll,submitLeaderless,ok,call} from './cycle-world.mjs';
+import {cycleWorld,completeWorkforce,allocateAll,submitLeaderless,ok,call,FULL_CHAIN} from './cycle-world.mjs';
 
 let W,S,cell,b2c,team;
-test.before(async()=>{W=await cycleWorld();S=W.S;cell=W.cell('MAJAAL','B2C');b2c=await W.director(42);team=await W.team('MJ-BEN-BC-01');});
+test.before(async()=>{W=await cycleWorld({chain:FULL_CHAIN});/* D-141: the three-step chain is the configured switch back */S=W.S;cell=W.cell('MAJAAL','B2C');b2c=await W.director(42);team=await W.team('MJ-BEN-BC-01');});
 
 test('the workforce gate cannot be bypassed: no allocation before every director completed it', async()=>{
  const t=await W.table(b2c.id,cell,S.Mohamed);

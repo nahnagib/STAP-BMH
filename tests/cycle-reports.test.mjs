@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {query} from '../lib/db.mjs';
 import {passwordHash} from '../lib/auth.mjs';
 import {D,fixed,sum} from '../lib/engine/decimal.mjs';
-import {cycleWorld,completeWorkforce,allocateAll,submitLeaderless,ok,call} from './cycle-world.mjs';
+import {cycleWorld,completeWorkforce,allocateAll,submitLeaderless,ok,call,FULL_CHAIN} from './cycle-world.mjs';
 
 let W,S;
 // Bottom-up approvals and the executive chain, quickly.
@@ -18,7 +18,7 @@ await sub((await W.director(54)).id,S.Mustapha);await sub((await W.director(42))
  await ok(W.post('gate',{},S.Admin),'gate');for(const r of ['CCO','CFO','CEO'])await ok(W.post('executive/approve',{},S[r]),r);
 }
 test.before(async()=>{
- W=await cycleWorld();S=W.S;await completeWorkforce(W);await allocateAll(W);
+ W=await cycleWorld({chain:FULL_CHAIN});/* D-141: the three-step chain is the configured switch back */S=W.S;await completeWorkforce(W);await allocateAll(W);
  assert.equal((await ok(W.get('monthly',S.Admin),'before')).finalized,false);
  await finalize();
  // a salesperson login for Abdurrahman (7)

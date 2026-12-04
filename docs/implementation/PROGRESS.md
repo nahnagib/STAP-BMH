@@ -362,5 +362,7 @@ Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test 
 
 ## Reviews cleanup, acting roles, auto-approval, redirects, Home, CCO final approver, CCO interface (REVIEWS_CCO prompt, 2026-12-04) — in progress
 - Start: tree clean at c135203. Read-only check: live `stap` (2027-Test, ORGANIZATIONAL_REVIEW) has 2 segments PENDING_CCO, none PENDING_CFO/CEO, no pending CFO/CEO approvals; UAT `stap_uat` (older copy "2027 -  test") 1 FINALIZED + 1 AT_ADMIN. Nothing to move.
-- Plan (one commit per part group, prompt order): [ ] 1+2 Reviews warning bar + plan summary table · [ ] 3 acting-role split screen · [ ] 4 acting auto-approval (D-140) + green-tick bug · [ ] 5+6 redirect after Submit, Home landing · [ ] 7 CCO only final approver (D-141) · [ ] 8 CCO interface + total/part tokens.
-- Resume here: Part 1+2.
+- Plan (one commit per part group, prompt order): [x] 1+2 Reviews warning bar + plan summary table (f5aa656) · [x] 3 acting-role split screen (43803c7) · [x] 4 acting auto-approval (D-140, 1cf3ef6) + green-tick bug · [x] 5+6 redirect after Submit, Home landing (9586824) · [ ] 7 CCO only final approver (D-141) · [ ] 8 CCO interface + total/part tokens.
+- Tests so far: reviews-summary 5, acting-split-screen 2, acting-auto-approve 5, home-landing 4, cco-home 3 new; area groups 33 + 28 + 55 + 32 green; smoke 3/3; lint + build OK. ux-flow / cycle-setup-wizard menu expectations updated for Home first (Part 6 changes the menus).
+- Decision D-142 (to record with Part 7): the Admin's Home = the Control Tower with the group boxes on top (keeps the Admin menu at 5 items).
+- Resume here: Part 7 (CCO only final approver: config approvalChain, engine SEGMENT PENDING_CCO → FINALIZED, remove CFO/CEO from UI/tests, CFO/CEO read-only).

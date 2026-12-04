@@ -1,6 +1,6 @@
 // The demo inside (DEMO_PROMPT Part 3, D-133): one visitor plays the whole chain on the demo seed with the role
 // switcher — Admin setup → workforce → splits → a short split refused on Submit → submit up → a Director sends a plan
-// back → Admin gate → CCO → the CFO returns a plan → redo → CEO → monthly targets. The guided steps tick from the
+// back → Admin gate → the CCO returns a plan → redo → the CCO's final approval (D-141) → monthly targets. The guided steps tick from the
 // sandbox's real workflow state (never from clicks), the switcher gives exactly the chosen user's scope, exports
 // carry the DEMO watermark and file name, and the live database is unchanged by the whole run.
 import test from 'node:test';
@@ -68,7 +68,7 @@ test.after(async()=>{await cleanupSandboxes({all:true});await controlPool().end(
 
 test('the role switcher lists every demo user by role group and refuses a user or role that is not in the demo',async()=>{
  const groups=await okd(demoCall('users',{s:V}),'users');
- assert.deepEqual(groups.map(g=>g.key),['admin','directors','seniorManagers','managers','salespeople','cco','cfo','ceo']);
+ assert.deepEqual(groups.map(g=>g.key),['admin','directors','seniorManagers','managers','salespeople','cco'],'D-141: no CFO / CEO in the approval demo');
  assert.equal(groups.find(g=>g.key==='salespeople').users.length,19);
  assert.equal((await demoCall('switch',{method:'POST',s:V,data:{userId:users.find(u=>u.role==='CEO').id,role:'Admin'}})).status,422,'a role the user does not have');
  assert.equal((await demoCall('switch',{method:'POST',s:V,data:{userId:'00000000-0000-0000-0000-000000000000',role:'Admin'}})).status,422);
@@ -114,22 +114,19 @@ test('the whole chain in one demo: each guided step ticks only when the real wor
  for(const d of org.filter(n=>n.type==='DIRECTOR')){await as('Director',d.responsible);await must(submit(d.id),'director submits '+d.name);}
  assert.equal((await get('')).cycle.status,'ADMIN_REVIEW');
  assert.equal((await steps())[6],false,'step 7 waits for the Admin gate');
- // 7 Admin gate, 8 CCO → the CFO returns Omar's plan → Admin sends it back → redo → CCO → CFO → CEO
+ // 7 Admin gate, 8 the CCO returns Omar's plan → Admin sends it back → redo → the CCO's final approval (D-141)
  await as('Admin');await must(post('gate',{idempotencyKey:'demo-gate-1'}),'gate');
  assert.equal((await steps())[6],true);
- await as('CCO');await must(post('executive/approve',{idempotencyKey:'demo-cco-1'}),'cco');
- await as('CFO');const o=await get('approve');const sc=o.scopes.find(x=>x.id===sm.id);assert.ok(sc,'the CFO sees the plan');
- await must(post('return',{node:sc.id,version:sc.version,comment:'Demo: lower Majaal B2B'}),'cfo returns');
+ await as('CCO');const o=await get('approve');const sc=o.scopes.find(x=>x.id===sm.id);assert.ok(sc,'the CCO sees the plan');
+ await must(post('return',{node:sc.id,version:sc.version,comment:'Demo: lower Majaal B2B'}),'cco returns');
  await as('Admin');const tw=await get('tower');const tsc=tw.scopes.find(x=>x.id===sm.id);
  await must(post('return',{node:tsc.id,version:tsc.version,comment:'Demo: lower Majaal B2B'}),'admin sends back to the owner');
- await as(...owner(sm));await must(submit(sm.id),'resubmit after the CFO');
+ await as(...owner(sm));await must(submit(sm.id),'resubmit after the CCO');
  await as(...owner(byId().get(sm.parent)));await must(post(`scopes/${sm.id}/approve`),'approve again');
  await must(submit(sm.parent),'director submits again');
  await as('Admin');await must(post('gate',{idempotencyKey:'demo-gate-2'}),'gate again');
- await as('CCO');await must(post('executive/approve',{idempotencyKey:'demo-cco-2'}),'cco again');
- await as('CFO');await must(post('executive/approve',{idempotencyKey:'demo-cfo-2'}),'cfo');
- assert.equal((await steps())[7],false,'step 8 waits for the CEO');
- await as('CEO');const f=await must(post('executive/approve',{idempotencyKey:'demo-ceo-2'}),'ceo');assert.equal(f.status,'FINALIZED');
+ assert.equal((await steps())[7],false,'step 8 waits for the CCO');
+ await as('CCO');const f=await must(post('executive/approve',{idempotencyKey:'demo-cco-2'}),'cco: final approval');assert.equal(f.status,'FINALIZED');
  // 9 monthly targets published
  assert.deepEqual(await steps(),[true,true,true,true,true,true,true,true,true]);
  assert.deepEqual(await fingerprint(liveUrl()),liveBefore,'the live database, plan versions and audit trail are unchanged by the whole demo run');

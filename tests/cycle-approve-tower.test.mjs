@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {query} from '../lib/db.mjs';
 import {tileText,problemsByOwner,gateReasons,execSteps,problemsOfTile,menuTarget} from '../lib/ux/flow.mjs';
-import {cycleWorld,completeWorkforce,allocateAll,submitLeaderless,ok} from './cycle-world.mjs';
+import {cycleWorld,completeWorkforce,allocateAll,submitLeaderless,ok,FULL_CHAIN} from './cycle-world.mjs';
 
 let W,S,N={};
 const overview=s=>ok(W.get('approve',s),'approve overview');
@@ -16,7 +16,7 @@ const status=async()=>(await W.read()).cycle.status;
 const tileOf=(o,co,ch)=>o.tiles.find(x=>x.company===co&&x.channel===ch);
 
 test.before(async()=>{
- W=await cycleWorld();S=W.S;await completeWorkforce(W);
+ W=await cycleWorld({chain:FULL_CHAIN});/* D-141: the three-step chain is the configured switch back */S=W.S;await completeWorkforce(W);
  N.b2b=await W.director(54);N.b2c=await W.director(42);N.samar=await W.team('MJ-BEN-BC-01');
  N.muhaned=await W.node(n=>n.type==='MANAGER'&&n.responsible===53);N.marwan=await W.node(n=>n.type==='MANAGER'&&n.responsible===37);N.ibrahim=await W.node(n=>n.type==='MANAGER'&&n.responsible===34);
  await allocateAll(W);

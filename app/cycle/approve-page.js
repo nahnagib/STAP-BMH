@@ -24,7 +24,7 @@ export default function ApprovePage({api,data,session,onChange}){
  const name=s=>`${company(s.company)} ${s.channel}`,pct=v=>v===null||v===undefined?'—':`${Number(v)>0?'+':''}${num(v,1)}%`;
  const stage=o.stage,mine=o.segments.filter(s=>s.canApprove),fin=o.cycle.status==='FINALIZED';
  const approveAll=async()=>{if(!mine.length)return;
-  if(await confirm({title:t('seg.ap.approveAll'),message:`${t('seg.ap.confirmAll',{stage:t('stage.'+stage)})} ${mine.map(name).join(' · ')}`,confirmLabel:stage==='CEO'?t('seg.ap.approveFinal'):t('seg.ap.approveAll')}))
+  if(await confirm({title:t('seg.ap.approveAll'),message:`${t('seg.ap.confirmAll',{stage:t('stage.'+stage)})} ${mine.map(name).join(' · ')}`,confirmLabel:(c.approvalChain||['CCO']).at(-1)===stage?t('seg.ap.approveFinal'):t('seg.ap.approveAll')}))
    act.run(async()=>{await api(`cycles/${c.id}/segments/approve`,{method:'POST',data:{cells:mine.map(s=>s.cell),idempotencyKey:key()}});reload();},t('seg.ap.approved',{cells:mine.map(name).join(', ')}));};
  if(pick&&o.segments.some(s=>s.cell===pick))return <section className="rv-page ap-page"><SegmentView key={pick} api={api} c={c} session={session} cell={pick} crumb={t('seg.crumbAp')} onBack={()=>{setPick(null);reload();}} onDone={reload}/></section>;
  return <section className="rv-page ap-page">{ui}

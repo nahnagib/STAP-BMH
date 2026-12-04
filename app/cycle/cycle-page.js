@@ -19,10 +19,10 @@ import TeamTab from './team-tab.js';
 import SubmitTab from './submit-tab.js';
 import {MonthlyTargets,MyTarget} from './targets-page.js';
 import GroupHome from './group-home.js';
-import {stepperFor,menuTarget,targetShownOf,FIELD_ROLES,ADMIN_ADVANCED_TABS,CYCLE_TABS,tabFor} from '../../lib/ux/flow.mjs';
+import {stepsOf,stepperFor,menuTarget,targetShownOf,FIELD_ROLES,ADMIN_ADVANCED_TABS,CYCLE_TABS,tabFor} from '../../lib/ux/flow.mjs';
 import './cycle.css';
 
-const STEPS=['ADMIN_SETUP','WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW','ADMIN_REVIEW','PENDING_CCO','PENDING_CFO','PENDING_CEO','FINALIZED'];
+
 export const TABS_BY_ROLE=CYCLE_TABS;   // D-95: lib/ux/flow.mjs (tested)
 // What the acting role should do next at this stage (always shown under the stepper).
 function nextStep(t,role,status,segments=null){
@@ -30,10 +30,10 @@ function nextStep(t,role,status,segments=null){
  // D-115: segments move on their own — what waits for me is per segment, not the plan status
  const at=st=>segments?.find(x=>x.status===st)?.n||0;
  if(role==='Admin'&&at('AT_ADMIN'))return t('next.admin.segments',{n:at('AT_ADMIN')});
- if(['CCO','CFO','CEO'].includes(role)&&at('PENDING_'+role))return t('next.exec.segments',{n:at('PENDING_'+role)});
+ if(role==='CCO'&&at('PENDING_CCO'))return t('next.exec.segments',{n:at('PENDING_'+role)});
  if(status==='FINALIZED')return role==='Salesperson'?t('next.seller.FINALIZED'):t('next.FINALIZED');
  const k=role==='Admin'?`next.admin.${status}`:role==='Director'&&status==='WORKFORCE_PLANNING'?'next.director.WORKFORCE_PLANNING'
-  :['Director','Sales Manager','Team Leader'].includes(role)?`next.owner.${status}`:['CCO','CFO','CEO'].includes(role)&&status==='PENDING_'+role?'next.exec.mine':null;
+  :['Director','Sales Manager','Team Leader'].includes(role)?`next.owner.${status}`:role==='CCO'&&status==='PENDING_CCO'?'next.exec.mine':null;
  return k&&has(k)?t(k):t('next.wait',{status:t('status.'+status)});
 }
 export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAdminSetup}){
@@ -70,7 +70,7 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
  const refresh=x=>{if(x?.flash)setFlash(x.flash);if(x?.select){choose(x.select);setTab('wizard');}setNonce(n=>n+1);};
  const [newPlan,setNewPlan]=useState(false);
  if(!cycles)return <div className="cycle"><Notice error={act.error}/>{t('common.loading')}</div>;
- const c=data?.cycle,idx=c?STEPS.indexOf(c.status):-1;
+ const c=data?.cycle,STEPS=stepsOf(c?.approvalChain),idx=c?STEPS.indexOf(c.status):-1;
  const steps=c&&field?stepperFor(session.role,{status:c.status,published:c.targetPublished,scopeStatus:own?.status??null,workforceDone:c.workforceDone,channelOpen:c.channelOpen!==false,targetShown:targetShownOf(home),splitDone:!!own?.splitDone}):[];
  return <div className="cycle">
   <div className="pagehead"><div><h1>{t('app.cycle')}{c?<> · <bdi>{c.name}</bdi></>:''}</h1>

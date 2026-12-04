@@ -1,7 +1,7 @@
 'use client';
 // Pieces shared by Reviews (slice 6), Submit (slice 5), the executives' Approve page and the Admin's Control Tower
 // (slice 7, D-92): amounts (lydShort, exact lydPlain on hover), the "Send back" dialog with its required comment, the
-// compact approval timeline, the CCO → CFO → CEO line, the company × channel tiles and the problems grouped by the
+// compact approval timeline, the executive approval line (the configured chain, D-141), the company × channel tiles and the problems grouped by the
 // person who fixes them. Everything shown comes from the server; nothing is re-checked here.
 import {useEffect,useRef,useState} from 'react';
 import {CheckCircle2,AlertTriangle,XCircle,CornerUpLeft,Circle,MinusCircle} from 'lucide-react';
@@ -51,7 +51,7 @@ export function Timeline({items=[]}){
    {x.comment?<q className="ap-tl-comment"><bdi>{x.comment}</bdi></q>:null}</li>)}</ol></details>;
 }
 
-// CCO → CFO → CEO with names and dates.
+// The executive approval line (the configured chain, D-141) with names and dates.
 export function ExecLine({executive,status}){
  const {t,date}=useT(),steps=execSteps(executive,status);
  const icon={done:CheckCircle2,current:Circle,returned:CornerUpLeft,todo:MinusCircle};
@@ -125,7 +125,9 @@ export function SegmentView({api,c,session,cell,crumb,onBack,onDone}){
  const post=(path,data)=>api(`cycles/${c.id}/${path}`,{method:'POST',data:{idempotencyKey:crypto.randomUUID?crypto.randomUUID():String(Date.now()),...data}});
  const send=async()=>{if(await confirm({title:t('seg.send'),message:t('seg.send.confirm',{cell:name,amount:lydShort(s.total??s.target),cur}),confirmLabel:t('seg.send.yes')}))
   act.run(async()=>{await post('segments/send',{cells:[cell],versions:{[cell]:s.version}});await done(t('seg.sent',{cells:name}));});};
- const approve=async()=>{const ceo=session.role==='CEO';if(await confirm({title:ceo?t('seg.ap.approveFinal'):t('seg.ap.approve'),message:t(ceo?'seg.ap.confirm.ceo':'seg.ap.confirm',{cell:name,stage:t('stage.'+session.role)}),confirmLabel:ceo?t('seg.ap.approveFinal'):t('seg.ap.approve')}))
+ // D-141: the last step of the approval chain (the CCO by default) is the final approval
+ const isFinal=(c.approvalChain||['CCO']).at(-1)===session.role;
+ const approve=async()=>{const ceo=isFinal;if(await confirm({title:ceo?t('seg.ap.approveFinal'):t('seg.ap.approve'),message:t(ceo?'seg.ap.confirm.final':'seg.ap.confirm',{cell:name,stage:t('stage.'+session.role)}),confirmLabel:ceo?t('seg.ap.approveFinal'):t('seg.ap.approve')}))
   act.run(async()=>{await post('segments/approve',{cells:[cell]});await done(t('seg.ap.approved',{cells:name}));});};
  const sendDlg=comment=>{const d=dlg;setDlg(null);act.run(async()=>{
   if(d.kind==='return')await post('segments/return',{cell,comment});else await post('return',{node:s.director.id,cell,comment});
@@ -160,7 +162,7 @@ export function SegmentView({api,c,session,cell,crumb,onBack,onDone}){
     <span aria-describedby={s.ready?undefined:'seg-why'}><button className="primary" disabled={!s.ready||act.busy} onClick={send}>{t('seg.send')}</button></span>
     {s.canSendBack&&s.director?<button className="danger" disabled={act.busy} onClick={()=>setDlg({kind:'back',name:owner})}>{t('seg.sendBackTo',{name:owner})}</button>:null}</>:null}
    {s.canReturn?<button className="danger" disabled={act.busy} onClick={()=>setDlg({kind:'return',name:role('Admin')})}>{t('seg.ap.return')}</button>:null}
-   {s.canReturn?<span title={s.canApprove?undefined:t('ap.why.'+(s.approveWhy||'NOT_YOUR_TURN'))}><button className="primary" disabled={!s.canApprove||act.busy} onClick={approve}>{session.role==='CEO'?t('seg.ap.approveFinal'):t('seg.ap.approve')}</button></span>:null}
+   {s.canReturn?<span title={s.canApprove?undefined:t('ap.why.'+(s.approveWhy||'NOT_YOUR_TURN'))}><button className="primary" disabled={!s.canApprove||act.busy} onClick={approve}>{isFinal?t('seg.ap.approveFinal'):t('seg.ap.approve')}</button></span>:null}
   </div>
   <section className="rv-grid"><h3>{t('seg.rows')}</h3>
    {s.director?<SplitScreen key={cell+'|'+s.version} api={api} cycleId={c.id} session={session} start={s.director.id} cell={cell} readOnly/>:<p className="sub">{t('common.na')}</p>}</section>

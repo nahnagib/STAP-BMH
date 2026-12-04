@@ -21,7 +21,7 @@ Targets are typed in **volume** (UNIT). Under each number you see what it is wor
 ## Starting
 1. Press **Start the demo**. You get your own copy and begin as the Admin at step 1.
 2. A striped orange bar stays at the top of every page. It means you are in the demo.
-3. In the bar, **Play as** lets you become anyone: the Admin, a Director, a Senior Manager, a Manager, a salesperson, the CCO, the CFO or the CEO. Each person sees only what they would see in the real app.
+3. In the bar, **Play as** lets you become anyone: the Admin, a Director, a Senior Manager, a Manager, a salesperson or the CCO. Each person sees only what they would see in the real app.
 4. **Steps** opens the list of the 9 steps. A step gets a tick by itself when the demo plan really reaches it. **Take me there** switches you to the right person and opens the right page.
 
 ## The 9 steps
@@ -34,7 +34,7 @@ Targets are typed in **volume** (UNIT). Under each number you see what it is wor
 | 5 | **Request approval** when the split adds up: a Manager on the Request approval page, a Senior Manager or Director in **Reviews** (the box under the list) | each level, from the bottom up |
 | 6 | **Reviews**: each person and segment with what you gave them and where it stands. Approve, or send back with a comment | the person above |
 | 7 | Admin gate: check everything and send it on | Admin |
-| 8 | Approve in order | CCO, then CFO, then CEO |
+| 8 | Final approval | CCO |
 | 9 | See the monthly targets, and My Target | a Director, then a salesperson |
 
 ## Try this
@@ -42,8 +42,8 @@ Targets are typed in **volume** (UNIT). Under each number you see what it is wor
 - **Split the rest equally:** type a few numbers, then press it to spread what is left over the other rows.
 - **Send back:** as a Director, open Reviews and send a team back with a comment. The approvals above it are cancelled until approval is requested again.
 - **One segment at a time:** as a Director, request approval for one segment while the other still waits for its team.
-- **CFO return:** as the CFO, send one plan back. It goes to the Admin with your comment, and the Admin sends it on to the right owner.
-- **CEO approval:** when the CEO approves, the monthly targets appear for everyone.
+- **CCO return:** as the CCO, send one plan back. It goes to the Admin with your comment, and the Admin sends it on to the right owner.
+- **Final approval:** when the CCO approves, the targets are locked and the monthly targets appear for everyone.
 - **Print:** print the monthly targets as PDF. Every page is marked "DEMO — not official".
 
 ## Starting again or leaving

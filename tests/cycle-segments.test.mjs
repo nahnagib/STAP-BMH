@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import {query} from '../lib/db.mjs';
 import {SEGMENT,canTransition,cycleStatusOf} from '../lib/engine/workflow.mjs';
 import {en,ar} from '../lib/i18n/messages.mjs';
-import {cycleWorld,completeWorkforce,allocateAll,submitLeaderless,ok} from './cycle-world.mjs';
+import {cycleWorld,completeWorkforce,allocateAll,submitLeaderless,ok,FULL_CHAIN} from './cycle-world.mjs';
 
 let W,S,N={},C={};
 const segs=async(s=S.Admin)=>(await ok(W.get('segments',s),'segments')).segments;
@@ -16,7 +16,7 @@ const seg=async(cell,s=S.Admin)=>(await segs(s)).find(x=>x.cell===cell);
 const status=async()=>(await W.read()).cycle.status;
 
 test.before(async()=>{
- W=await cycleWorld();S=W.S;await completeWorkforce(W);
+ W=await cycleWorld({chain:FULL_CHAIN});/* D-141: the three-step chain is the configured switch back */S=W.S;await completeWorkforce(W);
  N.b2b=await W.director(54);N.b2c=await W.director(42);N.samar=await W.team('MJ-BEN-BC-01');
  N.muhaned=await W.node(n=>n.type==='MANAGER'&&n.responsible===53);
  C.mjB2B=W.cell('MAJAAL','B2B');C.mjB2C=W.cell('MAJAAL','B2C');C.tkB2B=W.cell('TIKA','B2B');C.tkB2C=W.cell('TIKA','B2C');

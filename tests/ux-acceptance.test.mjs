@@ -151,19 +151,17 @@ test('step 6: the Director reviews, sees no problems and submits to the Admin', 
  assert.equal(await status(),'ADMIN_REVIEW');
 });
 
-test('step 7: the Admin gate is all green → CCO → CFO sends one plan back → right owner, approvals above redone', async()=>{
+test('step 7: the Admin gate is all green → the CCO (the final approver, D-141) sends one plan back → right owner, approvals above redone', async()=>{
  const tw=await ok(W.get('tower',S.Admin),'tower');
  assert.equal(tw.atGate,true);assert.equal(tw.gate.ok,true,JSON.stringify(tw.gate));assert.equal(tw.canPass,true);
  assert.ok(tw.gate.checks.every(c=>c.ok),'every gate check green');
  await ok(W.post('gate',{idempotencyKey:'acc-gate-1'},S.Admin),'gate passed');
  let o=await ok(W.get('approve',S.CCO),'approve CCO');
  assert.equal(o.tiles.length,4);assert.ok(o.tiles.every(x=>x.state==='green'),JSON.stringify(o.tiles));assert.equal(o.canApprove,true);
- await ok(W.post('executive/approve',{idempotencyKey:'acc-cco-1'},S.CCO),'CCO approves');
- o=await ok(W.get('approve',S.CFO),'approve CFO');
- assert.deepEqual(execSteps(o.executive,o.cycle.status).map(x=>x.state),['done','current','todo']);
+ assert.deepEqual(execSteps(o.executive,o.cycle.status).map(x=>[x.stage,x.state]),[['CCO','current']],'the CCO is the only executive step');
  const sc=o.scopes.find(x=>x.id===N.muhaned.id);assert.equal(sc.owner.employeeKey,53,'the owner of the plan is named');
- // D-114: the CFO returns the segment to the Admin, who sends it back to the person who made it
- await ok(W.post('return',{node:sc.id,version:sc.version,comment:'Majaal B2B East: please lower the East team'},S.CFO),'CFO returns to the Admin');
+ // D-114: the CCO returns the segment to the Admin, who sends it back to the person who made it
+ await ok(W.post('return',{node:sc.id,version:sc.version,comment:'Majaal B2B East: please lower the East team'},S.CCO),'CCO returns to the Admin');
  assert.equal(await status(),'ADMIN_REVIEW');
  const tsc=(await ok(W.get('tower',S.Admin),'tower')).scopes.find(x=>x.id===N.muhaned.id);
  await ok(W.post('return',{node:tsc.id,version:tsc.version,comment:'Majaal B2B East: please lower the East team'},S.Admin),'Admin sends back');
@@ -171,20 +169,19 @@ test('step 7: the Admin gate is all green → CCO → CFO sends one plan back �
  assert.equal((await scope(N.muhaned.id)).status,'RETURNED_FOR_REVISION','routed to the Senior Manager who made it');
  assert.equal((await scope(N.b2b.id)).status,'IN_PROGRESS','the director approval above is invalidated');
  assert.equal((await scope(N.b2c.id)).status,'SUBMITTED','the other channel keeps its approvals');
- o=await ok(W.get('approve',S.CEO),'approve CEO');assert.notEqual(o.executive[0].status,'APPROVED','the CCO approval is redone');
+ o=await ok(W.get('approve',S.CCO),'approve CCO');assert.notEqual(o.executive[0].status,'APPROVED','nothing approved by the CCO stays');
  assert.ok(JSON.stringify(await home(S.Muhaned)).includes('please lower the East team'),'the comment reaches Muhaned');
  assert.ok(!JSON.stringify(await home(S.Marwan)).includes('please lower the East team'),'and nobody else');
- // redo: resubmit → approve → director → gate → CCO → CFO
+ // redo: resubmit → approve → director → gate (the CCO approves in step 8)
  await ok(W.submit(N.muhaned.id,S.Muhaned),'resubmit');await ok(W.post(`scopes/${N.muhaned.id}/approve`,{},S.Mustapha),'re-approve');
  await ok(W.submit(N.b2b.id,S.Mustapha),'B2B again');assert.equal(await status(),'ADMIN_REVIEW');
  assert.equal((await ok(W.get('tower',S.Admin),'tower')).gate.ok,true);
  await ok(W.post('gate',{idempotencyKey:'acc-gate-2'},S.Admin),'gate again');
- await ok(W.post('executive/approve',{idempotencyKey:'acc-cco-2'},S.CCO),'CCO again');
- await ok(W.post('executive/approve',{idempotencyKey:'acc-cfo-2'},S.CFO),'CFO');
+ assert.equal((await W.post('executive/approve',{},S.CFO)).status,403,'the CFO is no longer an approver');
 });
 
-test('step 8: the CEO approves; monthly targets appear for everyone; the salesperson sees annual and monthly target', async()=>{
- const f=await ok(W.post('executive/approve',{idempotencyKey:'acc-ceo-1'},S.CEO),'CEO approves');assert.equal(f.status,'FINALIZED');
+test('step 8: the CCO approves (final); monthly targets appear for everyone; the salesperson sees annual and monthly target', async()=>{
+ const f=await ok(W.post('executive/approve',{idempotencyKey:'acc-cco-final'},S.CCO),'CCO approves: final');assert.equal(f.status,'FINALIZED');
  // a salesperson login (Abdurrahman, TEKA-B2C team without a leader)
  const u=(await query("INSERT INTO app_user(external_code,display_name,email) VALUES('T-ACC7','Abdurrahman Laayrij','abdurrahman.acc@test.local') RETURNING id")).rows[0];
  await query("INSERT INTO role_assignment(user_id,role,employee_key) VALUES($1,'Salesperson',7)",[u.id]);
