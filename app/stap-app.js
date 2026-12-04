@@ -20,7 +20,7 @@ import {AppShell,AuthLayout,useTheme} from './shell.js';
 import CyclePage from './cycle/cycle-page.js';
 import {AuditTab} from './cycle/reports-tabs.js';
 import {LocaleProvider,useT} from './i18n.js';
-import {menuFor,activeItem} from '../lib/ux/flow.mjs';
+import {menuFor,activeItem,landingFor} from '../lib/ux/flow.mjs';
 // The planning cycle is the planning workspace for every role (D-95: only the new pages are in the menus). The
 // executives also open Explore (reports). Everything else is the Admin's: Data, Users, Audit, and under Data ›
 // Advanced the details that have no other home yet, incl. the deprecated 2027 cascade (D-21, D-69).
@@ -76,9 +76,11 @@ export function StapApp({demo=false,onExit=null}){
    const k=details?.code?'err.'+details.code:null,said=k&&t(k,details)!==k?t(k,details):message;
    const e=new Error(said);e.details=details;e.status=res.status;throw e;}return res.json();
  },[session?.role,session?.csrf,t]);
+// REVIEWS_CCO Part 6: after login every role lands on Home; a deep link (?page= / ?review= / ?segment=) opens its page
+ const land=(role,search=typeof window==='undefined'?'':window.location.search)=>{const to=landingFor(role,search);setView(to.view);setCycleTab(to.tab??null);};
  useEffect(()=>{(async()=>{try{
   if(demo){const s=await api('session');setSession(s);setView(home(s.role));setCycleTab('wizard');}
-  else{const b=await api('bootstrap');setNeedsSetup(b.needsSetup);if(!b.needsSetup){const res=await request(apiUrl('session'));if(res.ok){const s=await res.json();setSession(s);setView(home(s.role));}}
+  else{const b=await api('bootstrap');setNeedsSetup(b.needsSetup);if(!b.needsSetup){const res=await request(apiUrl('session'));if(res.ok){const s=await res.json();setSession(s);land(s.role);}}
    // D-134: /demo sends here once the demo period is over
    if(new URLSearchParams(window.location.search).get('demo')==='ended')setMessage(t('demo.ended'));}
  }catch(e){setError(e.message);}setReady(true);})();},[]);
@@ -89,14 +91,14 @@ export function StapApp({demo=false,onExit=null}){
  const retry=async()=>{if(await reachable()){setOffline(false);setError('');setReload(k=>k+1);}};
  const banner=updated?<div className="offline-banner" role="alert"><span>{t('app.updated')}</span><button className="primary" onClick={()=>window.location.reload()}>{t('app.reload')}</button></div>:offline?<div className="offline-banner" role="alert"><span>Server not reachable — retrying every 5 seconds. If this stays, start STAP again (Start STAP.cmd).</span><button className="primary" onClick={retry}>Retry now</button></div>:null;
  async function run(fn){setBusy(true);setError('');setMessage('');try{await fn();}catch(e){setError(e.message);}finally{setBusy(false);}}
- const signIn=e=>{e.preventDefault();run(async()=>{await api(needsSetup?'setup':'login',{method:'POST',data:auth});const s=await (await request(apiUrl('session'))).json();setNeedsSetup(false);setSession(s);setAuth({name:'',email:'',password:''});setView(home(s.role));});};
+ const signIn=e=>{e.preventDefault();run(async()=>{await api(needsSetup?'setup':'login',{method:'POST',data:auth});const s=await (await request(apiUrl('session'))).json();setNeedsSetup(false);setSession(s);setAuth({name:'',email:'',password:''});land(s.role);});};
  const choosePassword=e=>{e.preventDefault();run(async()=>{if(pw.password!==pw.repeat)throw Error('The two new passwords are not the same.');await api('password',{method:'POST',data:{current:pw.current,password:pw.password}});setPw({current:'',password:'',repeat:''});setSession(await api('session'));setMessage('Your password is set. Use it from now on.');});};
  const logout=()=>run(async()=>{if(demo){await api('exit',{method:'POST',data:{}});onExit?.();return;}await api('logout',{method:'POST',data:{}});setSession(null);setFocus(null);});
  // demo role switcher / guided steps: the new user's session, then (optionally) the menu item of the step
  // the plan info (menu locks) is kept when the same person is chosen again: their page is not reloaded, so it would not come back
  const switched=(s,menuId)=>{const other=s.user.id!==session?.user?.id||s.role!==session?.role;setSession(s);setView(home(s.role));setCycleTab(null);if(other)setInfo(null);setFocus(null);setError('');
   const to=menuId?menuTarget(menuId):null;if(to){setView(to.view);if(to.tab)setCycleTab(to.tab);if(to.setupTab)setTab(to.setupTab);}};
- const changeRole=role=>run(async()=>{const s=await api('session',{role});setSession(s);setView(home(role));setCycleTab(null);setInfo(null);setFocus(null);});
+ const changeRole=role=>run(async()=>{const s=await api('session',{role});setSession(s);setInfo(null);setFocus(null);land(role,'');});
  const openNode=id=>{setFocus(id);setView('planning');};
  if(!ready)return <main className="auth"><div className="auth-inner"><div className="skeleton-stack"><div className="ps-skeleton" role="status" aria-label="Starting STAP" style={{height:220}}/></div></div></main>;
  if(!session&&demo)return <main className="auth"><div className="auth-inner">{error?<div className="notice error" role="alert">{error}</div>:<div className="ps-skeleton" style={{height:220}}/>}</div></main>;
@@ -110,7 +112,7 @@ export function StapApp({demo=false,onExit=null}){
  const go=id=>{const m=menu.find(x=>x.id===id);if(!m||m.locked)return;setView(m.view);if(m.tab)setCycleTab(m.tab);if(m.setupTab)setTab(m.setupTab);setError('');setFocus(null);};
  const tools=session.roles.length>1?<select aria-label="Acting business role" value={session.role} onChange={e=>changeRole(e.target.value)}>{session.roles.map(r=><option key={r} value={r}>{roleName(r)}</option>)}</select>:null;
  const dataTabs=demo?DATA_TABS.filter(([k])=>k!=='email'&&k!=='demo'):DATA_TABS;
- return <>{demo?<DemoBar api={api} session={session} onSwitched={switched} onExit={()=>onExit?.()}/>:null}<AppShell demo={demo} session={session} items={items} view={current} onNav={go} title={title} tools={tools} theme={theme} onTheme={toggleTheme} onLogout={logout} busy={busy}>
+ return <>{demo?<DemoBar api={api} session={session} onSwitched={switched} onExit={()=>onExit?.()}/>:null}<AppShell demo={demo} session={session} items={items} view={current} onNav={go} onHome={()=>go('home')} title={title} tools={tools} theme={theme} onTheme={toggleTheme} onLogout={logout} busy={busy}>
   {banner}{error?<div className="notice error" role="alert">{error}</div>:null}{message?<div className="notice" role="status">{message}</div>:null}
   <Fragment key={reload}>{v==='cycle'?<CyclePage key={session.user.id+session.role} api={api} session={session} tab={cycleTab} onTab={setCycleTab} onInfo={setInfo} onAdminSetup={t=>{setView('setup');setTab(t);}}/>
   :v==='planning'?<PlanningPage key={session.user.id+session.role} api={api} session={session} focus={focus} onFocus={setFocus}/>

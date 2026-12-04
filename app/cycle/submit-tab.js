@@ -51,7 +51,8 @@ export default function SubmitTab({api,data,session,onFix,onChange,embedded=fals
  const fixLabel=p=>p.fix?.page==='reviews'?t('submit.fix.review'):p.code==='CHILD_NOT_APPROVED'?t('submit.fix.open'):t('submit.fix');
  const submit=()=>act.run(async()=>{
   try{const r=await api(`cycles/${c.id}/scopes/${node}/submit`,{method:'POST',data:{version:pf.scope.version,planVersion:pf.cycle.planVersion,referenceVersion:pf.cycle.referenceVersion,...(segs?{cells:chosen}:{})}});
-   if(r.status==='PARTLY_SUBMITTED'){setPickSeg(null);act.setMessage(t('seg.submit.partly',{cells:r.segments.map(id=>{const x=segs.find(y=>y.cell===id);return x?`${company(x.company)} ${x.channel}`:id;}).join(', ')}));}else setDone(r);}
+   if(r.status==='PARTLY_SUBMITTED'){setPickSeg(null);act.setMessage(t('seg.submit.partly',{cells:r.segments.map(id=>{const x=segs.find(y=>y.cell===id);return x?`${company(x.company)} ${x.channel}`:id;}).join(', ')}));}else setDone(r);
+   onChange?.({flash:t('rb.requested',{what:pf.node.name})});return;}   // REVIEWS_CCO Part 5: the message at the top
   finally{await load();}
   onChange?.();});
  const reviewer=done?.reviewer||pf.reviewer;

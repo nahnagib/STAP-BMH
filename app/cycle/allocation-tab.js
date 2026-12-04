@@ -11,7 +11,7 @@ import {FIELD_ROLES} from '../../lib/ux/flow.mjs';
 export default function AllocationTab(props){
  // D-100: the field roles split on the new screen (one row per direct report, drill-down); the Admin's Data › Advanced
  // keeps the per-scope table
- if(FIELD_ROLES.includes(props.session.role))return <SplitScreen key={props.data.cycle.id+(props.focus?.scope||'')} api={props.api} cycleId={props.data.cycle.id} session={props.session} onGo={props.onGo} start={props.focus?.scope||null}/>;
+ if(FIELD_ROLES.includes(props.session.role))return <SplitScreen key={props.data.cycle.id+(props.focus?.scope||'')} api={props.api} cycleId={props.data.cycle.id} session={props.session} onGo={props.onGo} onSent={props.onSent} start={props.focus?.scope||null}/>;
  return <ScopeTables {...props}/>;
 }
 function ScopeTables({api,data,session,onTab,onGo,focus=null}){

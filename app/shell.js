@@ -35,7 +35,7 @@ export function useTheme(userId){
 const ICONS={home:Home,team:Users,split:Target,reviews:Inbox,monthly:CalendarRange,mytarget:Target,approve:CheckCircle2,explore:TrendingUp,tower:Gauge,data:Database,users:UserCog,audit:History,cycle:CalendarRange,teams:Building2,reports:TrendingUp,setup:Settings,planning:Archive,inbox:Inbox,activity:History,performance:TrendingUp,holding:Building2,legacy:Archive};
 // An item is [id, label] or [id, label, {locked, reason}]: a step that is not open yet stays visible, greyed, with why (D-84).
 function NavItems({items,view,onNav}){return items.map(([id,label,x={}])=>{const Icon=ICONS[id]||Target,locked=!!x.locked;return <button key={id} type="button" className={'rail-item'+(view===id?' active':'')+(locked?' locked':'')} aria-current={view===id?'page':undefined} aria-disabled={locked||undefined} title={locked?`${label}: ${x.reason}`:label} aria-label={locked?`${label}. ${x.reason}`:label} onClick={()=>{if(!locked)onNav(id);}}><Icon size={20} aria-hidden="true"/><span className="rail-label rail-text"><span>{label}</span>{locked?<small className="rail-reason">{x.reason}</small>:null}</span></button>;});}
-export function AppShell({demo=false,session,items,view,onNav,title,tools,theme,onTheme,onLogout,busy,children}){
+export function AppShell({demo=false,session,items,view,onNav,onHome,title,tools,theme,onTheme,onLogout,busy,children}){
  const {t,role:roleName}=useT();
  const [drawer,setDrawer]=useState(false),[build,setBuild]=useState(null);
  // D-97/D-99: every user sees which version runs in the sidebar footer (package version, commit, build time; "+" = built from uncommitted code)
@@ -48,11 +48,11 @@ export function AppShell({demo=false,session,items,view,onNav,title,tools,theme,
  return <>
   <a className="skip" href="#main">{t('shell.skip')}</a>
   <div className="app">
-   <aside className="sidebar"><Brand inverse/><div className="nav-section-label">{t('shell.workspace')}</div><nav className="nav" aria-label="Application views"><NavItems items={items} view={view} onNav={navigate}/></nav><div className="sidebar-foot"><span className="connection-dot"/> Local workspace<p>{t('shell.company')}<br/>{t('shell.tagline')}</p>{build?<p className="build-version" data-testid="build-version">{build.commit?t('shell.version',{v:build.version,commit:build.commit+(build.changed?' +':''),built:new Date(build.builtAt).toLocaleString()}):t('shell.versionUnknown')}</p>:null}</div></aside>
+   <aside className="sidebar">{onHome&&items.some(i=>i[0]==='home')?<button type="button" className="brand-home" onClick={()=>navigate('home')} aria-label={t('menu.home')}><Brand inverse/></button>:<Brand inverse/>}<div className="nav-section-label">{t('shell.workspace')}</div><nav className="nav" aria-label="Application views"><NavItems items={items} view={view} onNav={navigate}/></nav><div className="sidebar-foot"><span className="connection-dot"/> Local workspace<p>{t('shell.company')}<br/>{t('shell.tagline')}</p>{build?<p className="build-version" data-testid="build-version">{build.commit?t('shell.version',{v:build.version,commit:build.commit+(build.changed?' +':''),built:new Date(build.builtAt).toLocaleString()}):t('shell.versionUnknown')}</p>:null}</div></aside>
    <div className="app-main">
     <header className="app-header">
      <button type="button" className="icon-button menu-button" aria-label={t('shell.openNav')} onClick={()=>setDrawer(true)}><Menu size={18} aria-hidden="true"/></button>
-     <div className="header-mobile-logo"><Logo brand="bmh"/></div><div className="header-crumb">STAP <span>/</span></div>
+     <div className="header-mobile-logo">{onHome&&items.some(i=>i[0]==='home')?<button type="button" className="brand-home" onClick={()=>navigate('home')} aria-label={t('menu.home')}><Logo brand="bmh"/></button>:<Logo brand="bmh"/>}</div><div className="header-crumb">STAP <span>/</span></div>
      <div className="header-title">{title}</div>
      <div className="header-tools">
       {tools}

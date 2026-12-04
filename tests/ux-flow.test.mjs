@@ -20,8 +20,8 @@ test('menus follow the spec table, at most 5 items, Reviews only for people with
  assert.deepEqual(ids(menuFor('Team Leader',{...open,hasReviews:false})),['home','split','monthly']);
  assert.deepEqual(ids(menuFor('Salesperson',open)),['mytarget']);
  // D-95: the executives also open Monthly Targets (whole group)
- for(const r of ['CCO','CFO','CEO'])assert.deepEqual(ids(menuFor(r,open)),['approve','explore','monthly']);
- assert.deepEqual(ids(menuFor('Admin',open)),['setup','tower','data','users','audit']);
+ for(const r of ['CCO','CFO','CEO'])assert.deepEqual(ids(menuFor(r,open)),['home','approve','explore','monthly']);   // REVIEWS_CCO Part 6: Home first
+ assert.deepEqual(ids(menuFor('Admin',open)),['home','setup','data','users','audit']);   // the Admin's Home = the Control Tower
  for(const r of ['Director','Sales Manager','Team Leader','Salesperson','CCO','Admin'])assert.ok(menuFor(r,open).length<=5);
 });
 // D-95 (slice 10): the old pages are gone from every menu and tab list; only the new pages remain.
@@ -40,11 +40,11 @@ test('the menu and cycle tabs of each role contain only the new pages', ()=>{
   for(const k of CYCLE_TABS[role])assert.ok(menuTabs.includes(k)||k==='submit'||role==='Admin'&&(k==='monthly'||ADMIN_ADVANCED_TABS.includes(k)),`${role}: ${k} unreachable`);
  }
  // the executives no longer get the older secondary views (Reviews, matrix, allocation, dashboard, audit)
- for(const r of ['CCO','CFO','CEO'])assert.deepEqual(CYCLE_TABS[r],['approve','monthly']);
+ for(const r of ['CCO','CFO','CEO'])assert.deepEqual(CYCLE_TABS[r],['home','approve','monthly']);
  assert.ok(!ADMIN_ADVANCED_TABS.some(k=>['setup','matrix','reviews','audit'].includes(k)));
  // the Admin's pages that are not menu items highlight their owner
  const a=menuFor('Admin',{status:'FINALIZED'});
- assert.equal(activeItem(a,{view:'cycle',tab:'monthly',role:'Admin'}),'tower');
+ assert.equal(activeItem(a,{view:'cycle',tab:'monthly',role:'Admin'}),'home');
  for(const tab of ADMIN_ADVANCED_TABS)assert.equal(activeItem(a,{view:'cycle',tab,role:'Admin'}),'data');
  for(const view of ['planning','inbox','reports'])assert.equal(activeItem(a,{view,role:'Admin'}),'data');
  assert.equal(activeItem(a,{view:'setup',setupTab:'advanced',role:'Admin'}),'data');

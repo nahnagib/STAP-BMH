@@ -18,6 +18,7 @@ import HomeTab,{WaitingScreen} from './home-tab.js';
 import TeamTab from './team-tab.js';
 import SubmitTab from './submit-tab.js';
 import {MonthlyTargets,MyTarget} from './targets-page.js';
+import GroupHome from './group-home.js';
 import {stepperFor,menuTarget,targetShownOf,FIELD_ROLES,ADMIN_ADVANCED_TABS,CYCLE_TABS,tabFor} from '../../lib/ux/flow.mjs';
 import './cycle.css';
 
@@ -100,10 +101,12 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
    // D-86: the director's My Team; the Admin keeps the detailed page under Data › Advanced (D-95)
    :tab==='workforce'&&session.role==='Director'?<TeamTab api={api} data={data} session={session} onChange={refresh} onGo={go} focus={focusOn('team')}/>
    :tab==='workforce'?<WorkforceTab api={api} data={data} session={session} onChange={refresh}/>
-   :tab==='allocation'?<AllocationTab api={api} data={data} session={session} onTab={setTab} onGo={go} focus={focusOn('split')}/>
+   // REVIEWS_CCO Part 5: after Submit, step 3 "Review & request approval" (Reviews when plans come to me) with the message
+   :tab==='allocation'?<AllocationTab api={api} data={data} session={session} onTab={setTab} onGo={go} focus={focusOn('split')} onSent={x=>{setFlash(x.message);setFocus(null);setTab('submit');setNonce(n=>n+1);}}/>
    :tab==='submit'&&field?<SubmitTab api={api} data={data} session={session} onFix={fix} onChange={refresh}/>
    // D-91: field roles review problems first; the Admin and the executives use Control Tower / Approve (D-92, D-95)
    :tab==='reviews'&&field?<ReviewPage api={api} data={data} session={session} focus={focusOn('reviews')} onFix={fix} onChange={refresh}/>
+   :tab==='home'?<GroupHome api={api} data={data} session={session} onApprovals={()=>setTab('approve')} onOpenSegment={cell=>{try{const u=new URL(window.location.href);u.searchParams.set('segment',cell);window.history.pushState(null,'',u);}catch{}setTab('approve');}} onOpenSegments={()=>setTab('approve')}/>
    :tab==='approve'?<ApprovePage api={api} data={data} session={session} onChange={refresh}/>
    :tab==='tower'?<ControlTower api={api} data={data} session={session} onChange={refresh}/>
    :tab==='dashboard'&&field?<HomeTab api={api} data={data} session={session} steps={steps} home={home} onGo={go} onChange={refresh}/>

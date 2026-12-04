@@ -23,7 +23,7 @@ const guide=(over={},extra={})=>{
 
 test('wizard: six steps in the spec order; the Setup menu opens it', ()=>{
  assert.deepEqual(WIZARD_STEPS,['settings','history','references','seasonality','people','launch']);
- assert.deepEqual(menuFor('Admin').map(x=>x.id),['setup','tower','data','users','audit']);
+ assert.deepEqual(menuFor('Admin').map(x=>x.id),['home','setup','data','users','audit']);   // REVIEWS_CCO Part 6
  assert.deepEqual(menuTarget('setup'),{view:'cycle',tab:'wizard'});
 });
 test('wizard: a draft plan — only "Begin setup" is open, the rest is locked', ()=>{
