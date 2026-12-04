@@ -67,7 +67,8 @@ function Review({api,c,session,nodeId,onBack,onChange}){
   <div className={'rv-banner tone-'+st.tone} role="status">
    <div className="rv-banner-head"><Icon size={22} aria-hidden="true"/><div><h3>{head}</h3><p>{sub}</p></div>
     <span className="grow"/>
-    {r.canAct?<div className="rv-actions"><button className="danger" disabled={act.busy} onClick={()=>setDlg(true)}>{t('rv.sendBack')}</button>
+    {r.auto?<span className="rv-tag rv-auto">{t('rv.auto',{role:t(r.auto.role==='MANAGER'?'alloc.role.MANAGER':r.auto.role==='DIRECTOR'?'node.DIRECTOR':'alloc.role.TEAM_LEADER')})}</span>
+    :r.canAct?<div className="rv-actions"><button className="danger" disabled={act.busy} onClick={()=>setDlg(true)}>{t('rv.sendBack')}</button>
      <button className="primary" disabled={act.busy} onClick={approve}>{t('rv.approve')}</button></div>
      :!decided&&st.state!=='notSent'?<small className="sub">{['TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW'].includes(r.cycle.status)?t('rv.notYours'):t('rv.closed')}</small>:null}</div>
    {st.state==='sentBack'&&r.sentBack?.comment?<blockquote className="rv-comment"><bdi>{r.sentBack.comment}</bdi></blockquote>:null}
@@ -183,7 +184,7 @@ export default function ReviewPage({api,data,session,focus=null,onFix,onChange,f
     {th('status',t('rv.col.status'))}{th('since',t('rv.col.since'))}{th('problems',t('rv.col.problems'))}<th scope="col"><span className="sr-only">{t('rv.open')}</span></th></tr></thead>
    <tbody>{rows.map(({p,sg})=>{const id=`rv-${p.node}-${sg?.cell||''}`;return <tr key={id} id={id} className={(p.waiting?'waiting':'')+(hot===id?' rv-hot':'')}>
     <th scope="row"><button className="link" onClick={()=>setNode(p.node)}><bdi>{p.holder||p.name}</bdi></button>
-     {p.waiting?<span className="rv-tag">{t('rv.waitingYou')}</span>:null}{p.auto?<span className="rv-tag rv-auto">{t('rv.auto')}</span>:null}</th>
+     {p.waiting?<span className="rv-tag">{t('rv.waitingYou')}</span>:null}{p.auto?<span className="rv-tag rv-auto">{t('rv.auto',{role:t(p.auto.role==='MANAGER'?'alloc.role.MANAGER':p.auto.role==='DIRECTOR'?'node.DIRECTOR':'alloc.role.TEAM_LEADER')})}</span>:null}</th>
     <td>{sg?`${company(sg.company)} ${sg.channel}`:'—'}</td>
     <td className="n">{sg?qty(sg.given,sg.unit):dash}</td><td className="n">{sg?qty(sg.total,sg.unit):dash}</td>
     <td className={'n'+(sg?.off?' rv-off':'')}>{!sg||sg.total===null?dash:sg.off?qty(sg.difference,sg.unit):<span className="rv-ok" title={t('rv.x.within')}>✓</span>}</td>

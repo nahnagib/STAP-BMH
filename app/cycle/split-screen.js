@@ -83,7 +83,7 @@ function Hist({x,unit}){
 const seasonList=m=>Object.entries(m).map(([k,pcts])=>{const [child,cell]=k.split('|');return {child,cell,pcts:pcts===null?null:pcts.map(v=>v===''?'0':v)};});
 // readOnly (Reviews, split-redesign Part 6): the same screen without editing, Send or the draft; `marks` (reviewMarks of
 // the server's problems, node id → red | amber | path) colour the rows and add a "Problems only" filter.
-export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnly=false,marks=null,cell=null}){   // cell: one segment only (D-112)
+export default function SplitScreen({api,cycleId,session,onGo,onSent,start=null,readOnly=false,marks=null,cell=null}){   // cell: one segment only (D-112)
  const {t,num,company,grade,locale,date}=useT(),act=useAction(),rtl=locale==='ar';
  const [node,setNode]=useState(start),[d,setD]=useState(null),[draft,setDraft]=useState({}),[notes,setNotes]=useState({});
  const [q,setQ]=useState(''),[saving,setSaving]=useState(null),[trend,setTrend]=useState(null),[problemsOnly,setProblemsOnly]=useState(false);
@@ -163,7 +163,9 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
   catch(e){if(e.details?.code==='CONFIRM_OVERWRITE'){setAsk({changes:e.details.changes,segments:e.details.segments||[],acting});return;}if(e.details?.code==='ACT_FOR_MISSING'){setActAsk({nodes:e.details.nodes,confirm});return;}throw e;}
   setAsk(null);setActAsk(null);try{localStorage.removeItem(draftKey(v.id));}catch{}
   await load(v.id);
-  act.setMessage([t(r.kind==='RESEND'?'sv.resent':'sv.sent',{names:r.sentTo.join(rtl?'، ':', ')}),r.acting?.length?t('sv.act.done',{names:r.acting.map(x=>'\u2068'+x.name+'\u2069').join(rtl?'، ':', '),role:roleOf(r.acting[0].type)}):''].filter(Boolean).join(' '));});
+  const msg=[t(r.kind==='RESEND'?'sv.resent':'sv.sent',{names:r.sentTo.join(rtl?'، ':', ')}),r.acting?.length?t('sv.act.done',{names:r.acting.map(x=>'\u2068'+x.name+'\u2069').join(rtl?'، ':', '),role:roleOf(r.acting[0].type)}):'',
+   ...(r.autoApproved||[]).map(x=>t('sv.autoApproved',{role:roleOf(x.approverType)}))].filter(Boolean).join(' ');
+  act.setMessage(msg);onSent?.({message:msg,autoApproved:r.autoApproved||[],acting:r.acting||[]});});
  // Fill for me: the server's assist per cell, shown as a preview with the new balance before it is applied
  // MANUAL: clear the numbers and type them yourself (asks first when there are numbers already)
  const manual=async()=>{const any=d.rows.some(r=>d.cells.some(c=>r.cells[c.id]&&liveOf(r,c.id)!==null));
@@ -193,6 +195,9 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
    const keep=season;const x=await api(`cycles/${cycleId}/split/${v.id}`);setD(x);setSeasonDraft(null);setSeason(keep);},t('sv.season.saved',{name:r.name}));};
  const resetSeason=cell=>saveSeason(cell,null);
  const open=id=>{if(dirty){act.setError(t('sv.saveFirst'));return;}setNode(id);};
+ // D-140: change a plan I approved myself in an acting role — re-opened, it is auto-approved again on the next Submit
+ const reopen=async()=>{if(!await confirmDlg({title:t('sv.rb.reopen'),message:t('sv.rb.reopenConfirm',{name:v.name}),confirmLabel:t('sv.rb.reopen')}))return;
+  act.run(async()=>{await api(`cycles/${cycleId}/scopes/${v.id}/reopen-acting`,{method:'POST',data:{}});await load(v.id);},t('sv.rb.reopened'));};
  const levelOf=r=>r.grade?grade(r.grade):t('node.'+r.type);
  // D-103 / D-89: the role of a level by its type — a manager level is run by a Senior Manager, a team by a Manager
  function roleOf(type){return t(type==='DIRECTOR'?'node.DIRECTOR':type==='MANAGER'?'alloc.role.MANAGER':'alloc.role.TEAM_LEADER');}
@@ -214,6 +219,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
    {d.path.length>1?<nav className="sv-crumbs" aria-label={t('sv.crumbs')}><ol>{d.path.map((p,i)=><li key={p.id}>{i<d.path.length-1?<button type="button" className="link" onClick={()=>open(p.id)}><bdi>{p.name}</bdi></button>:<strong aria-current="page"><bdi>{p.name}</bdi></strong>}{p.acting?<small className="sub"> ({t('sv.actingAs',{role:roleOf(p.type)})})</small>:null}</li>)}</ol></nav>:null}
   </header>
   {acting?<div className="sv-rolebar" role="note"><strong>{t('sv.rb.as',{role:roleOf(acting.type),name:acting.name})}</strong> <span className="sub">({t('sv.rb.noOwner',{role:roleOf(acting.type)})})</span> {t('sv.rb.what')}
+   {!readOnly&&['APPROVED','SUBMITTED'].includes(v.status)?<button type="button" className="ghost small" disabled={act.busy} onClick={reopen}>{t('sv.rb.reopen')}</button>:null}
    {acting.own?<button type="button" className="ghost small" onClick={()=>open(acting.own.id)}>{t('sv.rb.back',{role:roleOf(acting.own.type)})}</button>:null}</div>:null}
   {hd.nothing?<div className="notice sv-nothing" role="status">{acting?t('sv.nothing.team'):t('sv.nothing')}</div>:null}
   {!v.mine?<div className="notice" role="status">{v.owner?t('sv.readOnly',{name:v.owner}):t('sv.readOnlyNobody')} · {t('sv.state.'+(v.sent?'SENT':d.rows.length&&d.bars.every(b=>b.status==='NOT_STARTED')?'NOT_OPENED':'WORKING'))}</div>:null}
