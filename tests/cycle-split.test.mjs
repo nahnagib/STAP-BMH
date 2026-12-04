@@ -92,7 +92,9 @@ test('Export to Excel: one sheet per scope and company-channel, totals = the ann
  assert.equal(rows[at('Plan')][1],(await W.read()).cycle.name);
  const totals=rows.filter(v=>v[0]==='Total');
  assert.equal(totals[0][1],100,'seasonality Total = 100.00');assert.equal(totals[0][2],'OK');
- assert.equal(totals[1][10],300000,'grid Total target value = annual');
+ assert.equal(rows[at('People')+1][9],'Target Value','SPLIT_CLEANUP Part 2: no Grade column, Target Value is the 10th column');
+ assert.ok(!rows[at('People')+1].includes('Grade'),'no Grade column in the export');
+ assert.equal(totals[1][9],300000,'grid Total target value = annual');
  assert.equal(totals[2][3],300000,'monthly Total = annual');
  assert.equal(typeof rows[at('Monthly split')+2][3],'number','numbers are numbers');
  const months=rows.slice(at('Monthly split')+2,at('Monthly split')+14).reduce((a,v)=>a+Math.round(v[3]*100),0);
