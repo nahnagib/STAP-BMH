@@ -16,3 +16,26 @@ Commits f5aa656 … c1baa3f on `feature/stap-2027`. No database migration (schem
 
 ## To bring the CFO and CEO back (only on the business's decision)
 Set `approvalChain` to `["CCO","CFO","CEO"]` in the plan's configuration (D-141). To turn acting auto-approval off: `autoApproveActingRoles: false` (D-140).
+
+## Done on 4310 (2026-12-04, 15:37 Libya time)
+- Before: build `66b0107` (+ uncommitted changes, later committed as 4097a5e / c135203), schema 027; plan **2027-Test** in Organisational review; segments **Majaal B2B, Tika B2B = With CCO (PENDING_CCO)**; scopes 7 approved · 1 submitted · 1 not started; approvals ADMIN approved 2 · CCO pending 2 · SCOPE approved 7; 20 allocations, 0 monthly targets, 586 audit events, 4 acting assignments. Cycle config stores no `approvalChain` / `autoApproveActingRoles` → the defaults apply (`["CCO"]`, `true`).
+- Backup: `C:\Users\Lenovo\AppData\Local\BMH\STAP\backups\STAP-main-2026-12-04T13-34-59-677Z.dump` (562,293 bytes); restored into a throwaway database: 69 tables, same counts as live; throwaway dropped.
+- After: build `bc9d867` (built 04/12/2026 15:34), schema 027 (no migration ran; 027 was applied at 10:49 that morning); the state above is identical.
+
+## Rollback (STAP stopped; ~1 min for the data, ~5 min for the rebuild)
+From `C:\Users\Lenovo\Desktop\STAP-APP\stap-local` in Git Bash:
+```
+npm run stap:stop
+# 1. the previous code (the build before this release = commit c135203)
+git switch -c rollback-before-reviews-cco c135203
+# 2. the data as it was before the update (only if data must go back too — this discards everything done since 15:35)
+export MSYS_NO_PATHCONV=1
+docker cp "C:/Users/Lenovo/AppData/Local/BMH/STAP/backups/STAP-main-2026-12-04T13-34-59-677Z.dump" bmh-stap-local-db-1:/tmp/rollback.dump
+docker exec bmh-stap-local-db-1 pg_restore --clean --if-exists -U stap_owner -d stap /tmp/rollback.dump
+# 3. start (it rebuilds c135203 first; no migration: the schema stays 027)
+npm run stap
+```
+Back to this release afterwards: `npm run stap:stop`, `git switch feature/stap-2027`, `npm run stap`.
+
+## A finalised segment cannot be returned
+After the CCO approves a segment it is **Finalised**: targets locked, monthly targets published. The workflow has no transition out of Finalised (nobody can return it, D-112/D-116). The only way back is the database restore above, which also undoes everything else done since the backup.
