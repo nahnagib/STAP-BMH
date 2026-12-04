@@ -10,7 +10,7 @@ import {useT} from '../i18n.js';
 import {Notice,useAction,ConfirmButton} from './common.js';
 import {Timeline} from './approval-bits.js';
 import {lydPlain,lydShort} from '../../lib/format.mjs';
-import {preflightItems,submitReadiness,submitState} from '../../lib/ux/flow.mjs';
+import {preflightItems,submitReadiness,submitState,teamMark} from '../../lib/ux/flow.mjs';
 
 const APPROVED=['APPROVED','LOCKED'];
 function Mark({ok}){
@@ -84,16 +84,19 @@ export default function SubmitTab({api,data,session,onFix,onChange,embedded=fals
    <ul>{(state==='approved'?[t('submit.approved.next')]:nextLines()).map((x,i)=><li key={i}>{x}</li>)}</ul>
   </div>:<>
    {/* D-113: with several segments their own list above is the checklist (only the ticked ones count) */}
-   <ol className="sb-list" hidden={!!segs}>{items.map(it=><li key={it.key} className={it.ok===true?'ok':it.ok===false?'bad':'pending'}>
-    <div className="sb-item"><Mark ok={it.ok}/><strong>{t('submit.item.'+it.key)}</strong>
-     {it.key==='team'?<small className="sub"> · {t('submit.team.count',{done:team.filter(x=>APPROVED.includes(x.status)).length,n:team.length})}</small>:null}</div>
+   <ol className="sb-list" hidden={!!segs}>{items.map(it=>{const done=team.filter(x=>APPROVED.includes(x.status)).length;
+    // REVIEWS_CCO Part 4.4: green only when the count is complete (n of n), never "0 of 1" with a green tick
+    const ok=it.key==='team'?teamMark(it.ok,done,team.length):it.ok;
+    return <li key={it.key} className={ok===true?'ok':ok===false?'bad':'pending'}>
+    <div className="sb-item"><Mark ok={ok}/><strong>{t('submit.item.'+it.key)}</strong>
+     {it.key==='team'?<small className="sub"> · {t('submit.team.count',{done,n:team.length})}</small>:null}</div>
     {it.ok===null?<p className="sub sb-note">{t('submit.people.pending')}</p>:null}
     {it.key==='team'&&it.problems.length?<ul className="sb-probs">{childGroups(it.problems).map(([k,ps])=><li key={k}>
      <span>{t('submit.g.'+k,{n:ps.length})}</span> <span className="sb-names">{ps.map((p,i)=><Fragment key={p.node}>{i?<span aria-hidden="true"> · </span>:null}
       {p.fix?<button type="button" className="link small" title={fixLabel(p)} onClick={()=>onFix?.(p.fix)}><bdi>{who(teamById.get(p.node)||{name:p.name})}</bdi></button>:<bdi>{p.name}</bdi>}</Fragment>)}</span></li>)}</ul>
     :it.problems.length?<ul className="sb-probs">{it.problems.map((p,i)=><li key={i}><bdi>{textOf(p)}</bdi>
      {p.fix?<button type="button" className="link small" onClick={()=>onFix?.(p.fix)}>{fixLabel(p)}</button>:null}</li>)}</ul>:null}
-   </li>)}</ol>
+   </li>;})}</ol>
    <div className="sb-actions">
     {ready.ok?<span className="sb-ready"><CheckCircle2 size={18} aria-hidden="true"/> {t('submit.ready')}</span>
      :<span className="sb-why" id="sb-why">{t(ready.reason,{n:ready.n})}</span>}

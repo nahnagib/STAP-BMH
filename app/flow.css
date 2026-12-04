@@ -492,3 +492,26 @@ tr.xl-focus>*{outline:2px solid var(--ps-color-accent);outline-offset:-2px}
 .split-bar .sb-rest{margin-inline-start:8px}.split-bar .sb-round{color:var(--ps-color-success,#15803d);font-weight:600}
 .rv-list .rv-worth{display:block;font-size:11px}.rv-request{margin-top:24px;border-top:1px solid var(--ps-color-border,#e5e7eb);padding-top:16px}.rv-state{white-space:nowrap;font-weight:600}.rv-state-approved{color:var(--ps-color-success,#15803d)}.rv-state-returned{color:var(--ps-color-danger,#b91c1c)}.rv-state-not_received{opacity:.7}
 .mtr-table:not(.mtr-annual) thead th:not(.mtr-rowh),.mtr-table:not(.mtr-annual) tbody td:not(.mtr-total){text-align:center}
+
+/* REVIEWS_CCO Part 1: the warning bar above the Reviews table (and the CCO Approve table, Part 8.4) */
+.rb-bar{margin:12px 0;padding:12px 16px;border-radius:12px;border:1px solid var(--ps-color-border);background:var(--ps-color-surface)}
+.rb-bar.tone-green{border-color:var(--ps-color-success-border);background:var(--ps-color-success-bg)}
+.rb-bar.tone-green .rb-main>svg{color:var(--ps-color-success)}
+.rb-bar.tone-amber{border-color:var(--ps-color-watch-border);background:var(--ps-color-watch-bg)}
+.rb-bar.tone-amber .rb-main>svg{color:var(--ps-color-watch-text)}
+.rb-bar.tone-muted{background:var(--ps-color-muted-bg)}
+.rb-main{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rb-main>p{margin:0;flex:1 1 320px}
+.rb-main>svg{flex:none}
+.rb-main .link{padding:0}
+.rb-flash{margin:0 0 8px;display:flex;align-items:center;gap:6px;color:var(--ps-color-success);font-weight:600}
+.rb-bar>.sub{margin:6px 0 0}
+/* Part 2: the summary table */
+.rv-sum .th-sort{all:unset;cursor:pointer;font:inherit;font-weight:inherit}
+.rv-sum .th-sort:focus-visible{outline:2px solid var(--ps-color-accent);outline-offset:2px}
+.rv-sum td.rv-off{color:var(--ps-color-alert);font-weight:600}
+.rv-pct.rv-far{color:var(--ps-color-alert);font-weight:700}
+.rv-ok{color:var(--ps-color-success);font-weight:700}
+.rv-sum tr.rv-hot>*{background:var(--ps-color-watch-bg);transition:background .3s}
+.rv-sum tfoot .rv-total>*{font-weight:700;border-top:2px solid var(--ps-color-border)}
+.rv-tag.rv-auto{background:var(--stap-acting,#6d4fc2)}
