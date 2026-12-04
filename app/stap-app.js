@@ -14,6 +14,7 @@ import {OrgPanel,RulesPanel} from './org-panel.js';
 import HistoryPanel from './history-panel.js';
 import DemoPeriodPanel from './demo-period-panel.js';
 import SalesUploadPanel from './sales-upload-panel.js';
+import PeopleStructurePanel from './people-structure-panel.js';
 import {request,errorOf,onOffline,onUpdated,reachable,apiUrl} from './net.js';
 import {DemoBar} from './demo/demo-bar.js';
 import {menuTarget} from '../lib/ux/flow.mjs';
@@ -29,7 +30,7 @@ const EXEC=['CCO','CFO','CEO'];
 const allowed=(id,role)=>role==='Admin'?true:EXEC.includes(role)?['cycle','reports'].includes(id):id==='cycle';
 const home=()=>'cycle';
 // D-95: Data = imports, sales history, reports, organisation, planning rules, email, Advanced; Users = accounts.
-const DATA_TABS=[['import','setup.tab.import'],['upload','su.tab'],['history','setup.tab.history'],['reports','nav.reports'],['org','setup.tab.org'],['rules','setup.tab.rules'],['email','setup.tab.email'],['demo','demoPeriod.title'],['advanced','menu.advanced']];
+const DATA_TABS=[['import','setup.tab.import'],['upload','su.tab'],['people','ps.tab'],['history','setup.tab.history'],['reports','nav.reports'],['org','setup.tab.org'],['rules','setup.tab.rules'],['email','setup.tab.email'],['demo','demoPeriod.title'],['advanced','menu.advanced']];
 function Field({name,label,form,setForm,type='text',required=false}){return <div className="field"><label htmlFor={'f-'+name}>{label}</label><input id={'f-'+name} type={type} value={form[name]??''} required={required} autoComplete={type==='password'?'new-password':'off'} onChange={e=>setForm(f=>({...f,[name]:e.target.value}))}/></div>;}
 function EmailStatus({api}){
  const {t}=useT();
@@ -111,7 +112,7 @@ export function StapApp({demo=false,onExit=null}){
  // D-90: Submit is a step of the flow, not a menu item — its own title, no menu item highlighted
  const onSubmit=v==='cycle'&&cycleTab==='submit',current=onSubmit?null:activeItem(menu,{view:v,tab:cycleTab,setupTab:tab,role:session.role}),title=onSubmit?t('tab.submit'):current?t('menu.'+current):t('nav.'+v);
  const go=id=>{const m=menu.find(x=>x.id===id);if(!m||m.locked)return;setView(m.view);if(m.tab)setCycleTab(m.tab);if(m.setupTab)setTab(m.setupTab);setError('');setFocus(null);};
- const tools=session.roles.length>1?<select aria-label="Acting business role" value={session.role} onChange={e=>changeRole(e.target.value)}>{session.roles.map(r=><option key={r} value={r}>{roleName(r)}</option>)}</select>:null;
+ const tools=session.roles.length>1?<select aria-label="Business role" value={session.role} onChange={e=>changeRole(e.target.value)}>{session.roles.map(r=><option key={r} value={r}>{roleName(r)}</option>)}</select>:null;
  const dataTabs=demo?DATA_TABS.filter(([k])=>k!=='email'&&k!=='demo'):DATA_TABS;
  return <>{demo?<DemoBar api={api} session={session} onSwitched={switched} onExit={()=>onExit?.()}/>:null}<AppShell demo={demo} session={session} items={items} view={current} onNav={go} onHome={()=>go('home')} title={title} tools={tools} theme={theme} onTheme={toggleTheme} onLogout={logout} busy={busy}>
   {banner}{error?<div className="notice error" role="alert">{error}</div>:null}{message?<div className="notice" role="status">{message}</div>:null}
@@ -122,7 +123,7 @@ export function StapApp({demo=false,onExit=null}){
   :v==='activity'?<AuditPage api={api} role={session.role}/>
   :tab==='accounts'?<AccountsPanel api={api} self={session.user.id}/>
   :<><div className="tabs" role="tablist">{dataTabs.map(([k,l])=><button key={k} role="tab" aria-selected={tab===k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t(l)}</button>)}</div>
-   {tab==='org'?<OrgPanel api={api}/>:tab==='rules'?<RulesPanel api={api}/>:tab==='import'?<ImportPanel api={api}/>:tab==='upload'?<SalesUploadPanel api={api}/>:tab==='history'?<HistoryPanel api={api} role={session.role}/>:tab==='reports'?<ReportsPage api={api} role={session.role}/>
+   {tab==='org'?<OrgPanel api={api}/>:tab==='rules'?<RulesPanel api={api}/>:tab==='import'?<ImportPanel api={api}/>:tab==='upload'?<SalesUploadPanel api={api}/>:tab==='people'?<PeopleStructurePanel api={api}/>:tab==='history'?<HistoryPanel api={api} role={session.role}/>:tab==='reports'?<ReportsPage api={api} role={session.role}/>
     :tab==='demo'&&!demo?<DemoPeriodPanel api={api}/>
     :tab==='advanced'?<AdvancedPanel api={api} scope={session.scope} onCycle={k=>{setView('cycle');setCycleTab(k);}} onOpen={setView}/>:<EmailStatus api={api}/>}</>}</Fragment>
  </AppShell></>;

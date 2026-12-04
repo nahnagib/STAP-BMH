@@ -20,7 +20,8 @@ const save=async(node,s,bump=0)=>{const v=await view(node,s);
 const actions=async node=>(await query("SELECT x.action,x.from_status,x.to_status,x.comment,x.actor_user_id FROM approval_action x JOIN approval a ON a.id=x.approval_id WHERE a.cycle_id=$1 AND a.org_node_id=$2 ORDER BY x.created_at,x.id",[W.id,node])).rows;
 
 test.before(async()=>{
- W=await cycleWorld();S=W.S;await completeWorkforce(W);
+ // D-147: the switch is off by default now; these plans (team structure) turn it on
+ W=await cycleWorld({config:{autoApproveActingRoles:true}});S=W.S;await completeWorkforce(W);
  N.b2b=await W.director(54);
  N.ibrahim=(await W.org()).find(n=>n.type==='MANAGER'&&n.responsible===34);
  N.muhaned=(await W.org()).find(n=>n.type==='MANAGER'&&n.responsible===53);
@@ -80,8 +81,8 @@ test('a plan made by another person still needs a real approval',async()=>{
  const own=await actions(N.muhaned.id);assert.ok(!own.some(x=>x.action==='AUTO_APPROVE'),'no auto-approval of a plan Mustapha must approve');
 });
 
-test('switch: autoApproveActingRoles (default on, false = approved with the own request, D-103) and the reason text',()=>{
- assert.equal(autoApproveActingOf({}),true);assert.equal(validateConfig({}).autoApproveActingRoles,true);
+test('switch: autoApproveActingRoles (default off since D-147, false = approved with the own request, D-103) and the reason text',()=>{
+ assert.equal(autoApproveActingOf({}),false);assert.equal(validateConfig({}).autoApproveActingRoles,false);assert.equal(validateConfig({autoApproveActingRoles:true}).autoApproveActingRoles,true);
  assert.equal(validateConfig({autoApproveActingRoles:false}).autoApproveActingRoles,false);
  assert.throws(()=>validateConfig({autoApproveActingRoles:'yes'}));
  assert.equal(autoReason('TEAM','MANAGER'),'Auto-approved: same person (acting Manager → Senior Manager)');

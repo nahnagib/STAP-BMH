@@ -12,7 +12,7 @@ export {call,ok};
 // chain: the executive approval chain (D-141, default ['CCO']); the tests of the three-step chain pass ['CCO','CFO','CEO'],
 // the configured way to bring the CFO and the CEO back.
 export const FULL_CHAIN=['CCO','CFO','CEO'];
-export async function cycleWorld({launch=true,chain=null}={}){
+export async function cycleWorld({launch=true,chain=null,beforeSetup=null,config=null}={}){
  const S=await planWorld();
  const add=(y,m,e,t,v)=>query('INSERT INTO actual_salesperson_month(year,month,employee_key,team_key,revenue,volume) VALUES($1,$2,$3,$4,$5::numeric,$5::numeric/50)',[y,m,e,t,v]);
  const sellers=[[53,'MJ-EST-BB',30000],[3,'MJ-WST-BB',10000],[37,'TK-EST-BB',20000],[2,'TK-WST-BB',15000],[71,'TK-CNT-BB',8000],[63,'MJ-BEN-BC-01',20000],[7,'TK-TRI-BC-01',6000],[42,'MJ-BEN-BC-05',9000]];
@@ -27,7 +27,8 @@ export async function cycleWorld({launch=true,chain=null}={}){
  W.get=(path,s)=>call(`cycles/${id}/${path}`,{s});
  // This world's history (2025–2026 only) is built for the §11/§12 method (Category A/B/C), kept behind forecastMethod
  // (D-107); the top-down method is covered by tests/prognosis-*.test.mjs on the golden workbook.
- await ok(W.post('config',{version:await W.version(),config:{forecastMethod:'CATEGORY_ABC',...(chain?{approvalChain:chain}:{})}},S.Admin),'old forecast method');
+ await ok(W.post('config',{version:await W.version(),config:{forecastMethod:'CATEGORY_ABC',...(chain?{approvalChain:chain}:{}),...(config||{})}},S.Admin),'old forecast method');
+ if(beforeSetup)await beforeSetup(S);   // SPLIT_CLEANUP Part 4: e.g. load the Reports-to structure first
  await ok(W.post('begin-setup',{version:await W.version()},S.Admin),'begin setup');
  W.cells=(await W.read()).cells;
  W.cell=(co,ch)=>W.cells.find(x=>x.company===co&&x.channel===ch).id;

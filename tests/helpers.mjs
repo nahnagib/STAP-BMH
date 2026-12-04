@@ -15,6 +15,9 @@ export async function resetTestDb(){
  try{
   const existing=(await c.query("SELECT table_name FROM information_schema.tables WHERE table_schema='stap' AND table_name=ANY($1)",[TABLES])).rows.map(r=>r.table_name);
   await c.query(`TRUNCATE ${existing.map(t=>'stap.'+t).join(',')} RESTART IDENTITY CASCADE`);
+  // D-147: employees are kept between tests (the fixture import updates them); their Reports-to structure is not
+  if((await c.query("SELECT 1 FROM information_schema.columns WHERE table_schema='stap' AND table_name='employee' AND column_name='structure_updated_at'")).rowCount)
+   await c.query('UPDATE stap.employee SET reports_to_key=NULL,role_title=NULL,is_seller=NULL,team_label=NULL,structure_company=NULL,structure_segment=NULL,structure_updated_at=NULL WHERE structure_updated_at IS NOT NULL OR reports_to_key IS NOT NULL');
  }finally{await c.end();}
 }
 export async function makeAdmin(name='Test Admin'){

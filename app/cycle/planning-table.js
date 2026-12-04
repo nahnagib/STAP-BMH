@@ -276,7 +276,7 @@ export default function PlanningTable({api,cycleId,nodeId,onOpen,onTab,onGo,root
  const showCheck=!!d.submit&&!(blockersRaw.length===1&&blockersRaw[0].code==='NOT_OWNER');
  const steps=d.steps&&d.steps.below.total>0?d.steps:null;
  const byRole=s=>t('node.'+(s?.by||'DIRECTOR'));
- // Who splits a row and where it stands, under its name (D-78); an empty slot offers "Act as" as a button.
+ // Who splits a row and where it stands, under its name (D-78); an empty slot offers "Plan it myself" as a button.
  const rowStatus=x=>{const s=x.slot;if(!x.isScope)return null;const st=x.scopeStatus||'NOT_STARTED';
   if(s?.empty&&st==='APPROVED')return <small className="row-status ok">✓ {t('alloc.autoApproved',{role:byRole(s)})}</small>;
   if(s?.empty&&s.acting)return <small className="row-status">{t('alloc.slot.actingBy',{name:s.acting.name||'',role:roleName(s)})} · {t('scope.'+st)}</small>;
