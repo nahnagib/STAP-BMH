@@ -514,4 +514,13 @@ tr.xl-focus>*{outline:2px solid var(--ps-color-accent);outline-offset:-2px}
 .rv-ok{color:var(--ps-color-success);font-weight:700}
 .rv-sum tr.rv-hot>*{background:var(--ps-color-watch-bg);transition:background .3s}
 .rv-sum tfoot .rv-total>*{font-weight:700;border-top:2px solid var(--ps-color-border)}
-.rv-tag.rv-auto{background:var(--stap-acting,#6d4fc2)}
+.rv-tag.rv-auto{background:var(--stap-acting)}
+/* REVIEWS_CCO Part 3: an acting role is purple — bar, title rule and the role chip */
+.sv-rolebar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0;padding:10px 14px;border-radius:10px;border:1px solid var(--stap-acting-border);border-inline-start:6px solid var(--stap-acting);background:var(--stap-acting-bg)}
+.sv-rolebar strong{color:var(--stap-acting)}
+.sv-rolebar .ghost{margin-inline-start:auto}
+.sv-acting .sv-head{border-inline-start:4px solid var(--stap-acting);padding-inline-start:10px}
+.sv-acting .sv-head .xl-title{color:var(--stap-acting)}
+.sv-acting .split-bar .sb-progress>span{background:var(--stap-acting)}
+.row-start{display:block;font-size:11px;color:var(--ps-color-muted-text)}
+@media print{.sv-rolebar{border-color:#888}}

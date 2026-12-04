@@ -17,7 +17,7 @@ import {Notice,useAction} from './common.js';
 import {D,fixed,cmp,absD,mul,div,sum,round} from '../../lib/engine/decimal.mjs';
 import {variance,planWarnings} from '../../lib/engine/calc.mjs';
 import {balance} from '../../lib/engine/reconcile.mjs';
-import {barState,equalPcts} from '../../lib/ux/flow.mjs';
+import {barState,equalPcts,splitHeading} from '../../lib/ux/flow.mjs';
 import MonthlyTrend from './monthly-trend.js';
 import {Explain} from './planning-table.js';
 import {lydShort} from '../../lib/format.mjs';
@@ -202,17 +202,20 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
  const multi=d.cells.length>1;
  const farOf=r=>planWarnings({value:rowPlan(r),forecast:dec(r.totals.forecast.value),closed:dec(r.totals.closed.value)},d.planWarning).filter(w=>w.code==='ABOVE'||w.code==='BELOW');
  const anyPlan=d.rows.some(r=>rowPlan(r)!==null),totalPlan=anyPlan?sum(bars.map(b=>b.worth?.distributed??null).filter(x=>x!==null)):null,totalF=dec(d.total.forecast.value);
- const own=d.path.at(-1);
- return <section className="alloc xl sv" data-editable={ed?'1':'0'}>
+ const own=d.path.at(-1),hd=splitHeading(d),acting=v.actingAs;   // REVIEWS_CCO Part 3: an acting role never looks like my own
+ return <section className={'alloc xl sv'+(acting?' sv-acting':'')} data-editable={ed?'1':'0'} data-role={acting?'acting':'own'} data-rows={hd.rows}>
   <PrintHead plan={cy.name} version={cy.planVersion} segments={d.cells.map(c=>cellName(c.id)).join(' · ')} owner={v.owner||v.name} status={t('scope.'+v.status)} user={session?.user?.name}/>
   <header className="sv-head">
-   <h2 className="xl-title">{v.mine?t('sv.title',{year:cy.year}):t('sv.titleOther',{name:v.name,year:cy.year})}</h2>
+   <h2 className="xl-title">{t(hd.title,{year:cy.year,name:v.name})}</h2>
    <p className="sub"><bdi>{v.mine?session?.user?.name||v.name:v.name}</bdi> · {[...new Set(d.cells.map(c=>c.channel))].join(' · ')}</p>
    {d.roles?.length>1?<label className="sv-roles">{t('sv.role.label')} <select value={d.roles.find(r=>r.id===v.id||v.nodes?.includes(r.id))?.id||''} onChange={e=>e.target.value&&open(e.target.value)}>
     {!d.roles.some(r=>r.id===v.id||v.nodes?.includes(r.id))?<option value="">{t('sv.role.viewing',{name:v.name})}</option>:null}
-    {d.roles.map(r=><option key={r.id} value={r.id}>{t(r.kind==='ACTING'?'sv.role.acting':'sv.role.own',{role:roleOf(r.type),name:r.name})}</option>)}</select></label>:null}
+    {d.roles.map(r=><option key={r.id} value={r.id}>{t(r.kind==='ACTING'?'sv.role.actingState':'sv.role.ownState',{role:roleOf(r.type),name:r.kind==='ACTING'?r.name:(r.segments||[]).map(x=>{const [co,ch]=x.split(' ');return `${company(co)} ${ch}`;}).join(' + ')||r.name,state:t('sv.rstate.'+(r.state||'TO_SPLIT'))})}</option>)}</select></label>:null}
    {d.path.length>1?<nav className="sv-crumbs" aria-label={t('sv.crumbs')}><ol>{d.path.map((p,i)=><li key={p.id}>{i<d.path.length-1?<button type="button" className="link" onClick={()=>open(p.id)}><bdi>{p.name}</bdi></button>:<strong aria-current="page"><bdi>{p.name}</bdi></strong>}{p.acting?<small className="sub"> ({t('sv.actingAs',{role:roleOf(p.type)})})</small>:null}</li>)}</ol></nav>:null}
   </header>
+  {acting?<div className="sv-rolebar" role="note"><strong>{t('sv.rb.as',{role:roleOf(acting.type),name:acting.name})}</strong> <span className="sub">({t('sv.rb.noOwner',{role:roleOf(acting.type)})})</span> {t('sv.rb.what')}
+   {acting.own?<button type="button" className="ghost small" onClick={()=>open(acting.own.id)}>{t('sv.rb.back',{role:roleOf(acting.own.type)})}</button>:null}</div>:null}
+  {hd.nothing?<div className="notice sv-nothing" role="status">{acting?t('sv.nothing.team'):t('sv.nothing')}</div>:null}
   {!v.mine?<div className="notice" role="status">{v.owner?t('sv.readOnly',{name:v.owner}):t('sv.readOnlyNobody')} · {t('sv.state.'+(v.sent?'SENT':d.rows.length&&d.bars.every(b=>b.status==='NOT_STARTED')?'NOT_OPENED':'WORKING'))}</div>:null}
   {d.banner&&!readOnly?<div className="notice warn sv-banner" role="alert"><strong>{t('sv.banner.title',{by:d.banner.by||'',date:date(d.banner.at)})}</strong>
    <ul>{d.banner.changes.map((c,i)=><li key={i}>{c.valueChanged?t('sv.banner.value',{cell:`${company(c.company)} ${c.channel}`,old:fmt(c.old,vdp),new:fmt(c.new,vdp),cur:c.unit||''})+(c.newValue!=null?` (${lydShort(c.newValue)} ${cur})`:''):null}{c.valueChanged&&c.season?' · ':''}{c.season?t('sv.banner.season',{cell:`${company(c.company)} ${c.channel}`}):null}</li>)}</ul>
@@ -235,7 +238,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
   <div className="sv-barline">
    <div className="split-bars" role="status" aria-live="polite" aria-label={t('split.bars')}>{bars.map(b=>{const st=barState(b),mark=st==='ok'?'✓':st==='none'?'•':'⚠';
     const pc=b.assigned&&dec(b.assigned)!==0n?Math.min(100,Number(fixed(mul(div(b.distributed??0n,dec(b.assigned)),D('100')),1))):0;
-    return <div key={b.cell} className={'split-bar sb-'+st}><span className="sb-text"><span aria-hidden="true">{mark}</span> {st==='none'?t('sv.bar.none',{cell:cellName(b.cell)}):t(st==='over'?'sv.bar.over':'sv.bar',{cell:cellName(b.cell),total:fmt(b.assigned,0),split:fmt(b.distributed,0),left:fmt(absD(b.remaining),vdp),unit:b.unit})}
+    return <div key={b.cell} className={'split-bar sb-'+st}><span className="sb-text"><span aria-hidden="true">{mark}</span> {st==='none'?t('sv.bar.none',{cell:cellName(b.cell)}):acting&&st!=='over'?t('sv.bar.acting',{name:acting.name,total:fmt(b.assigned,0),split:fmt(b.distributed,0),left:fmt(absD(b.remaining),vdp),unit:b.unit,role:roleOf(acting.own?.type||'MANAGER')}):t(st==='over'?'sv.bar.over':'sv.bar',{cell:cellName(b.cell),total:fmt(b.assigned,0),split:fmt(b.distributed,0),left:fmt(absD(b.remaining),vdp),unit:b.unit})}
      {st==='ok'&&b.remaining!==null&&b.remaining!==undefined&&dec(b.remaining)!==0n?<small className="sb-round"> · {t('sv.bar.rounding',{amount:fmt(absD(dec(b.remaining)),vdp)})}</small>:null}
      {st!=='none'&&worthText(b)?<small className="sb-worth"> · {worthText(b)}</small>:null}</span>
      {ed&&!b.locked&&st!=='none'?<button type="button" className="ghost small sb-rest" disabled={st==='ok'||act.busy} title={st==='ok'?t('sv.rest.balanced'):t('sv.rest.hint')} onClick={()=>restEqual(b)}>{t('sv.rest')}</button>:null}
@@ -261,7 +264,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
    <div className="actions"><button className="primary" onClick={applyFill}>{t('sv.fill.apply')}</button><button className="ghost" onClick={()=>setPreview(null)}>{t('common.cancel')}</button></div>
   </div></div>:null}
 
-  <div className="xl-wrap"><table className="xl-grid sv-grid" aria-label={t('sv.grid')}>
+  {hd.nothing?null:<div className="xl-wrap"><table className="xl-grid sv-grid" aria-label={t('sv.grid')}>
    <thead><tr>
     <th scope="col" className="xl-person">{t('sv.col.name')}</th><th scope="col">{t('sv.col.level')}</th><th scope="col">{t('sv.col.company')}</th>
     {HIST.map(([k,dy])=><th key={k} scope="col" className="n">{k==='closed'?t('sv.col.closedY',{y:year(dy)}):k==='forecast'?t('sv.col.prognosis',{y:year(dy)}):year(dy)}
@@ -273,6 +276,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
    <tbody>{rows.map(r=>{const far=farOf(r),plan=rowPlan(r),vf=variance(plan,dec(r.totals.forecast.value)).pct,notSplit=!ed&&plan===null,unit=Object.values(r.cells)[0]?.unit;
     return <tr key={r.key} className={'xl-row'+(far.length?' far':'')+(markOf(r)?' mark-'+markOf(r):'')}>
      <th scope="row" className="xl-person"><div className="name-text">{markOf(r)?<span className={'rv-dot rv-'+markOf(r)} role="img" aria-label={t('split.mark.'+markOf(r))} title={t('split.mark.'+markOf(r))}/>:null}{r.drill?<button type="button" className="link" onClick={()=>open(r.drill)}><bdi>{r.name}</bdi> ›</button>:<bdi>{r.name}</bdi>}
+      {r.memberId&&(r.start||r.probationEnd)?<small className="row-start">{r.start?t('sv.start',{date:date(r.start)}):null}{r.probationEnd&&r.probationEnd>=`${cy.year}-01-01`?<>{r.start?' · ':''}{t('sv.probation',{date:date(r.probationEnd)})}</>:null}{r.planned?<> · {t('sv.plannedHire')}</>:null}</small>:null}
       <small className="row-status">{r.ownerless&&!r.acting?(r.owner?.name?t('team.group.acting',{name:r.owner.name}):t('sv.ownerless'))+' · ':''}{r.acting?t('sv.actingBy',{name:r.acting.name||''})+' · ':''}{t('sv.state.'+r.state)}</small></div></th>
      <td>{levelOf(r)}</td><td>{r.companies.map(c=>company(c)).join(' · ')}</td>
      {HIST.map(([k])=><td key={k} className="n hc"><Hist x={r.totals[k]} unit={unit}/>{k==='forecast'&&r.memberId&&r.totals.forecast.value!==null?<button type="button" className="link small hc-why" onClick={()=>setExplain(r.memberId)}>{t('alloc.why')}</button>:null}</td>)}
@@ -299,7 +303,7 @@ export default function SplitScreen({api,cycleId,session,onGo,start=null,readOnl
     {multi?<td className="n"><strong>{fmt(totalPlan)}</strong></td>:null}
     <td className="n">{pctTxt(variance(totalPlan,totalF).pct)}</td><td/><td/>
    </tr></tfoot>
-  </table></div>
+  </table></div>}
 
   {seasonRow?<SeasonPanel key={seasonRow.key} row={seasonRow} cells={d.cells} cellName={cellName} months={d.months} tolerance={cy.seasonTolerance} editable={ed} busy={act.busy}
    onSave={saveSeason} onReset={resetSeason} onClose={()=>{setSeason(null);setSeasonDraft(null);}} onDraft={(cell,pcts)=>{if(ed)setSeasonDraft({child:seasonRow.cells[cell].node,cell,pcts});}}/>:null}

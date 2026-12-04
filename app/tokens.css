@@ -280,3 +280,29 @@
    (group header, Manager page), so the dark-mode overrides must also match a descendant element. */
 [data-theme='dark'] [data-business-unit='tika'] { --ps-color-accent: #4d88c4; }
 [data-theme='dark'] [data-business-unit='majaal'] { --ps-color-accent: #6f9ceb; }
+
+/* REVIEWS_CCO (2026-12-04). Part 3: acting roles have their own colour (purple), never the person's own role colour.
+   Part 8: summary boxes — the total first, in blue (--stap-total), its parts after it in a neutral second colour
+   (--stap-part). Text on each fill is AA (white on #1f4fbf 6.9:1; ink on #eef1f6 15:1; dark mode checked the same way). */
+:root {
+  --stap-acting: #6d4fc2;
+  --stap-acting-bg: rgba(109, 79, 194, 0.1);
+  --stap-acting-border: rgba(109, 79, 194, 0.35);
+  --stap-total: #1f4fbf;
+  --stap-total-ink: #ffffff;
+  --stap-total-sub: rgba(255, 255, 255, 0.82);
+  --stap-part: #eef1f6;
+  --stap-part-ink: var(--ps-color-text);
+  --stap-part-border: #d5dbe6;
+}
+[data-theme='dark'] {
+  --stap-acting: #b9a6f5;
+  --stap-acting-bg: rgba(185, 166, 245, 0.12);
+  --stap-acting-border: rgba(185, 166, 245, 0.4);
+  --stap-total: #2f5fd0;
+  --stap-total-ink: #ffffff;
+  --stap-total-sub: rgba(255, 255, 255, 0.85);
+  --stap-part: #1f2633;
+  --stap-part-ink: #e8ecf3;
+  --stap-part-border: #333d4d;
+}
