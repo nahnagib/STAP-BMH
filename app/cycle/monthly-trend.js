@@ -14,6 +14,7 @@ import {useT} from '../i18n.js';
 import {lydShort} from '../../lib/format.mjs';
 
 const LABEL=96,TOTAL=98,H=290,PAD_T=26,PAD_B=26,MIN=860;
+const padB=monthly=>monthly?6:PAD_B;   // no month labels in the chart itself in Monthly (the table under it is the axis)
 const n0=x=>x===null||x===undefined||x===''?null:Number(x);
 const growth=(a,b)=>a===null||b===null||b===0?null:(a/b-1)*100;   // display label only
 
@@ -41,7 +42,7 @@ export default function MonthlyTrend({trend,history,cells,months,cur,cellName,ye
  const max=Math.max(1,...vals.filter(x=>x!==null));
  const n=cats.length,cw=w?(w-LABEL-TOTAL)/n:0;
  const xOf=i=>{const x=LABEL+(i+0.5)*cw;return rtl?w-x:x;};
- const yOf=v=>PAD_T+(1-v/max)*(H-PAD_T-PAD_B),hOf=v=>Math.max(0,H-PAD_B-yOf(v));
+ const pb=padB(monthly),yOf=v=>PAD_T+(1-v/max)*(H-PAD_T-pb),hOf=v=>Math.max(0,H-pb-yOf(v));
  const ticks=[0,0.25,0.5,0.75,1].map(f=>f*max);
  const linePts=monthly?plan.map((v,i)=>v===null?null:`${xOf(i)},${yOf(v)}`).filter(Boolean):[...(years.length&&years.at(-1).v!==null?[`${xOf(years.length-1)},${yOf(years.at(-1).v)}`]:[]),...(planTotal!==null?[`${xOf(n-1)},${yOf(planTotal)}`]:[])];
  const has=monthly?plan.some(v=>v!==null)||actual.some(x=>x.v!==null):years.some(y=>y.v!==null)||planTotal!==null;
@@ -72,7 +73,8 @@ export default function MonthlyTrend({trend,history,cells,months,cur,cellName,ye
       {prog!==null?<line x1={xOf(n-1)-bw/2} x2={xOf(n-1)+bw/2} y1={yOf(prog)} y2={yOf(prog)} className="mtr-prog"/>:null}
       {cats.map((c,i)=>{const v=i<years.length?years[i].v:planTotal,prev=i===0?null:i<years.length?years[i-1].v:years.at(-1)?.v??null,g=growth(v,prev);
        return g===null||v===null?null:<text key={'g'+i} x={xOf(i)} y={yOf(v)-8} textAnchor="middle" className={'mtr-growth'+(g<0?' neg':'')}>{`${g>0?'+':''}${num(g,1)}%`}</text>;})}</>}
-    {cats.map((c,i)=><text key={c.key} x={xOf(i)} y={H-8} textAnchor="middle" className="mtr-axis">{c.label}</text>)}
+    {/* SPLIT_FIXES Part 8 (D-139): Monthly has ONE month axis — the month table right under the chart, its columns at the bars' x */}
+    {monthly?null:cats.map((c,i)=><text key={c.key} x={xOf(i)} y={H-8} textAnchor="middle" className="mtr-axis">{c.label}</text>)}
     {cats.map((c,i)=><rect key={'h'+c.key} x={xOf(i)-cw/2} width={cw} y={0} height={H} fill="transparent" onMouseEnter={()=>setHover(i)} onFocus={()=>setHover(i)} tabIndex={0} aria-label={tip(i)}><title>{tip(i)}</title></rect>)}
    </svg>:<div style={{height:H}}/>}
    {monthly?<table className="mtr-table"><colgroup><col style={{width:LABEL}}/>{months.map(x=><col key={x}/>)}<col style={{width:TOTAL}}/></colgroup>

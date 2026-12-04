@@ -116,7 +116,7 @@ export default function ReviewPage({api,data,session,focus=null,onFix,onChange})
    <thead><tr><th scope="col">{t('rv.col.plan')}</th><th scope="col">{t('rv.col.segment')}</th><th scope="col" className="n">{t('rv.col.given')}</th><th scope="col" className="n">{t('rv.col.total')}</th>
     <th scope="col">{t('rv.col.status')}</th><th scope="col">{t('rv.col.since')}</th><th scope="col">{t('rv.col.problems')}</th><th scope="col"><span className="sr-only">{t('rv.open')}</span></th></tr></thead>
    <tbody>{rows.map(({p,sg})=><tr key={p.node+(sg?.cell||'')} className={p.waiting?'waiting':''}>
-    <th scope="row"><button className="link" onClick={()=>setNode(p.node)}><bdi>{p.holder||p.name}</bdi></button>{p.holder?<small className="sub"> · <bdi>{p.name}</bdi></small>:null}
+    <th scope="row"><button className="link" onClick={()=>setNode(p.node)}><bdi>{p.holder||p.name}</bdi></button>
      {p.waiting?<span className="rv-tag">{t('rv.waitingYou')}</span>:null}</th>
     <td>{sg?`${company(sg.company)} ${sg.channel}`:'—'}</td>
     <td className="n">{sg?<>{qty(sg.given,sg.unit)}{sg.givenValue!==null?<small className="sub rv-worth">{lydShort(sg.givenValue)} {list.cycle.currency}</small>:null}</>:'—'}</td>

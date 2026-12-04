@@ -45,6 +45,7 @@ test('Home shows the same assigned target as the Split screen: volume in UNIT an
  const h=await ok(W.get('home',S.Muhaned),'home'),v=await ok(W.get('split/'+muhaned.id,S.Muhaned),'split');
  for(const b of v.bars){const x=h.targets.find(t=>t.node===b.node&&t.cell===b.cell);assert.ok(x,'the segment is on Home');
   assert.equal(x.volume,b.assigned);assert.equal(x.value,b.assignedValue);assert.equal(x.unit,b.unit);}
+ const cells=h.targets.map(t=>t.cell);assert.equal(new Set(cells).size,cells.length,'each segment once: a level he acts for is not counted again');
 });
 
 test('a page from before the volume plan (value, no volume) is refused with CLIENT_OUTDATED, never read as LYD',async()=>{
