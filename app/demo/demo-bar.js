@@ -26,6 +26,8 @@ export function DemoBar({api,session,onSwitched,onGo,onExit}){
  const exit=()=>run(async()=>{if(!await confirm({title:t('demo.exit.title'),message:t('demo.exit.message'),confirmLabel:t('demo.exit')}))return;
   await api('exit',{method:'POST',data:{}});onExit();});
  const current=`${session.user.id}|${session.role}`;
+ // D-149: a person by name and place in the tree, not by technical role
+ const posOf=u=>{const p=u.position||{};return p.kind==='DIRECTOR'?t('demo.pos.director',{segment:p.segment||''}):p.kind==='REPORTS_TO'?t('demo.pos.reportsTo',{name:p.manager}):p.kind==='CCO'?t('demo.pos.cco'):p.kind==='Admin'?t('demo.pos.admin'):roleName(u.role);};
  // the page starts below the banner, whatever its height (it wraps on narrow screens and in Arabic)
  const bar=useRef(null);
  useEffect(()=>{const el=bar.current;if(!el)return;const set=()=>document.documentElement.style.setProperty('--demo-h',el.offsetHeight+'px');set();const o=new ResizeObserver(set);o.observe(el);return ()=>{o.disconnect();document.documentElement.style.removeProperty('--demo-h');};},[]);
@@ -35,7 +37,7 @@ export function DemoBar({api,session,onSwitched,onGo,onExit}){
    <span className="demo-msg">{t('demo.bar.msg')}{ends?<> <span className="demo-ends">{t('demo.endsOn',{date:ends.date,time:ends.time})}</span></>:null}</span>
    <label className="demo-switch"><span>{t('demo.switch')}</span>
     <select value={current} disabled={busy} onChange={e=>{const [u,r]=e.target.value.split('|');switchTo(u,r);}} aria-label={t('demo.switch')}>
-     {groups.map(g=><optgroup key={g.key} label={t('demo.group.'+g.key)}>{g.users.map(u=><option key={u.id+g.key} value={`${u.id}|${u.role}`}>{u.name} · {roleName(u.role)}</option>)}</optgroup>)}
+     {groups.map(g=><optgroup key={g.key} label={t('demo.group.'+g.key)}>{g.users.map(u=><option key={u.id+g.key} value={`${u.id}|${u.role}`}>{u.name} · {posOf(u)}</option>)}</optgroup>)}
     </select></label>
    <button type="button" className="demo-btn" aria-expanded={open} onClick={()=>setOpen(o=>!o)}><ListChecks size={15} aria-hidden="true"/> {t('demo.steps.button')}</button>
    <button type="button" className="demo-btn" disabled={busy} onClick={reset}><RotateCcw size={15} aria-hidden="true"/> {t('demo.reset')}</button>

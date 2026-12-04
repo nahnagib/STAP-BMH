@@ -61,7 +61,7 @@ export function AppShell({demo=false,session,items,view,onNav,onHome,title,tools
        <button type="button" className="icon-button" onClick={()=>leave(()=>{window.history.replaceState(null,'',window.location.pathname);onLogout();})} disabled={busy} aria-label={t('shell.signOut')} title={t('shell.signOut')}><LogOut size={17} aria-hidden="true"/></button></div>
      </div>
     </header>
-    <main className="content" id="main">{children}</main>
+    <main className="content" id="main">{demo&&view&&t('demo.help.'+view)!=='demo.help.'+view?<details className="demo-help"><summary>{t('demo.help.label')}</summary><p>{t('demo.help.'+view)}</p></details>:null}{children}</main>
    </div>
   </div>
   {confirmUi}

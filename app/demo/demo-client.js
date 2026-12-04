@@ -38,8 +38,12 @@ function Demo({ends}){
    </div>
    {status?.hasSandbox?<p className="sub">{t('demo.continue.note')}</p>:null}
   </section>
-  <section className="demo-map"><h2>{t('demo.map.title')}</h2>
+  <section className="demo-map"><h2>{t('demo.landing.process')}</h2>
    <ol>{[1,2,3,4,5,6,7,8,9].map(n=><li key={n}><strong>{t(`demo.step.${n}.title`)}</strong> — {t(`demo.map.${n}`)}</li>)}</ol>
+  </section>
+  <section className="demo-map demo-files"><h2>{t('demo.landing.files')}</h2>
+   <ul><li><a href="/api/demo/files/demo-structure.xlsx" download>{t('demo.file.structure')}</a> <small className="sub">(demo-structure.xlsx)</small></li>
+    <li><a href="/api/demo/files/demo-sales-history.xlsx" download>{t('demo.file.sales')}</a> <small className="sub">(demo-sales-history.xlsx)</small></li></ul>
   </section>
  </main>;
 }
