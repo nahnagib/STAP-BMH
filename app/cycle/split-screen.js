@@ -142,6 +142,7 @@ export default function SplitScreen({api,cycleId,session,onGo,onSent,start=null,
  const pctTxt=x=>x===null||x===undefined?'—':`${cmp(x,0n)>0?'+':''}${num(fixed(x,1),1)}%`;
  const cellName=id=>{const c=d.cells.find(x=>x.id===id);return c?`${company(c.company)} ${c.channel}`:'';};
  const year=n=>Number(cy.year)+n;
+ const monthYear=x=>x?`${t('month.'+x.month)} ${x.year}`:'—';   // "Nov 2026"
  // live VOLUME of a row in a cell (D-119): the draft, else the saved plan; its value = volume × the row's ASP 2027
  // (a preview — the server recomputes on save)
  const liveOf=(r,cell)=>{const x=draft[r.key]?.[cell];if(x!==undefined)return x===''?null:dec(x);return dec(r.cells[cell]?.plan?.volume);};
@@ -249,7 +250,8 @@ export default function SplitScreen({api,cycleId,session,onGo,onSent,start=null,
    <ul>{d.banner.changes.map((c,i)=><li key={i}>{c.valueChanged?t('sv.banner.value',{cell:`${company(c.company)} ${c.channel}`,old:fmt(c.old,vdp),new:fmt(c.new,vdp),cur:c.unit||''})+(c.newValue!=null?` (${lydShort(c.newValue)} ${cur})`:''):null}{c.valueChanged&&c.season?' · ':''}{c.season?t('sv.banner.season',{cell:`${company(c.company)} ${c.channel}`}):null}</li>)}</ul>
    <span>{t('sv.banner.todo')}</span></div>:null}
   <Notice error={act.error} message={act.message}/>{confirmUi}
-  {d.prognosis?.stale?<div className="notice warn" role="status">⚠ {d.prognosis.reason==='NO_SOURCE'?t('sv.prog.noSource'):t('sv.prog.stale',{what:t(d.prognosis.usedActuals?'sv.prog.actuals':'sv.prog.older'),date:d.prognosis.inForceAt?date(d.prognosis.inForceAt):'—'})}</div>:null}
+  {d.prognosis?.stale?<div className="notice warn" role="status">⚠ {d.prognosis.reason==='NO_SOURCE'?t('sv.prog.noSourceThrough',{date:d.prognosis.source?.through?date(d.prognosis.source.through):'—'}):t('sv.prog.stale',{what:t(d.prognosis.usedActuals?'sv.prog.actuals':'sv.prog.older'),date:d.prognosis.inForceAt?date(d.prognosis.inForceAt):'—'})}</div>
+   :d.prognosis?.source?.kind==='UPLOAD'?<p className="sub sv-prog-source" role="status">{t('sv.prog.fromUpload',{date:date(d.prognosis.source.at),from:monthYear(d.prognosis.source.from),to:monthYear(d.prognosis.source.to)})}</p>:null}
   {actAsk?<div className="panel sv-ask" role="alertdialog" aria-labelledby="sv-act-title"><div className="panel-head"><h3 id="sv-act-title">{t('sv.act.title',{role:roleOf(actAsk.nodes[0].type)})}</h3></div><div className="panel-body">
    <p>{t('sv.act.lead',{names:actAsk.nodes.map(n=>'\u2068'+n.name+'\u2069').join(t('sv.and')),role:roleOf(actAsk.nodes[0].type)})}</p>
    <div className="actions"><button className="primary" disabled={act.busy} onClick={()=>send({confirm:actAsk.confirm,acting:true})}>{t('sv.act.yes',{role:roleOf(actAsk.nodes[0].type)})}</button><button className="ghost" disabled={act.busy} onClick={()=>setActAsk(null)}>{t('common.cancel')}</button></div>
