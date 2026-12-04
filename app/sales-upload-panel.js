@@ -10,7 +10,7 @@ import {useT} from './i18n.js';
 import {useConfirm} from './ux.js';
 import {Notice,useAction} from './cycle/common.js';
 
-const OPEN=['WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW'];
+const OPEN=['WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW'],SETUP=['DRAFT','ADMIN_SETUP'];
 export default function SalesUploadPanel({api}){
  const {t,num,company,date}=useT(),act=useAction(),[confirmUi,confirm]=useConfirm();
  const [file,setFile]=useState(null),[p,setP]=useState(null),[v,setV]=useState(null),[plans,setPlans]=useState([]),[plan,setPlan]=useState(''),[cmp,setCmp]=useState(null),[showPeople,setShowPeople]=useState(false);
@@ -24,7 +24,8 @@ export default function SalesUploadPanel({api}){
  const cancel=()=>act.run(async()=>{await api(`data/sales-upload/${p.batch}/cancel`,{method:'POST',data:{}});setP(null);});
  const restore=async x=>{if(!await confirm({title:t('su.restore'),message:t('su.restoreConfirm',{file:x.fileName}),confirmLabel:t('su.restore')}))return;act.run(async()=>{await api(`data/sales-upload/${x.id}/restore`,{method:'POST',data:{}});await load();},t('su.restored'));};
  const cur=plans.find(x=>x.id===plan);
- const recalc=()=>act.run(async()=>{await api(`cycles/${plan}/forecasts/refresh`,{method:'POST',data:{reason:'Prognosis recalculated from the uploaded sales history'}});setCmp(await api(`data/sales-upload/compare?cycle=${plan}`));},t('su.recalculated'));
+ // in setup the forecast is run; once targets are planned the plan's prognosis is refreshed (D-126)
+ const recalc=()=>act.run(async()=>{await api(`cycles/${plan}/forecasts/${SETUP.includes(cur.stage)?'run':'refresh'}`,{method:'POST',data:{reason:'Prognosis recalculated from the uploaded sales history'}});setCmp(await api(`data/sales-upload/compare?cycle=${plan}`));},t('su.recalculated'));
  const compare=()=>act.run(async()=>setCmp(await api(`data/sales-upload/compare?cycle=${plan}`)));
  const apply=()=>act.run(async()=>{await api('data/sales-upload/apply-settings',{method:'POST',data:{cycle:plan}});await load();},t('su.applied'));
  const mark=x=>x?.ok===null||x?.ok===undefined?<span className="sub">—</span>:x.ok?<span className="xl-ok" aria-label={t('su.match')}>✓</span>:<span className="xl-bad" aria-label={t('su.mismatch')}>✗ {n2(x.diff)}</span>;
@@ -56,7 +57,7 @@ export default function SalesUploadPanel({api}){
   {inForce?<div className="panel"><div className="panel-head"><h3>{t('su.after')}</h3></div><div className="panel-body stack">
    <label>{t('su.plan')} <select value={plan} onChange={e=>{setPlan(e.target.value);setCmp(null);}}>{plans.map(x=><option key={x.id} value={x.id}>{x.name} · {t('status.'+x.stage)}</option>)}</select></label>
    <div className="actions">
-    <button type="button" className="primary" disabled={act.busy||!cur||!OPEN.includes(cur.stage)} title={cur&&!OPEN.includes(cur.stage)?t('su.recalcWhen'):undefined} onClick={recalc}>{t('tw.prog.refresh')}</button>
+    <button type="button" className="primary" disabled={act.busy||!cur||![...OPEN,...SETUP].includes(cur.stage)} title={cur&&![...OPEN,...SETUP].includes(cur.stage)?t('su.recalcWhen'):undefined} onClick={recalc}>{t('tw.prog.refresh')}</button>
     <button type="button" className="ghost" disabled={act.busy||!plan} onClick={compare}>{t('su.compare')}</button>
     <button type="button" className="ghost" disabled={act.busy||!cur||!['DRAFT','ADMIN_SETUP'].includes(cur.stage)} title={cur&&!['DRAFT','ADMIN_SETUP'].includes(cur.stage)?t('su.applyWhen'):undefined} onClick={apply}>{t('su.apply')}</button></div>
    {cmp?!cmp.available?<p className="sub">{t('su.noExpected')}</p>:!cmp.run?<p className="sub">{t('su.noRun')}</p>:<>

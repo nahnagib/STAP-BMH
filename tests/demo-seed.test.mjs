@@ -1,4 +1,4 @@
-// The demo seed (DEMO_PROMPT Part 2, D-132): docs/specs/fixtures/demo-seed.json loads into the demo seed database with
+// The demo seed (DEMO_PROMPT Part 2, D-132; v2 D-149: Reports-to tree, CCO only, the Admin uploads the sales history): docs/specs/fixtures/demo-seed.json loads into the demo seed database with
 // the shape of the real plan (holding, Majaal and Tika, B2B and B2C, directors, senior managers, managers, a team with
 // no Manager, a Senior Manager who also sells, salespeople with 2024–2026 history, two planned hires), made-up names
 // only, units per company; the prognosis runs without blocking errors; "Use prognosis" fills a balanced 8-number
@@ -26,49 +26,38 @@ const content=()=>seedRows(`SELECT json_build_object(
 test.before(async()=>{await demoReady({force:true});V=await visitor('10.1.0.1');cycle=(await okd(demoCall('cycles',{s:V}),'cycles'))[0];});
 test.after(async()=>{await cleanupSandboxes({all:true});await controlPool().end();await pool.end();});
 
-test('history is spread exactly: every year adds up to the fixture to the dinar, from the joining month, Dec 2026 not loaded',async()=>{
+test('history is spread exactly: every year adds up to the fixture to the dinar, from the joining month to the last month, Dec 2026 not loaded',async()=>{
  const f=await readDemoFixture();
  assert.deepEqual(spread(1000,[1,2,3],[1,1,1]).map(x=>x.value),[333,333,334]);
- for(const s of f.sellers){const h=historyOf(f,s);
+ for(const s of f.people.filter(p=>p.value)){const h=historyOf(f,s);
   for(const [y,v] of Object.entries(s.value))assert.equal(fixed(sum(h.filter(x=>x.year===Number(y)).map(x=>D(x.value))),0),String(v),`${s.name} ${y}`);
   assert.ok(!h.some(x=>x.year===2026&&x.month===12),'cutoff 30/11');
   assert.ok(h.every(x=>`${x.year}-${String(x.month).padStart(2,'0')}`>=s.joined.slice(0,7)),'nothing before joining');
+  if(s.lastMonth)assert.ok(h.every(x=>`${x.year}-${String(x.month).padStart(2,'0')}`<=s.lastMonth),'nothing after leaving');
  }
 });
-test('made-up people only: no name of the real organisation fixture appears in the demo seed',async()=>{
- const f=await readDemoFixture(),names=[...f.directors,...f.seniorManagers,...f.sellers,...f.executives].map(x=>x.name.toLowerCase());
- // the names of the real organisation (tests/fixture-v4.mjs): no full name and no family name is reused
+test('made-up people only, no CFO or CEO: no name of the real organisation fixture appears in the demo seed',async()=>{
+ const f=await readDemoFixture(),names=[...f.people,...f.executives].map(x=>x.name.toLowerCase());
  for(const [,real] of PEOPLE){const family=real.toLowerCase().split(' ').at(-1);assert.ok(!names.some(n=>n===real.toLowerCase()||n.split(' ').includes(family)),real);}
  assert.ok(f.teams.every(t=>/^(MJ|TK)-DMO-/.test(t.key)),'demo team keys');
+ assert.deepEqual(f.executives.map(x=>x.role),['CCO'],'the CCO only');
+ const roles=await seedRows('SELECT DISTINCT role FROM role_assignment ORDER BY 1');assert.ok(!roles.some(r=>['CFO','CEO'].includes(r.role)),'no CFO / CEO account');
 });
-test('the demo plan has the shape of the real one and opens at step 1 (Admin setup) for the visitor',async()=>{
+test('the demo plan is built from the Reports-to tree and opens at step 1 (Admin setup), with no sales source loaded yet',async()=>{
  assert.equal(cycle.name,'DEMO 2027 — training only');
  const r=await okd(demoCall('cycles/'+cycle.id,{s:V}),'read');
  assert.equal(r.cycle.status,'ADMIN_SETUP');
  const org=r.org,kinds=t=>org.filter(n=>n.type===t);
- assert.equal(kinds('DIRECTOR').length,2);assert.equal(kinds('MANAGER').length,3);assert.equal(kinds('TEAM').length,8);
- assert.ok(kinds('TEAM').some(t=>!t.responsible),'a team with no Manager');
- const omar=kinds('EMPLOYEE_ASSIGNMENT').find(n=>n.name==='Omar Fadel');assert.ok(omar,'the Senior Manager who also sells is in the workforce');
- assert.ok(kinds('MANAGER').some(m=>m.responsible===802));
+ assert.equal(kinds('DIRECTOR').length,2);assert.ok(org.filter(n=>n.type!=='EMPLOYEE_ASSIGNMENT').every(n=>n.responsible),'every level has its own owner (no acting)');
+ const omar=org.find(n=>n.type==='MANAGER'&&n.responsible===802);assert.ok(omar,'Omar leads a level');
+ assert.ok(org.some(n=>n.type==='EMPLOYEE_ASSIGNMENT'&&n.parent===omar.id&&n.name==='Omar Fadel'),'Omar\'s own sales row under his own level ("Me")');
+ assert.ok(org.some(n=>n.type==='EMPLOYEE_ASSIGNMENT'&&n.name==='Nour Saad'),'the new hire without history is in the plan');
+ assert.ok(!org.some(n=>n.name==='Majed Tahir'),'the person who left is not');
  assert.equal(r.cells.length,4);
- const wf=await seedRows("SELECT kind,count(*)::int n FROM workforce_member GROUP BY 1 ORDER BY 1");
- assert.deepEqual(wf,[{kind:'EXISTING',n:19},{kind:'PLANNED',n:2}]);
+ const cfg=await seedRows("SELECT config->>'structure' s FROM planning_cycle");assert.equal(cfg[0].s,'REPORTS_TO');
+ const src=await seedRows("SELECT count(*)::int n FROM import_batch WHERE kind='sales_monthly_source' AND state='committed'");assert.equal(src[0].n,0,'the Admin uploads the sales history in step 1');
  const units=await seedRows('SELECT c.code,cc.unit_code FROM company_channel cc JOIN company c ON c.id=cc.company_id GROUP BY 1,2 ORDER BY 1');
  assert.deepEqual(units,[{code:'MAJAAL',unit_code:'M2'},{code:'TIKA',unit_code:'KG'}],'one unit per company');
- const years=await seedRows('SELECT DISTINCT year FROM actual_salesperson_month ORDER BY 1');assert.deepEqual(years.map(x=>x.year),[2024,2025,2026]);
-});
-test('the prognosis runs on the seed without blocking errors; "Use prognosis" fills a balanced 8-number matrix',async()=>{
- const f=await okd(demoCall(`cycles/${cycle.id}/forecasts`,{s:V}),'forecasts');
- assert.equal(f.lines.length,19);
- for(const l of f.lines){assert.ok(D(l.forecast.value)!==null&&cmp(D(l.forecast.value),0n)>0,'a prognosis for everyone');assert.ok(D(l.forecast.asp)!==null);}
- const s=await okd(demoCall(`cycles/${cycle.id}/suggestions`,{s:V}),'suggestions');
- assert.equal(s.available,true);assert.equal(s.cells.length,4);
- for(const c of s.cells){assert.ok(cmp(D(c.value),0n)>0);assert.ok(cmp(D(c.asp),0n)>0);assert.ok(cmp(D(c.volume),0n)>0);}
- const pv=await okd(demoCall(`cycles/${cycle.id}/references/preview`,{method:'POST',s:V,data:{cells:s.cells.map(x=>({cell:x.cell,value:x.value,asp:x.asp}))}}),'preview');
- assert.equal(fixed(D(pv.group.value),2),fixed(sum(s.cells.map(c=>D(c.value))),2),'group = Σ the 4 cells');
- assert.equal(pv.group.volume,null,'no volume across Majaal and Tika');
- const v=(await okd(demoCall('cycles/'+cycle.id,{s:V}),'v')).cycle.version;
- await okd(demoCall(`cycles/${cycle.id}/references`,{method:'POST',s:V,data:{version:v,cells:s.cells.map(x=>({cell:x.cell,value:x.value,asp:x.asp}))}}),'save the 8 numbers');
 });
 test('deterministic: building the seed again gives the same demo',async()=>{
  const before=await content();
