@@ -17,7 +17,7 @@ import {Notice,useAction} from './common.js';
 import {D,fixed,cmp,absD,mul,div,sum,round} from '../../lib/engine/decimal.mjs';
 import {variance,planWarnings} from '../../lib/engine/calc.mjs';
 import {balance} from '../../lib/engine/reconcile.mjs';
-import {barState,equalPcts,splitHeading} from '../../lib/ux/flow.mjs';
+import {barState,splitHeading} from '../../lib/ux/flow.mjs';
 import MonthlyTrend from './monthly-trend.js';
 import {Explain} from './planning-table.js';
 import {lydShort} from '../../lib/format.mjs';
@@ -41,11 +41,18 @@ function Menu({label,children,disabled}){
 
 // D-101: the seasonality of one row (person / team) in one company-channel: 12 months in %, the live total, Save only
 // when it is 100.00 (within the configured tolerance), Reset to default, Cancel. Read-only below my level.
-function SeasonPanel({row,start,cells,cellName,months,tolerance,editable,busy,onSave,onReset,onClose,onDraft}){
+// SPLIT_CLEANUP Part 3: "Fill for me" — the server suggests the %s (system, same as last year, 3-year average, equal,
+// copy from a row or the segment); the panel shows old → new first, Apply saves them like the Save button.
+const SEASON_FILL=['SYSTEM','SAME_2026','AVG_3Y','EQUAL'];
+function SeasonPanel({row,start,cells,cellName,months,tolerance,editable,busy,onSave,onReset,onClose,onDraft,onFill,others,year}){
  const {t,num}=useT();
+ const [fp,setFp]=useState(null),[copyFrom,setCopyFrom]=useState(null);
  const first=start&&row.cells[start]?start:cells.find(c=>row.cells[c.id])?.id,[cell,setCell]=useState(first);
  const s=row.cells[cell]?.season,[vals,setVals]=useState(()=>s?.pcts||[]);
- useEffect(()=>{setVals(row.cells[cell]?.season?.pcts||[]);},[cell,row.key]);
+ useEffect(()=>{setVals(row.cells[cell]?.season?.pcts||[]);setFp(null);setCopyFrom(null);},[cell,row.key]);
+ const runFill=async(method,from=null)=>{const r=await onFill(cell,method,from);if(r)setFp({...r,old:vals.map(v=>v===''?'0':v)});};
+ const applyFill=()=>{const p=fp.pcts;setVals(p);setFp(null);setCopyFrom(null);onSave(cell,p);};
+ const fillName=m=>t('sv.sfill.'+m,{y:year-1,y0:year-3});
  useEffect(()=>{onDraft?.(cell,vals);},[vals,cell]);
  const cents=v=>Math.round(Number(v||0)*100),total=vals.reduce((a,v)=>a+cents(v),0),tol=Math.round(Number(tolerance||0)*100);
  const bad=vals.find(v=>v!==''&&(!/^\d{1,3}(\.\d{0,2})?$/.test(String(v))||Number(v)>100));
@@ -56,6 +63,18 @@ function SeasonPanel({row,start,cells,cellName,months,tolerance,editable,busy,on
    {s?.custom?<span className="chip chip-info">{t('sv.season.custom')}</span>:<span className="chip chip-muted">{t('sv.season.src.'+(s?.source||'SYSTEM'))}</span>}</div>
   <div className="panel-body">
    {cells.filter(c=>row.cells[c.id]).length>1?<div className="seg" role="tablist">{cells.filter(c=>row.cells[c.id]).map(c=><button key={c.id} type="button" role="tab" aria-selected={c.id===cell} className={c.id===cell?'active':''} onClick={()=>setCell(c.id)}>{cellName(c.id)}</button>)}</div>:<p className="sub">{cellName(cell)}</p>}
+   {editable?<div className="sv-season-fill"><Menu label={t('sv.sfill.label')} disabled={busy}>{SEASON_FILL.map(m=><button key={m} type="button" data-close className="menu-item" onClick={()=>runFill(m)}><strong>{fillName(m)}</strong><small>{t('sv.sfill.hint.'+m,{y:year-1})}</small></button>)}
+     <button type="button" data-close className="menu-item" onClick={()=>{setCopyFrom('');setFp(null);}}><strong>{t('sv.sfill.COPY')}</strong><small>{t('sv.sfill.hint.COPY')}</small></button></Menu>
+    {copyFrom!==null?<label className="sv-copy-from">{t('sv.sfill.copyFrom')} <select value={copyFrom} onChange={e=>{setCopyFrom(e.target.value);if(e.target.value)runFill('COPY',e.target.value);}}>
+     <option value="">{t('sv.sfill.pick')}</option><option value="SEGMENT">{t('sv.sfill.segment',{cell:cellName(cell)})}</option>{others(cell).map(o=><option key={o.node} value={o.node}>{o.name}</option>)}</select></label>:null}</div>:null}
+   {fp?<div className="sv-fill-preview" role="region" aria-label={t('sv.sfill.preview',{name:fillName(fp.method)})}>
+    <p><strong>{t('sv.sfill.preview',{name:fillName(fp.method)})}</strong></p>
+    {fp.fallback?<p className="notice warn" role="status">{t('sv.sfill.fallback',{cell:cellName(cell)})}</p>:null}
+    <table className="xl-mini"><thead><tr><th scope="col">{t('split.col.month')}</th><th scope="col" className="n">{t('sv.sfill.old')}</th><th scope="col" className="n">{t('sv.sfill.new')}</th></tr></thead>
+     <tbody>{months.map(m=><tr key={m}><th scope="row">{t('month.'+m)}</th><td className="n sub">{num(fp.old[m-1],2)}</td><td className={'n'+(Number(fp.old[m-1])!==Number(fp.pcts[m-1])?' sv-changed':'')}><strong>{num(fp.pcts[m-1],2)}</strong></td></tr>)}</tbody>
+     <tfoot><tr><th scope="row">{t('alloc.total')}</th><td/><td className="n"><strong>{num(fp.pcts.reduce((a,v)=>a+Math.round(Number(v)*100),0)/100,2)}</strong></td></tr></tfoot></table>
+    <div className="actions"><button type="button" className="primary" disabled={busy} onClick={applyFill}>{t('sv.fill.apply')}</button><button type="button" className="ghost" onClick={()=>{setFp(null);setCopyFrom(null);}}>{t('common.cancel')}</button></div>
+   </div>:null}
    <table className="xl-mini"><thead><tr><th scope="col">{t('split.col.month')}</th><th scope="col" className="n">%</th><th scope="col" className="n">{t('sv.season.default')}</th></tr></thead>
     <tbody>{months.map(m=><tr key={m}><th scope="row">{t('month.'+m)}</th>
      <td className="n">{editable?<input className="xl-in sv-pct" dir="ltr" inputMode="decimal" aria-label={`${t('month.'+m)} %`} value={vals[m-1]??''} onFocus={e=>e.target.select()}
@@ -65,7 +84,6 @@ function SeasonPanel({row,start,cells,cellName,months,tolerance,editable,busy,on
    {editable?<div className="actions">
     <button className="primary" disabled={!ok||busy} title={why||undefined} onClick={()=>onSave(cell,vals.map(v=>v===''?'0':v))}>{t('common.save')}</button>
     {why?<small className="send-why">{why}</small>:null}
-    <button className="ghost" disabled={busy} title={t('sv.season.equallyHint')} onClick={()=>setVals(equalPcts(months).map(String))}>{t('sv.season.equally')}</button>
     <button className="ghost" disabled={busy||!s?.custom} onClick={()=>onReset(cell)}>{t('sv.season.reset')}</button>
     <button className="ghost" onClick={onClose}>{t('common.cancel')}</button></div>
    :<div className="actions"><button className="ghost" onClick={onClose}>{t('common.close')}</button></div>}
@@ -195,6 +213,7 @@ export default function SplitScreen({api,cycleId,session,onGo,onSent,start=null,
   return act.run(async()=>{await api(`cycles/${cycleId}/split/${v.id}/seasonality`,{method:'POST',data:{cell,child:r.cells[cell].node,pcts}});
    const keep=season;const x=await api(`cycles/${cycleId}/split/${v.id}`);setD(x);setSeasonDraft(null);setSeason(keep);},t('sv.season.saved',{name:r.name}));};
  const resetSeason=cell=>saveSeason(cell,null);
+ const fillSeason=async(cell,method,from)=>{act.setError('');try{return await api(`cycles/${cycleId}/split/${v.id}/season-fill`,{method:'POST',data:{cell,child:seasonRow.cells[cell].node,method,from}});}catch(e){act.setError(e.message);return null;}};
  const open=id=>{if(dirty){act.setError(t('sv.saveFirst'));return;}setNode(id);};
  // D-140: change a plan I approved myself in an acting role — re-opened, it is auto-approved again on the next Submit
  const reopen=async()=>{if(!await confirmDlg({title:t('sv.rb.reopen'),message:t('sv.rb.reopenConfirm',{name:v.name}),confirmLabel:t('sv.rb.reopen')}))return;
@@ -317,7 +336,7 @@ export default function SplitScreen({api,cycleId,session,onGo,onSent,start=null,
   </table></div>}
 
   {seasonRow?<SeasonPanel key={seasonRow.key+'|'+seasonCell} start={seasonCell} row={seasonRow} cells={d.cells} cellName={cellName} months={d.months} tolerance={cy.seasonTolerance} editable={ed} busy={act.busy}
-   onSave={saveSeason} onReset={resetSeason} onClose={()=>{setSeason(null);setSeasonCell(null);setSeasonDraft(null);}} onDraft={(cell,pcts)=>{if(ed)setSeasonDraft({child:seasonRow.cells[cell].node,cell,pcts});}}/>:null}
+   onSave={saveSeason} onReset={resetSeason} onFill={fillSeason} others={cid=>d.rows.filter(r=>r.key!==seasonRow.key&&r.cells[cid]).map(r=>({node:r.cells[cid].node,name:r.name}))} year={Number(cy.year)} onClose={()=>{setSeason(null);setSeasonCell(null);setSeasonDraft(null);}} onDraft={(cell,pcts)=>{if(ed)setSeasonDraft({child:seasonRow.cells[cell].node,cell,pcts});}}/>:null}
   {/* D-130: each row's seasonality as a compact 12-month table, on paper only */}
   <section className="print-only print-season"><h3>{t('sv.col.season')}</h3><table><thead><tr><th>{t('sv.col.name')}</th>{d.months.map(m=><th key={m}>{t('month.'+m)}</th>)}</tr></thead>
    <tbody>{d.rows.flatMap(r=>Object.entries(r.cells).map(([cid,x])=><tr key={r.key+cid}><td><bdi>{r.name}</bdi>{d.cells.length>1?` · ${cellName(cid)}`:''}</td>{d.months.map(m=><td key={m}>{num(x.season?.pcts?.[m-1],2)}</td>)}</tr>))}</tbody></table></section>
