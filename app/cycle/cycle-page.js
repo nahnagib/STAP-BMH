@@ -19,7 +19,7 @@ import TeamTab from './team-tab.js';
 import SubmitTab from './submit-tab.js';
 import {MonthlyTargets,MyTarget} from './targets-page.js';
 import GroupHome from './group-home.js';
-import {stepsOf,stepperFor,menuTarget,targetShownOf,FIELD_ROLES,ADMIN_ADVANCED_TABS,CYCLE_TABS,tabFor} from '../../lib/ux/flow.mjs';
+import {ccoSteps,stepsOf,stepperFor,menuTarget,targetShownOf,FIELD_ROLES,ADMIN_ADVANCED_TABS,CYCLE_TABS,tabFor} from '../../lib/ux/flow.mjs';
 import './cycle.css';
 
 
@@ -85,11 +85,13 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
   // D-85: before a field user's target is published, the waiting screen and nothing else
   :field&&!c.targetPublished?<WaitingScreen/>:<>
    {seller?null:field?<Stepper steps={steps} onGo={go}/>
+    // REVIEWS_CCO Part 8.1: the CCO's own stepper (group target → segments → approve → finalised), no "What to do next" box
+    :session.role==='CCO'?<Stepper steps={ccoSteps(c.segmentStages||[])} onGo={id=>setTab(id==='home'?'home':menuTarget(id).tab)}/>
     :tab==='wizard'&&session.role==='Admin'?null   // D-93: the wizard is its own stepper
     :<><ol className="stepper" aria-label={t('app.cycle')}>{STEPS.map((s,i)=><li key={s} className={i<idx?'done':i===idx?'current':''} aria-current={i===idx?'step':undefined}>{t('status.'+s)}</li>)}</ol>
      {/* D-115: each segment moves on its own — where they are, e.g. "1 With CCO · 1 At Admin · 2 Being split" */}
      {c.segments?.some(x=>x.status!=='BEING_SPLIT')?<p className="seg-strip sub" role="status">{c.segments.map(x=>t('seg.strip',{n:x.n,stage:t('seg.stage.'+x.status)})).join(' · ')}</p>:null}</>}
-   {tab==='wizard'&&session.role==='Admin'||field||seller?null:<div className="notice next-step" role="status"><strong>{t('next.title')}:</strong> {nextStep(t,session.role,c.status,c.segments)}</div>}
+   {tab==='wizard'&&session.role==='Admin'||field||seller||session.role==='CCO'?null:<div className="notice next-step" role="status"><strong>{t('next.title')}:</strong> {nextStep(t,session.role,c.status,c.segments)}</div>}
    {/* D-124: B2B and B2C move on their own — each channel's state, and a channel that still waits names its own director */}
    {!field&&!seller&&c.channels?.length>1&&['WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW'].includes(c.status)?<p className="ch-strip sub" role="status">{c.channels.map(x=>t(x.workforceDone?'ch.splitting':'ch.planning',{channel:x.channel,director:x.director})).join(' · ')}</p>:null}
    {field&&c.waitingFor?.length&&!c.workforceDone&&session.role!=='Director'?<div className="notice" role="status">{c.waitingFor.map(x=>t('ch.waitMine',{channel:x.channel,director:x.director})).join(' ')}</div>:null}
@@ -106,7 +108,7 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
    :tab==='submit'&&field?<SubmitTab api={api} data={data} session={session} onFix={fix} onChange={refresh}/>
    // D-91: field roles review problems first; the Admin and the executives use Control Tower / Approve (D-92, D-95)
    :tab==='reviews'&&field?<ReviewPage api={api} data={data} session={session} focus={focusOn('reviews')} onFix={fix} onChange={refresh}/>
-   :tab==='home'?<GroupHome api={api} data={data} session={session} onApprovals={()=>setTab('approve')} onOpenSegment={cell=>{try{const u=new URL(window.location.href);u.searchParams.set('segment',cell);window.history.pushState(null,'',u);}catch{}setTab('approve');}} onOpenSegments={()=>setTab('approve')}/>
+   :tab==='home'?<GroupHome api={api} data={data} session={session} onApprovals={()=>{try{const u=new URL(window.location.href);u.searchParams.delete('segments');u.searchParams.delete('segment');window.history.pushState(null,'',u);}catch{}setTab('approve');}} onOpenSegment={cell=>{try{const u=new URL(window.location.href);u.searchParams.set('segment',cell);window.history.pushState(null,'',u);}catch{}setTab('approve');}} onOpenSegments={cells=>{try{const u=new URL(window.location.href);u.searchParams.set('segments',cells.join(','));u.searchParams.delete('segment');window.history.pushState(null,'',u);}catch{}setTab('approve');}}/>
    :tab==='approve'?<ApprovePage api={api} data={data} session={session} onChange={refresh}/>
    :tab==='tower'?<ControlTower api={api} data={data} session={session} onChange={refresh}/>
    :tab==='dashboard'&&field?<HomeTab api={api} data={data} session={session} steps={steps} home={home} onGo={go} onChange={refresh}/>

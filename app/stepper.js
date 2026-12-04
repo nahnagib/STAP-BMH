@@ -6,7 +6,7 @@ import {useT} from './i18n.js';
 import './flow.css';
 
 // D-90: an open step (done or current) with a page of its own is a link to it (onGo(menu id)).
-const GO={team:'team',split:'split',submit:'submit'};
+const GO={team:'team',split:'split',submit:'submit',ccoTarget:'home',ccoSegments:'approve',ccoApprove:'approve',ccoFinal:'monthly'};   // + REVIEWS_CCO Part 8.1: the CCO's steps
 export default function Stepper({steps,onGo}){
  const {t}=useT();
  // the reason is written once: on the current step and on the first locked step after it (the others say "Locked")

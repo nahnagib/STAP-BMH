@@ -28,8 +28,9 @@ function Targets({h,cur}){
  const {t,company,num}=useT(),full=v=>v===null?t('home.target.none'):`${lydPlain(v)} ${cur}`,short=v=>v===null?t('home.target.none'):`${lydShort(v)} ${cur}`;
  const rows=h.targets.filter(x=>x.value!==null);if(!rows.length)return null;
  const vol=x=>x.volume===null?'—':num(Number(x.volume).toFixed(0),0);
- return <div className="home-targets" aria-label={t('home.target.title')}>{rows.map(x=><div key={x.node+x.cell} className="ht-cell" title={x.volume===null?full(x.value):`${num(Number(x.volume).toFixed(2),2)} ${x.unit} · ${full(x.value)}`}><span>{company(x.company)} · {x.channel}</span><strong>{x.volume===null?short(x.value):t('home.target.line',{volume:vol(x),unit:x.unit,worth:lydShort(x.value),cur})}</strong></div>)}
-  {rows.length>1?<div className="ht-cell ht-total" title={full(h.targetTotal)}><span>{t('home.target.total')}</span><strong>{short(h.targetTotal)}</strong></div>:null}</div>;
+ // REVIEWS_CCO Part 8.2: the same box rule everywhere — the total first (--stap-total), its parts after it (--stap-part)
+ return <div className="home-targets" aria-label={t('home.target.title')}>{rows.length>1?<div className="ht-cell ht-total" title={full(h.targetTotal)}><span>{t('home.target.total')}</span><strong>{short(h.targetTotal)}</strong></div>:null}{rows.map(x=><div key={x.node+x.cell} className="ht-cell" title={x.volume===null?full(x.value):`${num(Number(x.volume).toFixed(2),2)} ${x.unit} · ${full(x.value)}`}><span>{company(x.company)} · {x.channel}</span><strong>{x.volume===null?short(x.value):t('home.target.line',{volume:vol(x),unit:x.unit,worth:lydShort(x.value),cur})}</strong></div>)}
+</div>;
 }
 export default function HomeTab({api,data,session,steps,home:h,onGo,onChange}){
  const {t,date}=useT(),act=useAction(),c=data.cycle,[figures,setFigures]=useState(false);

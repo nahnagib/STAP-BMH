@@ -7,6 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {pool} from '../lib/db.mjs';
 import {boxOf,groupRows} from '../lib/cycle/group.mjs';
+import {ccoSteps,approveBar} from '../lib/ux/flow.mjs';
+import {translate} from '../lib/i18n/messages.mjs';
 import {cycleWorld,ok} from './cycle-world.mjs';
 
 const root=path.resolve(import.meta.dirname,'..');
@@ -35,6 +37,27 @@ test('the colours are design-system tokens (light and dark), used by the boxes, 
  assert.ok(js.indexOf('<Box box={r.total}')<js.indexOf('r.parts.map'),'the total first, then its parts');
 });
 
+test('the CCO stepper: group target → segments → approve → finalised',()=>{
+ const st=xs=>ccoSteps(xs.map(status=>({status}))).map(x=>x.state);
+ assert.deepEqual(ccoSteps([]).map(x=>x.key),['ccoTarget','ccoSegments','ccoApprove','ccoFinal']);
+ assert.deepEqual(st(['BEING_SPLIT','AT_ADMIN']),['done','current','locked','locked']);
+ assert.deepEqual(st(['PENDING_CCO','BEING_SPLIT']),['done','done','current','locked']);
+ assert.deepEqual(st(['FINALIZED','FINALIZED']),['done','done','done','done']);
+ assert.equal(translate('en','cco.step.ccoApprove'),'Approve');assert.notEqual(translate('ar','cco.step.ccoFinal'),'cco.step.ccoFinal');
+});
+
+test('the CCO bar and table: ready first, the others greyed with the reason; Approve all ready; the final-approval question',()=>{
+ const b=approveBar([{cell:'a',status:'PENDING_CCO',canApprove:true},{cell:'b',status:'BEING_SPLIT'},{cell:'c',status:'BEING_SPLIT'},{cell:'d',status:'FINALIZED'}]);
+ assert.equal(b.state,'partly');assert.deepEqual(b.ready.map(x=>x.cell),['a']);assert.deepEqual(b.splitting.map(x=>x.cell),['b','c']);
+ assert.equal(approveBar([{status:'FINALIZED'}]).state,'final');assert.equal(approveBar([{status:'BEING_SPLIT'}]).state,'none');
+ assert.equal(translate('en','cco.approve.confirm',{cells:'Majaal B2B'}),'Approve Majaal B2B? This is the final approval. The targets will be locked and the monthly targets published.');
+ assert.equal(translate('en','cco.finalised',{cells:'Majaal B2B'}),'Majaal B2B finalised.');
+ const src=fs.readFileSync(path.join(root,'app/cycle/approve-page.js'),'utf8');
+ assert.ok(!/ExecLine|Tiles|next-step/.test(src),'no CCO / CFO / CEO tiles, no "What to do next" box, no second list');
+ assert.ok(src.indexOf('rb-bar')<src.indexOf('<table'),'the warning bar is above the one table');
+ assert.match(src,/cco-later/,'segments not ready are greyed, not hidden');
+});
+
 test('GET group: the numbers are the Admin matrix, for the CCO and the Admin only',async()=>{
  const W=await cycleWorld(),S=W.S;
  try{
@@ -47,5 +70,8 @@ test('GET group: the numbers are the Admin matrix, for the CCO and the Admin onl
   assert.equal(typeof g.waiting,'number','"n segments wait for your approval"');
   assert.equal((await ok(W.get('group',S.Admin),'group (Admin)')).rows.length,3);
   assert.equal((await W.get('group',S.Mustapha)).status,403,'not for the field roles');
+  const ap=await ok(W.get('approve',S.CCO),'approve');assert.equal(ap.segments.length,4,'one row per segment');
+  for(const x of ap.segments){assert.ok('biggest' in x&&'farForecast' in x&&'problemCount' in x,'the Reviews-table columns');assert.ok(x.unit);}
+  assert.deepEqual(ap.executive.map(e=>e.stage),['CCO']);
  }finally{await pool.end();}
 });
