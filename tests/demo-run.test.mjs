@@ -135,6 +135,17 @@ test('the whole chain in one demo: each guided step ticks only when the real wor
  assert.deepEqual(await fingerprint(liveUrl()),liveBefore,'the live database, plan versions and audit trail are unchanged by the whole demo run');
 });
 
+test('the demo plans in volume and each level\'s "to split" is exactly its parent\'s row (SPLIT_FIXES)',async()=>{
+ await as('Admin');let checked=0;
+ for(const parent of levels()){const pv=await get('split/'+parent.id);
+  for(const r of pv.rows.filter(r=>r.drill))for(const [cell,x] of Object.entries(r.cells)){if(!x.plan)continue;
+   const cv=await get('split/'+x.node),b=cv.bars.find(b=>b.cell===cell);
+   assert.equal(b.basis,'VOLUME');assert.equal(b.assigned,x.plan.volume,`${parent.name} → ${r.name}: volume`);assert.equal(b.assignedValue,x.plan.value);checked++;}}
+ assert.ok(checked>=5,'checked '+checked);
+ const steps=(await okd(demoCall('steps',{s:V}),'steps')).steps;
+ assert.equal(steps[4].go.menu,'submit','step 5 "Take me there" opens Request approval');assert.equal(steps[5].go.menu,'reviews');
+});
+
 test('the switcher gives exactly the chosen user\'s scope: a team leader opens their team and is refused another one',async()=>{
  const teams=levels().filter(n=>n.type==='TEAM'&&n.responsible);assert.ok(teams.length>=2);
  const [mine,other]=teams;

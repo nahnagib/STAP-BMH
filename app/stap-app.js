@@ -93,7 +93,8 @@ export function StapApp({demo=false,onExit=null}){
  const choosePassword=e=>{e.preventDefault();run(async()=>{if(pw.password!==pw.repeat)throw Error('The two new passwords are not the same.');await api('password',{method:'POST',data:{current:pw.current,password:pw.password}});setPw({current:'',password:'',repeat:''});setSession(await api('session'));setMessage('Your password is set. Use it from now on.');});};
  const logout=()=>run(async()=>{if(demo){await api('exit',{method:'POST',data:{}});onExit?.();return;}await api('logout',{method:'POST',data:{}});setSession(null);setFocus(null);});
  // demo role switcher / guided steps: the new user's session, then (optionally) the menu item of the step
- const switched=(s,menuId)=>{setSession(s);setView(home(s.role));setCycleTab(null);setInfo(null);setFocus(null);setError('');
+ // the plan info (menu locks) is kept when the same person is chosen again: their page is not reloaded, so it would not come back
+ const switched=(s,menuId)=>{const other=s.user.id!==session?.user?.id||s.role!==session?.role;setSession(s);setView(home(s.role));setCycleTab(null);if(other)setInfo(null);setFocus(null);setError('');
   const to=menuId?menuTarget(menuId):null;if(to){setView(to.view);if(to.tab)setCycleTab(to.tab);if(to.setupTab)setTab(to.setupTab);}};
  const changeRole=role=>run(async()=>{const s=await api('session',{role});setSession(s);setView(home(role));setCycleTab(null);setInfo(null);setFocus(null);});
  const openNode=id=>{setFocus(id);setView('planning');};
