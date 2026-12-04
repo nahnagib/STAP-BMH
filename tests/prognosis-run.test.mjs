@@ -73,6 +73,13 @@ test('golden: the cell panel and the totals are stored on the run', async()=>{
  assert.equal(fixed(D(roll.company.find(x=>x.key==='TIKA').volume27),2),'1926130.31');
  assert.equal(f.cells.find(x=>x.rollups).source.batch,batch);
 });
+test('golden: the stored run per cell = the golden Cells, and the group = 221,185,043 (each within 0.01 LYD)', async()=>{
+ const r=(await query(`SELECT co.code company,sg.code segment,sum(l.forecast_value)::text p FROM cycle_forecast_line l JOIN company_channel cc ON cc.id=l.company_channel_id
+  JOIN company co ON co.id=cc.company_id JOIN segment sg ON sg.id=cc.segment_id WHERE l.run_id=(SELECT id FROM cycle_forecast_run WHERE cycle_id=$1 ORDER BY created_at DESC LIMIT 1) GROUP BY 1,2`,[id])).rows;
+ const want={'MAJAAL|B2B':'49784765.5','MAJAAL|B2C':'64224436','TIKA|B2B':'92972312.5','TIKA|B2C':'14203529'};
+ for(const [k,v] of Object.entries(want))near(r.find(x=>`${x.company}|${x.segment}`===k)?.p??null,v,k+' Prognosis 2027');
+ near(fixed(sum(r.map(x=>D(x.p))),6),'221185043','group Prognosis 2027');
+});
 test('golden: "Use prognosis" fills the reference matrix with each cell\'s Prognosis 2027 and ASP 2027 (VOLUME_PLAN Part 2b)', async()=>{
  const s=await ok(call(`cycles/${id}/suggestions`,{s:S.Admin}),'suggestions');
  const cell=(co,sg)=>s.cells.find(x=>x.company===co&&x.channel===sg),mb=cell('MAJAAL','B2B');
