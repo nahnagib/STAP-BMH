@@ -98,7 +98,7 @@ test('finalized plan: the preview warns, the Admin deletes it with its monthly t
  for(const [k,s] of [[53,S.Muhaned],[37,S.Marwan],[34,S.Ibrahim]]){const m=await W.node(n=>n.type==='MANAGER'&&n.responsible===k);await sub(m.id,s);await app(m.id,S.Mustapha);}
  await sub((await W.director(54)).id,S.Mustapha);await sub((await W.director(42)).id,S.Mohamed);
  await ok(W.post('gate',{},S.Admin),'gate');
- for(const x of ['CCO','CFO','CEO'])await ok(W.post('executive/approve',{},S[x]),x);
+ await ok(W.post('executive/approve',{},S.CCO),'CCO: final approval (D-141)');
  assert.equal((await W.read()).cycle.status,'FINALIZED');
  const rows=await planRows(W.id);assert.ok(rows.monthly_target>0,'monthly targets exist');
  // nobody else can change a finalized plan (invariant 18 still holds for every other path)
