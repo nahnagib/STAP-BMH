@@ -3,53 +3,43 @@
 **Arabic version:** [DEMO_GUIDE.ar.md](DEMO_GUIDE.ar.md)
 
 ## Where to go
-Open the usual STAP address in your browser, the main address with nothing after it. During the demo period it opens the **demo page**. You don't need a password.
-
-To reach the real STAP during the demo, use **"Go to the real app → Login"** on the demo page.
+Open the STAP address your Admin sends you (for example `http://<pc-name>:4310`). During the demo period it opens the **demo page**. You don't need a password. To reach the real STAP, use **"Go to the real app → Login"** on the demo page.
 
 ## What the demo is for
-The demo lets you practise the 2027 target planning from start to finish before the real plan opens. The people and numbers are made up. **Nothing you do in the demo is saved to the real 2027 plan.** Nobody else sees your demo, and no emails are sent.
+Practise the 2027 target planning from start to finish before the real plan opens. The people and numbers are made up. **Nothing you do in the demo is saved to the 2027 plan.** Nobody else sees your demo, and no emails are sent.
+
+## How it works
+Every person reports to one person. **Whoever has people reporting to them splits their target to them.** A manager who also sells has a row **"Me (my own sales)"** for their own target. Plans go back up for approval to the person they report to; the Admin checks them; the **CCO gives the final approval**.
 
 ## The buttons you will use
-- **Submit** sends your split **down** to your team.
-- **Request approval** sends your plan **up** to the person above you.
-- **Split the rest equally** shares what is still left (or what is over) equally across your rows. You see the result before you apply it.
+- **Submit** sends your split **down** to your people.
+- **Request approval** sends your plan **up** to the person you report to.
+- **Split the rest equally** shares what is left (or over) equally across your rows. You see the result first.
+- **Fill for me** fills the numbers or the seasonality for you. You see the result first and then press Apply.
 - **Justification (optional)** is a short note on a row, for example why it is far from the forecast.
 
-Targets are typed in **volume** (UNIT). Under each number you see what it is worth in LYD.
-
-## Starting
-1. Press **Start the demo**. You get your own copy and begin as the Admin at step 1.
-2. A striped orange bar stays at the top of every page. It means you are in the demo.
-3. In the bar, **Play as** lets you become anyone: the Admin, a Director, a Senior Manager, a Manager, a salesperson or the CCO. Each person sees only what they would see in the real app.
-4. **Steps** opens the list of the 9 steps. A step gets a tick by itself when the demo plan really reaches it. **Take me there** switches you to the right person and opens the right page.
+Targets are typed in **volume** (UNIT); under each number you see what it is worth in LYD. The "2026 Forecast" column is January–November actual plus a projected December.
 
 ## The 9 steps
-| # | Step | Play as |
-|---|---|---|
-| 1 | Admin setup: the 8 numbers (Value and ASP per company and channel), then launch the plan | Admin |
-| 2 | Workforce: check My Team and the planned new hires, then mark the team as ready | each Director |
-| 3 | Split the target in volume to the Senior Managers and teams, then press **Submit** | each Director |
-| 4 | Split down to each team and each person, then press **Submit** | Senior Managers, then Managers |
-| 5 | **Request approval** when the split adds up: a Manager on the Request approval page, a Senior Manager or Director in **Reviews** (the box under the list) | each level, from the bottom up |
-| 6 | **Reviews**: each person and segment with what you gave them and where it stands. Approve, or send back with a comment | the person above |
-| 7 | Admin gate: check everything and send it on | Admin |
-| 8 | Final approval | CCO |
-| 9 | See the monthly targets, and My Target | a Director, then a salesperson |
+Open **Steps** in the yellow demo bar. Each step ticks by itself when the demo plan really gets there. **"Take me there"** switches you to the right person and page. You can also switch with the list in the demo bar (people are shown by name and by whom they report to).
+
+1. **Admin — upload the sales history.** Data › Upload sales history: choose the demo sales file, read the preview, Load, then Recalculate prognosis. Every line of the check shows ✓.
+2. **Admin — people and targets.** Data › People structure shows who reports to whom. Setup: use the prognosis for the two Directors' targets and launch the plan.
+3. **Director B2B — split.** Split my target: give each person under you a volume (Split the rest equally and Fill for me help), then **Submit**. You land on **Reviews**.
+4. **Omar Fadel — a manager who also sells.** Split to his people and to "Me (my own sales)", fill a seasonality with Fill for me, **Submit**, then **Request approval**.
+5. **Director — Reviews.** Read the summary table, send one plan back with a comment, and approve it when it comes back fixed.
+6. **Director — Request approval** when the bar above the Reviews table is green.
+7. **Admin — the gate.** Home (Control Tower): check each segment and send the ready ones to the CCO.
+8. **CCO — final approval.** Home shows the group target (the total in blue first). Approve a segment: the confirmation says it is final.
+9. **A salesperson — My Target**, with the year and the months.
 
 ## Try this
-- **A short split:** leave one segment short and press Submit. It is refused, and you see the gap. A small rounding difference (up to 1 unit) never blocks.
-- **Split the rest equally:** type a few numbers, then press it to spread what is left over the other rows.
-- **Send back:** as a Director, open Reviews and send a team back with a comment. The approvals above it are cancelled until approval is requested again.
-- **One segment at a time:** as a Director, request approval for one segment while the other still waits for its team.
-- **CCO return:** as the CCO, send one plan back. It goes to the Admin with your comment, and the Admin sends it on to the right owner.
-- **Final approval:** when the CCO approves, the targets are locked and the monthly targets appear for everyone.
-- **Print:** print the monthly targets as PDF. Every page is marked "DEMO — not official".
+- Leave a segment short and press Submit: it is refused and shows the gap. A rounding of 0.83 is accepted.
+- Send back a plan that was already approved: the approvals above it are cleared until approval is requested again.
+- As the CCO, return one segment to the Admin with a comment.
+- Download the two demo files on the demo page to see what the real files look like. Exports and printed pages are marked "DEMO: not official".
 
-## Starting again or leaving
-- **Reset my demo** puts your copy back to the beginning. Other people's demos are not touched.
-- **Exit demo** deletes your copy and takes you back to the demo page.
-- A demo you leave alone for a day is removed by itself. You can always start a new one.
-
-## When the demo ends
-The end date and time (Libya time) are shown on the demo page and in the orange bar. After that, the main address opens the normal sign-in page, and the demo is closed.
+## Start again, leave, when it ends
+- **Reset my demo** (demo bar) puts your demo back to the start.
+- **Exit demo** closes your demo. "Continue my demo" on the demo page opens it again until it expires.
+- The demo page shows the date the demo period ends. After that the address opens the normal sign-in page.
