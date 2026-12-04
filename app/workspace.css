@@ -6,5 +6,6 @@ html[data-theme='dark']{color-scheme:dark}[data-theme='dark'] body{background:va
 /* D-97: the running build, Admin only */
 .sidebar-foot .build-version{font-size:11px;opacity:.8;margin-top:6px;word-break:break-word}
 /* REVIEWS_CCO Part 6: the logo opens Home */
-.brand-home{all:unset;cursor:pointer;display:block}
+.brand-home,[data-theme] .brand-home{all:unset;cursor:pointer;display:block;color:inherit;background:none}
 .brand-home:focus-visible{outline:2px solid var(--ps-color-focus);outline-offset:2px;border-radius:6px}
+[data-theme='dark'] .bmh-brand.inverse strong{color:var(--ps-neutral-white)}   /* the sidebar stays navy in dark mode: the wordmark stays white */

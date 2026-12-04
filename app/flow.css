@@ -531,9 +531,9 @@ tr.xl-focus>*{outline:2px solid var(--ps-color-accent);outline-offset:-2px}
 .gh-box{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:var(--ps-card-radius-sm);border:1px solid var(--stap-part-border);min-height:128px}
 .gh-box:focus-visible{outline:3px solid var(--ps-color-focus);outline-offset:2px}
 .gh-box:hover{box-shadow:var(--ps-card-shadow-hover)}
-.gh-total{background:var(--stap-total);color:var(--stap-total-ink);border-color:var(--stap-total)}
+.gh-total,.gh-box.gh-total,[data-theme] .gh-box.gh-total{background:var(--stap-total);color:var(--stap-total-ink);border-color:var(--stap-total)}
 .gh-total .gh-vol,.gh-total .gh-pcts,.gh-total .gh-status,.gh-total small{color:var(--stap-total-sub)}
-.gh-part{background:var(--stap-part);color:var(--stap-part-ink)}
+.gh-part,.gh-box.gh-part,[data-theme] .gh-box.gh-part{background:var(--stap-part);color:var(--stap-part-ink)}
 .gh-label{font-weight:700;font-size:14px}
 .gh-value{font-size:26px;font-weight:800;line-height:1.1}
 .gh-value small{font-size:13px;font-weight:600}

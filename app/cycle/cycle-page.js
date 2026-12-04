@@ -93,7 +93,7 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
      {c.segments?.some(x=>x.status!=='BEING_SPLIT')?<p className="seg-strip sub" role="status">{c.segments.map(x=>t('seg.strip',{n:x.n,stage:t('seg.stage.'+x.status)})).join(' · ')}</p>:null}</>}
    {tab==='wizard'&&session.role==='Admin'||field||seller||session.role==='CCO'?null:<div className="notice next-step" role="status"><strong>{t('next.title')}:</strong> {nextStep(t,session.role,c.status,c.segments)}</div>}
    {/* D-124: B2B and B2C move on their own — each channel's state, and a channel that still waits names its own director */}
-   {!field&&!seller&&c.channels?.length>1&&['WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW'].includes(c.status)?<p className="ch-strip sub" role="status">{c.channels.map(x=>t(x.workforceDone?'ch.splitting':'ch.planning',{channel:x.channel,director:x.director})).join(' · ')}</p>:null}
+   {!field&&!seller&&session.role!=='CCO'&&c.channels?.length>1&&['WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW'].includes(c.status)?<p className="ch-strip sub" role="status">{c.channels.map(x=>t(x.workforceDone?'ch.splitting':'ch.planning',{channel:x.channel,director:x.director})).join(' · ')}</p>:null}
    {field&&c.waitingFor?.length&&!c.workforceDone&&session.role!=='Director'?<div className="notice" role="status">{c.waitingFor.map(x=>t('ch.waitMine',{channel:x.channel,director:x.director})).join(' ')}</div>:null}
    {/* D-95: everyone moves with the sidebar menu; the Admin's Monthly Targets sits beside the Control Tower and the
        Advanced details lead back to Data › Advanced */}

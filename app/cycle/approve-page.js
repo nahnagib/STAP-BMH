@@ -24,7 +24,7 @@ export default function ApprovePage({api,data,session,onChange}){
  const [o,setO]=useState(null),[nonce,setNonce]=useState(0),[pick,setPick]=usePageParam('segment'),[only]=usePageParam('segments'),[dlg,setDlg]=useState(null);
  useEffect(()=>{act.run(async()=>setO(await api(`cycles/${c.id}/approve`)));},[c.id,c.version,nonce]);
  if(!o)return act.error?<Notice error={act.error}/>:<p className="sub">{t('common.loading')}</p>;
- const cur=o.cycle.currency||'LYD',reload=()=>{setNonce(n=>n+1);onChange?.();};
+ const cur=o.cycle.currency||'LYD',reload=(flash=null)=>{setNonce(n=>n+1);onChange?.(flash?{flash}:undefined);};   // Part 5 rule: stay here, with the message at the top
  const name=s=>`${company(s.company)} ${s.channel}`,and=locale==='ar'?' و':' and ',list=xs=>xs.length<2?xs.join(''):xs.slice(0,-1).join(locale==='ar'?'، ':', ')+and+xs.at(-1);
  if(pick&&o.segments.some(s=>s.cell===pick))return <section className="rv-page ap-page"><SegmentView key={pick} api={api} c={c} session={session} cell={pick} crumb={t('cco.crumb')} onBack={()=>{setPick(null);reload();}} onDone={reload}/></section>;
  const shown=only?o.segments.filter(s=>only.split(',').includes(s.cell)):o.segments;
@@ -32,8 +32,8 @@ export default function ApprovePage({api,data,session,onChange}){
  const rows=[...shown].sort((a,b)=>(b.canApprove-a.canApprove)||(a.status==='FINALIZED')-(b.status==='FINALIZED'));
  const approve=async xs=>{if(!xs.length)return;const what=list(xs.map(name));
   if(!await confirm({title:t('cco.approve.title',{cells:what}),message:t('cco.approve.confirm',{cells:what}),confirmLabel:t('cco.approve')}))return;
-  act.run(async()=>{await api(`cycles/${c.id}/segments/approve`,{method:'POST',data:{cells:xs.map(s=>s.cell),idempotencyKey:key()}});reload();},t('cco.finalised',{cells:what}));};
- const ret=comment=>{const s=dlg;setDlg(null);act.run(async()=>{await api(`cycles/${c.id}/segments/return`,{method:'POST',data:{cell:s.cell,comment,idempotencyKey:key()}});reload();},t('cco.returned',{cell:name(s)}));};
+  act.run(async()=>{await api(`cycles/${c.id}/segments/approve`,{method:'POST',data:{cells:xs.map(s=>s.cell),idempotencyKey:key()}});reload(t('cco.finalised',{cells:what}));});};
+ const ret=comment=>{const s=dlg;setDlg(null);act.run(async()=>{await api(`cycles/${c.id}/segments/return`,{method:'POST',data:{cell:s.cell,comment,idempotencyKey:key()}});reload(t('cco.returned',{cell:name(s)}));});};
  const dash=<span className="sub">—</span>;
  const qty=(v,unit)=>v===null||v===undefined?dash:<span title={`${lydPlain(v)} ${unit}`}>{lydShort(v)} <small className="sub">{unit}</small></span>;
  const val=v=>v===null||v===undefined?dash:<span title={`${lydPlain(v)} ${cur}`}>{lydShort(v)}</span>;

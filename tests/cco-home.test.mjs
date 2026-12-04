@@ -43,6 +43,7 @@ test('the CCO stepper: group target → segments → approve → finalised',()=>
  assert.deepEqual(st(['BEING_SPLIT','AT_ADMIN']),['done','current','locked','locked']);
  assert.deepEqual(st(['PENDING_CCO','BEING_SPLIT']),['done','done','current','locked']);
  assert.deepEqual(st(['FINALIZED','FINALIZED']),['done','done','done','done']);
+ assert.equal(ccoSteps([{status:'BEING_SPLIT'}])[2].prev,'cco.step.ccoSegments','a locked step names the step before it');
  assert.equal(translate('en','cco.step.ccoApprove'),'Approve');assert.notEqual(translate('ar','cco.step.ccoFinal'),'cco.step.ccoFinal');
 });
 
