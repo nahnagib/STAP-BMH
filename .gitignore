@@ -53,3 +53,6 @@ desktop.ini
 
 # Reports with real sales figures (generated locally, never committed)
 docs/implementation/IMPORT_REPORT.md
+
+# DEMO_V2 (D-149): the demo Excel files are made-up data, committed on purpose
+!docs/specs/fixtures/demo/*.xlsx
