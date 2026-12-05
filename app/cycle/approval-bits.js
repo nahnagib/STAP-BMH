@@ -121,7 +121,7 @@ export function SegmentView({api,c,session,cell,crumb,onBack,onDone}){
  const s=x.segment,cur=x.cycle.currency||'LYD',name=`${company(s.company)} ${s.channel}`,w={...words,cur};
  const pct=v=>v===null||v===undefined?'—':`${Number(v)>0?'+':''}${num(v,1)}%`;
  const why=s.why?t(s.why.key,{...s.why.params,cell:name,stage:s.why.params?.stage?t('seg.stage.'+s.why.params.stage):undefined}):null;
- const done=async msg=>{await load();onDone?.();act.setMessage(msg);};
+ const done=async msg=>{if(onDone){onDone(msg,cell);return;}await load();act.setMessage(msg);};   // D-152: back to the table
  const post=(path,data)=>api(`cycles/${c.id}/${path}`,{method:'POST',data:{idempotencyKey:crypto.randomUUID?crypto.randomUUID():String(Date.now()),...data}});
  const send=async()=>{if(await confirm({title:t('seg.send'),message:t('seg.send.confirm',{cell:name,amount:lydShort(s.total??s.target),cur}),confirmLabel:t('seg.send.yes')}))
   act.run(async()=>{await post('segments/send',{cells:[cell],versions:{[cell]:s.version}});await done(t('seg.sent',{cells:name}));});};

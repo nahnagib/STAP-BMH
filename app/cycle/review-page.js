@@ -37,7 +37,7 @@ function Count({p}){
  return <span className={'rv-count '+(p.red?'red':'amber')}><AlertTriangle size={14} aria-hidden="true"/> {p.red?t('rv.problems.red',{n:p.red}):t('rv.problems.n',{n:p.problems})}</span>;
 }
 
-function Review({api,c,session,nodeId,onBack,onChange}){
+function Review({api,c,session,nodeId,onBack,onChange,onActed}){
  const {t,date,company,locale,num}=useT(),act=useAction(),[ui,confirm]=useConfirm();
  const [r,setR]=useState(null),[all,setAll]=useState(false),[dlg,setDlg]=useState(false);
  const load=async()=>{const x=await api(`cycles/${c.id}/reviews/${nodeId}`);setR(x);return x;};
@@ -46,7 +46,9 @@ function Review({api,c,session,nodeId,onBack,onChange}){
  const cur=r.cycle.currency||'LYD',st=reviewState(r),marks=reviewMarks(r.problems);
  const words={say:t,locale,company,short:v=>lydShort(v),pct:v=>v===null||v===undefined?'—':`${Number(v)>0?'+':''}${num(v,1)}%`,cur};
  const shown=all?r.problems:r.problems.slice(0,SHOWN);
- const post=(path,data,ok)=>act.run(async()=>{await api(`cycles/${c.id}/${path}`,{method:'POST',data:{idempotencyKey:key(),version:r.scope.version,...data}});await load();onChange?.();},ok);
+ // D-152: done → back to the list I came from (refetched, the message there, my row highlighted); without a list, stay here
+ const post=(path,data,ok)=>act.run(async()=>{await api(`cycles/${c.id}/${path}`,{method:'POST',data:{idempotencyKey:key(),version:r.scope.version,...data}});onChange?.();
+  if(onActed){onActed(ok,r.node.id);return;}await load();},onActed?undefined:ok);
  const approve=async()=>{if(await confirm({title:t('rv.approve'),message:t('rv.confirmApprove',{name:r.node.name}),confirmLabel:t('rv.approve')}))post(`scopes/${r.node.id}/approve`,{},t('rv.done.approved'));};
  const sendBack=comment=>{setDlg(false);post('return',{node:r.node.id,comment},t('rv.done.sent'));};
  const Icon=st.state==='good'||st.state==='approved'?CheckCircle2:st.state==='sentBack'?CornerUpLeft:st.state==='notSent'?Clock:st.tone==='red'?XCircle:AlertTriangle;
@@ -157,7 +159,8 @@ export default function ReviewPage({api,data,session,focus=null,onFix,onChange,f
  const [node,setNode]=usePageParam('review');
  useEffect(()=>{if(focus?.scope&&focus.scope!==node)setNode(focus.scope);},[focus?.n]);
  useEffect(()=>{act.run(async()=>setList(await api(`cycles/${c.id}/reviews`)));},[c.id,c.version,nonce]);
- if(node)return <Review api={api} c={c} session={session} nodeId={node} onBack={()=>{setNode(null);setNonce(n=>n+1);}} onChange={()=>{setNonce(n=>n+1);onChange?.();}}/>;
+ const acted=(m,id)=>{setNode(null);setMsg(m);setNonce(n=>n+1);setHot(`rv-${id}-`);setTimeout(()=>setHot(h=>h===`rv-${id}-`?null:h),4000);};
+ if(node)return <Review api={api} c={c} session={session} nodeId={node} onBack={()=>{setNode(null);setNonce(n=>n+1);}} onChange={()=>{onChange?.();}} onActed={acted}/>;
  if(!list)return act.error?<Notice error={act.error}/>:<p className="sub">{t('common.loading')}</p>;
  const cur=list.cycle.currency||'LYD';
  // REVIEWS_CCO Part 2: one row per person × segment — what I gave them against their plan, rows waiting for me first
@@ -182,7 +185,7 @@ export default function ReviewPage({api,data,session,focus=null,onFix,onChange,f
    <thead><tr>{th('plan',t('rv.col.plan'))}{th('segment',t('rv.col.segment'))}{th('given',t('rv.x.givenVol'),'n')}{th('total',t('rv.x.theirVol'),'n')}{th('diff',t('rv.x.diff'),'n')}
     {th('givenValue',t('rv.x.givenVal',{cur}),'n')}{th('worth',t('rv.x.worth',{cur}),'n')}{th('ly',t('rv.cmp.growth'),'n')}{th('fc',t('rv.cmp.vsF'),'n')}{th('big',t('rv.x.biggest'))}
     {th('status',t('rv.col.status'))}{th('since',t('rv.col.since'))}{th('problems',t('rv.col.problems'))}<th scope="col"><span className="sr-only">{t('rv.open')}</span></th></tr></thead>
-   <tbody>{rows.map(({p,sg})=>{const id=`rv-${p.node}-${sg?.cell||''}`;return <tr key={id} id={id} className={(p.waiting?'waiting':'')+(hot===id?' rv-hot':'')}>
+   <tbody>{rows.map(({p,sg})=>{const id=`rv-${p.node}-${sg?.cell||''}`;return <tr key={id} id={id} className={(p.waiting?'waiting':'')+(hot&&(hot===id||id.startsWith(hot))?' rv-hot':'')}>
     <th scope="row"><button className="link" onClick={()=>setNode(p.node)}><bdi>{p.holder||p.name}</bdi></button>
      {p.waiting?<span className="rv-tag">{t('rv.waitingYou')}</span>:null}{p.auto?<span className="rv-tag rv-auto">{t('rv.auto',{role:t(p.auto.role==='MANAGER'?'alloc.role.MANAGER':p.auto.role==='DIRECTOR'?'node.DIRECTOR':'alloc.role.TEAM_LEADER')})}</span>:null}</th>
     <td>{sg?`${company(sg.company)} ${sg.channel}`:'—'}</td>

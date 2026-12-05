@@ -26,6 +26,7 @@ export default function ControlTower({api,data,session,onChange,onFinal}){
  const cur=x?.cycle.currency||'LYD',words=useWords(cur);
  if(!x)return act.error?<Notice error={act.error}/>:<p className="sub">{t('common.loading')}</p>;
  const reload=()=>{setNonce(n=>n+1);onChange?.();};
+ const [doneMsg,setDone]=useState('');   // D-152: back on the Control Tower after an action in one segment, with its message
  const tile=x.tiles.find(y=>y.cell===pick),ps=tile?problemsOfTile(x.problems,tile):x.problems,groups=problemsByOwner(ps);
  const send=comment=>{const s=dlg.scope;setDlg(null);act.run(async()=>{await api(`cycles/${c.id}/return`,{method:'POST',data:{node:s.id,version:s.version,cell:pick||undefined,comment,idempotencyKey:key()}});reload();},t('rv.done.sent'));};
  const segName=s=>`${company(s.company)} ${s.channel}`;
@@ -52,7 +53,7 @@ export default function ControlTower({api,data,session,onChange,onFinal}){
    <button className="primary" disabled={!ready.length||act.busy} onClick={sendAll}>{t('seg.sendAll')}</button></div></div>
   {up.length||fin.length?<ExecLine executive={x.executive} status={x.cycle.status}/>:null}
   <Tiles tiles={x.tiles} cur={cur} selected={pick} onPick={setPick} segments={x.segments}/>
-  {tile?<SegmentView key={pick} api={api} c={c} session={session} cell={pick} crumb={t('seg.crumb')} onBack={()=>setPick(null)} onDone={reload}/>:null}
+  {doneMsg&&!tile?<div className="notice" role="status">{doneMsg}</div>:null}{tile?<SegmentView key={pick} api={api} c={c} session={session} cell={pick} crumb={t('seg.crumb')} onBack={()=>setPick(null)} onDone={(m)=>{setPick(null);setDone(m);reload();}}/>:null}
   <section><h3 className="tw-h">{tile?t('seg.people',{cell:`${company(tile.company)} ${tile.channel}`}):t('tw.people')}</h3><div className="table-wrap"><table className="rv-list tw-rows">
    <thead><tr><th scope="col">{t('tw.col.person')}</th><th scope="col">{t('tw.col.plan')}</th><th scope="col">{t('seg.col.segment')}</th><th scope="col">{t('tw.col.step')}</th><th scope="col">{t('tw.col.since')}</th><th scope="col">{t('tw.col.status')}</th><th scope="col">{t('tw.col.problems')}</th></tr></thead>
    <tbody>{rows.map(r=><tr key={r.node}>

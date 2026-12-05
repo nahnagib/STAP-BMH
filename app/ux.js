@@ -94,12 +94,13 @@ export function MonthlyChart({rows,labels}){
 
 // Shared confirmation dialog: keyboard focus stays in the modal and returns on close.
 export function useConfirm(){
+ const {t}=useT();
  const [request,setRequest]=useState(null),resolve=useRef(null),dialog=useRef(null);
  const finish=value=>{dialog.current?.close();resolve.current?.(value);resolve.current=null;setRequest(null);};
  useEffect(()=>{if(request&&!dialog.current?.open)dialog.current?.showModal();},[request]);
  useEffect(()=>()=>{resolve.current?.(false);},[]);
  const ask=options=>new Promise(done=>{resolve.current?.(false);resolve.current=done;setRequest(options);});
- const ui=request?<dialog ref={dialog} className="confirm-dialog" aria-labelledby="confirm-title" onCancel={e=>{e.preventDefault();finish(false);}}><div className="dialog-body"><h2 id="confirm-title">{request.title}</h2><p>{request.message}</p></div><div className="dialog-actions"><button autoFocus onClick={()=>finish(false)}>Cancel</button><button className={request.danger?'danger':'primary'} onClick={()=>finish(true)}>{request.confirmLabel||'Continue'}</button></div></dialog>:null;
+ const ui=request?<dialog ref={dialog} className="confirm-dialog" aria-labelledby="confirm-title" onCancel={e=>{e.preventDefault();finish(false);}}><div className="dialog-body"><h2 id="confirm-title">{request.title}</h2><p>{request.message}</p></div><div className="dialog-actions"><button autoFocus onClick={()=>finish(false)}>{t('common.cancel')}</button><button className={request.danger?'danger':'primary'} onClick={()=>finish(true)}>{request.confirmLabel||'Continue'}</button></div></dialog>:null;
  return [ui,ask];
 }
 export function LoadingSkeleton(){return <div className="skeleton-stack" role="status" aria-label="Loading workspace"><div className="ps-skeleton" style={{height:120}}/><div className="ps-skeleton" style={{height:260}}/></div>;}
