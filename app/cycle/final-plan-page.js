@@ -27,7 +27,7 @@ export default function FinalPlanPage({api,data,session}){
  const exportXlsx=()=>act.run(async()=>{const res=await fetch(apiUrl(`cycles/${c.id}/final-plan/export?lang=${locale}`),{headers:session?.role?{'x-stap-role':session.role}:{}});
   if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||res.statusText);const url=URL.createObjectURL(await res.blob()),a=document.createElement('a');a.href=url;a.download=fileName(`STAP-final-plan-${y}.xlsx`);a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
  const label=r=>r.kind==='row'?(r.self?<strong>{t('sv.me')}</strong>:<bdi>{r.name}</bdi>):r.kind==='segment'?t('fp.segmentTotal',{name:cellName(r.cell)}):t('fp.subtotal',{name:r.name});
- return <section className="final-plan rv-page" data-monthly={monthly?'1':'0'}>
+ return <section className="final-plan rv-page sv" data-monthly={monthly?'1':'0'}>
   <PrintHead plan={f.cycle.name} version={f.cycle.version} segments={f.finalCells.map(cellName).join(' · ')} owner={f.approval?.by||''} status={t('fp.final')} user={session?.user?.name}/>
   <header className="sv-head"><h2 className="xl-title">{t('fp.title',{y})}</h2>
    {f.approval?<p className="fp-final"><span className="chip chip-ok">{t('fp.final')}</span> {t('fp.approvedBy',{by:f.approval.by||'—',date:date(f.approval.at),version:f.cycle.version})}</p>:null}</header>

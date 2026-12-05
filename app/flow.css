@@ -602,3 +602,6 @@ tr.xl-focus>*{outline:2px solid var(--ps-color-accent);outline-offset:-2px}
 
 /* D-152: the row just approved / sent back, highlighted for a few seconds on the list */
 .ap-page tr.rv-hot>*,table tr.rv-hot>*{background:var(--ps-color-watch-bg);transition:background .3s}
+
+/* D-150: the returned step shows the ↩ icon in white on the red mark */
+.flow-stepper li.fs-returned .fs-mark{color:#fff;background:var(--ps-color-alert,#c62828)}
