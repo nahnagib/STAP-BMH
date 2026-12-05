@@ -21,12 +21,12 @@ const key=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now());
 export default function ControlTower({api,data,session,onChange,onFinal}){
  const {t,role,date,company}=useT(),act=useAction(),[ui,confirm]=useConfirm(),c=data.cycle;
  const [x,setX]=useState(null),[dlg,setDlg]=useState(null),[nonce,setNonce]=useState(0);
+ const [doneMsg,setDone]=useState('');   // D-152: back on the Control Tower after an action in one segment, with its message
  const [pick,setPick]=usePageParam('segment');   // deep link: ?segment=<cell>
  useEffect(()=>{act.run(async()=>setX(await api(`cycles/${c.id}/tower`)));},[c.id,c.version,nonce]);
  const cur=x?.cycle.currency||'LYD',words=useWords(cur);
  if(!x)return act.error?<Notice error={act.error}/>:<p className="sub">{t('common.loading')}</p>;
  const reload=()=>{setNonce(n=>n+1);onChange?.();};
- const [doneMsg,setDone]=useState('');   // D-152: back on the Control Tower after an action in one segment, with its message
  const tile=x.tiles.find(y=>y.cell===pick),ps=tile?problemsOfTile(x.problems,tile):x.problems,groups=problemsByOwner(ps);
  const send=comment=>{const s=dlg.scope;setDlg(null);act.run(async()=>{await api(`cycles/${c.id}/return`,{method:'POST',data:{node:s.id,version:s.version,cell:pick||undefined,comment,idempotencyKey:key()}});reload();},t('rv.done.sent'));};
  const segName=s=>`${company(s.company)} ${s.channel}`;

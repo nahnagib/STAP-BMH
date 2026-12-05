@@ -9,19 +9,24 @@ import {Logo} from '../shell.js';
 import {setDemo} from '../net.js';
 import {StapApp} from '../stap-app.js';
 
-export default function DemoClient({ends}){return <LocaleProvider><Demo ends={ends}/></LocaleProvider>;}
+export default function DemoClient({ends,inApp=false}){return <LocaleProvider><Demo ends={ends} inApp={inApp}/></LocaleProvider>;}
 async function post(url){
  const res=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:'{}',cache:'no-store'});
  const j=await res.json().catch(()=>({}));if(!res.ok){const e=new Error(j.error||`HTTP ${res.status}`);e.code=j.details?.code;throw e;}return j;
 }
-function Demo({ends}){
+// D-153: inside the demo the address is /demo/app (Home, reloads and links stay in the demo); /demo is the landing,
+// which shows "Continue my demo" to a visitor with an open demo
+const toApp=()=>{if(window.location.pathname!=='/demo/app')window.history.replaceState(null,'','/demo/app'+window.location.search);};
+function Demo({ends,inApp=false}){
  const {t}=useT();
  const [status,setStatus]=useState(null),[inside,setInside]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const load=()=>fetch('/api/demo/status',{cache:'no-store'}).then(r=>r.json()).then(s=>{if(!s.active){window.location.href='/login?demo=ended';return;}setStatus(s);}).catch(()=>setError(t('demo.unreachable')));
+ const load=()=>fetch('/api/demo/status',{cache:'no-store'}).then(r=>r.json()).then(s=>{if(!s.active){window.location.href='/login?demo=ended';return;}setStatus(s);
+  if(inApp){if(s.hasSandbox){setDemo(true);setInside(true);}else window.location.replace('/demo');}}).catch(()=>setError(t('demo.unreachable')));
  useEffect(()=>{load();},[]);
  // the app's calls go to /api/demo from its very first request: set before it mounts (a parent's effect runs after the child's)
- const enter=()=>{setBusy(true);setError('');post('/api/demo/start').then(()=>{setDemo(true);setInside(true);}).catch(e=>{if(e.code==='DEMO_ENDED')window.location.href='/login?demo=ended';else setError(t('err.'+e.code)!=='err.'+e.code?t('err.'+e.code):e.message);}).finally(()=>setBusy(false));};
- if(inside)return <StapApp demo onExit={()=>{setDemo(false);setInside(false);load();}}/>;
+ const enter=()=>{setBusy(true);setError('');post('/api/demo/start').then(()=>{toApp();setDemo(true);setInside(true);}).catch(e=>{if(e.code==='DEMO_ENDED')window.location.href='/login?demo=ended';else setError(t('err.'+e.code)!=='err.'+e.code?t('err.'+e.code):e.message);}).finally(()=>setBusy(false));};
+ if(inside)return <StapApp demo onExit={()=>{setDemo(false);setInside(false);window.history.replaceState(null,'','/demo');load();}}/>;
+ if(inApp)return <main className="demo-landing"><p className="sub">{t('common.loading')}</p></main>;   // re-entering the open demo
  const shown=status?.ends||ends;
  return <main className="demo-landing">
   <div className="demo-landing-top"><Logo brand="bmh" className="demo-logo"/><LanguageToggle/></div>

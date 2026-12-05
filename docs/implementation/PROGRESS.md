@@ -402,3 +402,11 @@ Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test 
 - [ ] 4 push: origin = https://github.com/nahnagib/STAP-BMH.git; secrets scan clean (only test-DB fixture passwords; no .env/dump ever committed). Push with prompts disabled; stop if credentials are asked.
 - Commits: f7677af (1), 0d4bf39 (2), 04a669b (3), then the visual fixes + screenshots final-plan-* (headless Chrome over CDP at 1366×768, own demo visitor — the extension could not capture while the Chrome window was hidden).
 - Resume here: RETURNED_STEP done and pushed to origin feature/stap-2027 (not main). UAT 4315 runs the demo. 4310 untouched. Open: nothing; next work waits for the user.
+
+## Demo Home crash (DEMO_HOME_CRASH_FIX_PROMPT, 2026-12-05) — done
+- Cause: ControlTower (Admin Home) had a useState after its early "loading" return (from 04a669b) → React #310. Fixed; tests/hooks-order.test.mjs guards every component (fails on the old code).
+- The demo app has its own address /demo/app (/demo = landing; Continue → /demo/app); error pages with "Back to my demo" / "Home" (EN + AR).
+- E2E `npm run e2e:demo -- http://localhost:4315`: 9 steps, then 6 demo people × EN/AR × light/dark, every menu item + Home + logo, /demo → Continue: 216 pages, 0 console errors, 0 problems.
+- UAT can run on the network: `npm run uat:start -- --lan` (prints the links). The Windows firewall rule for TCP 4315 is the user's step (not done by Claude). UAT runs in LAN mode now (http://192.168.50.82:4315).
+- Full suite 476 in 9 groups + smoke 3/3 · lint · build. Real-app Home per role not browser-walked (same components; smoke covers the server).
+- Resume here: next prompt ADMIN_ONLY_STRUCTURE_AND_UPLOADS is taken by the other session (stap-local-b7). 4310 untouched.
