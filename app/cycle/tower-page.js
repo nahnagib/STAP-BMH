@@ -18,7 +18,7 @@ import GroupHome from './group-home.js';
 
 const key=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now());
 
-export default function ControlTower({api,data,session,onChange}){
+export default function ControlTower({api,data,session,onChange,onFinal}){
  const {t,role,date,company}=useT(),act=useAction(),[ui,confirm]=useConfirm(),c=data.cycle;
  const [x,setX]=useState(null),[dlg,setDlg]=useState(null),[nonce,setNonce]=useState(0);
  const [pick,setPick]=usePageParam('segment');   // deep link: ?segment=<cell>
@@ -38,7 +38,7 @@ export default function ControlTower({api,data,session,onChange}){
  const segOf=r=>x.segments.filter(s=>r.cells?.includes(s.cell));
  return <section className="rv-page tw-page">{ui}
   {/* REVIEWS_CCO Part 6 / 8.2: the Admin's Home — the group target boxes (total first, blue), then the Control Tower */}
-  {pick?null:<GroupHome api={api} data={data} session={session} onOpenSegment={setPick} onApprovals={null}/>}
+  {pick?null:<GroupHome api={api} data={data} session={session} onOpenSegment={setPick} onApprovals={null} onFinal={onFinal}/>}
   <div className="sb-head"><div><h2>{t('tw.title')}</h2><p className="sub">{t('tw.intro')}</p></div></div>
   <Notice error={act.error} message={act.message}/>
   {x.prognosis?.stale&&session.role==='Admin'?<div className="notice warn" role="status"><span>{x.prognosis.reason==='NO_SOURCE'?t('sv.prog.noSource.admin'):t('sv.prog.stale',{what:t(x.prognosis.usedActuals?'sv.prog.actuals':'sv.prog.older'),date:x.prognosis.inForceAt?date(x.prognosis.inForceAt):'—'})}</span>

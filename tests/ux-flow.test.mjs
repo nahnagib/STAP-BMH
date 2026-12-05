@@ -37,11 +37,12 @@ test('the menu and cycle tabs of each role contain only the new pages', ()=>{
  for(const role of roles){
   assert.ok(CYCLE_TABS[role].every(k=>NEW_PAGES.cycle.includes(k)&&!OLD_TABS.includes(k)),role);
   // every cycle tab is reachable: from the menu, from the Admin's Control Tower (Monthly) or Data › Advanced, or as a flow step (Submit)
-  const menuTabs=menuFor(role,{status:'FINALIZED',published:true}).map(m=>m.tab).filter(Boolean);
-  for(const k of CYCLE_TABS[role])assert.ok(menuTabs.includes(k)||k==='submit'||role==='Admin'&&(k==='monthly'||ADMIN_ADVANCED_TABS.includes(k)),`${role}: ${k} unreachable`);
+  const menuTabs=menuFor(role,{status:'FINALIZED',published:true,hasFinal:true}).map(m=>m.tab).filter(Boolean);   // D-151: Final plan once a segment is final
+  for(const k of CYCLE_TABS[role])assert.ok(menuTabs.includes(k)||k==='submit'||role==='Admin'&&(k==='monthly'||k==='final'||ADMIN_ADVANCED_TABS.includes(k)),`${role}: ${k} unreachable`);
  }
  // the executives no longer get the older secondary views (Reviews, matrix, allocation, dashboard, audit)
- assert.deepEqual(CYCLE_TABS.CCO,['home','approve','monthly']);for(const r of ['CFO','CEO'])assert.deepEqual(CYCLE_TABS[r],['home','monthly']);
+ assert.deepEqual(CYCLE_TABS.CCO,['home','approve','monthly','final']);
+ assert.ok(!menuFor('Director',{status:'TARGET_ALLOCATION',published:true}).some(m=>m.id==='final'),'no Final plan before anything is final');assert.ok(menuFor('Salesperson',{status:'TARGET_ALLOCATION',published:true,hasFinal:true}).some(m=>m.id==='final'));for(const r of ['CFO','CEO'])assert.deepEqual(CYCLE_TABS[r],['home','monthly']);
  assert.ok(!ADMIN_ADVANCED_TABS.some(k=>['setup','matrix','reviews','audit'].includes(k)));
  // the Admin's pages that are not menu items highlight their owner
  const a=menuFor('Admin',{status:'FINALIZED'});

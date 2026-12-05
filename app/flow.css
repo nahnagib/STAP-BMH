@@ -591,3 +591,11 @@ tr.xl-focus>*{outline:2px solid var(--ps-color-accent);outline-offset:-2px}
 .flow-stepper li.fs-returned{border-color:var(--ps-color-alert,#c62828);background:rgba(198,40,40,.07)}
 .flow-stepper li.fs-returned .fs-mark,.flow-stepper li.fs-returned .fs-state{color:var(--ps-color-alert,#c62828)}
 .flow-stepper .fs-by{display:block}
+
+/* D-151: Final plan — tools, totals, A4 landscape print */
+.final-plan .fp-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.final-plan .fp-final{margin:4px 0}
+.final-plan .fp-notfinal{margin:4px 0 8px;color:var(--ps-color-text-muted,#6b7280)}
+.final-plan tr.fp-subtotal>*{font-weight:600}
+.final-plan tr.fp-segment>*{font-weight:700;border-top:2px solid var(--xl-line-strong)}
+@media print{@page{size:A4 landscape}.final-plan .fp-tools{display:none}.final-plan .xl-wrap{max-height:none;overflow:visible}}

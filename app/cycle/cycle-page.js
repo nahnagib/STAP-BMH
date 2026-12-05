@@ -7,6 +7,7 @@ import {Chip,Notice,useAction,periodRange} from './common.js';
 import {CreateCycle} from './setup-tab.js';
 import WorkforceTab from './workforce-tab.js';
 import AllocationTab from './allocation-tab.js';
+import FinalPlanPage from './final-plan-page.js';
 import ReviewPage from './review-page.js';
 import ApprovePage from './approve-page.js';
 import ControlTower from './tower-page.js';
@@ -66,7 +67,7 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
  useEffect(()=>{if(!tab||!tabs.includes(tab))setTab(tabs[0]||null);},[session.role]);
  // SPLIT_FIXES Part 6 (D-138): people with plans coming to them request approval from Reviews — the old Submit page leads there
  useEffect(()=>{const to=tabFor(tab,{field,hasReviews:!!data?.cycle?.hasReviews});if(to!==tab)setTab(to);},[tab,data?.cycle?.hasReviews]);
- useEffect(()=>{if(data?.cycle)onInfo?.({status:data.cycle.status,targetPublished:data.cycle.targetPublished,hasReviews:data.cycle.hasReviews,workforceDone:data.cycle.workforceDone});},[data]);
+ useEffect(()=>{if(data?.cycle)onInfo?.({status:data.cycle.status,targetPublished:data.cycle.targetPublished,hasReviews:data.cycle.hasReviews,workforceDone:data.cycle.workforceDone,hasFinal:!!data.cycle.hasFinal});},[data]);
  const refresh=x=>{if(x?.flash)setFlash(x.flash);if(x?.select){choose(x.select);setTab('wizard');}setNonce(n=>n+1);};
  const [newPlan,setNewPlan]=useState(false);
  if(!cycles)return <div className="cycle"><Notice error={act.error}/>{t('common.loading')}</div>;
@@ -105,13 +106,14 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
    :tab==='workforce'&&session.role==='Director'?<TeamTab api={api} data={data} session={session} onChange={refresh} onGo={go} focus={focusOn('team')}/>
    :tab==='workforce'?<WorkforceTab api={api} data={data} session={session} onChange={refresh}/>
    // REVIEWS_CCO Part 5: after Submit, step 3 "Review & request approval" (Reviews when plans come to me) with the message
+   :tab==='final'?<FinalPlanPage api={api} data={data} session={session}/>
    :tab==='allocation'?<AllocationTab api={api} data={data} session={session} onTab={setTab} onGo={go} focus={focusOn('split')} onSent={x=>{setFlash(x.message);setFocus(null);setTab('submit');setNonce(n=>n+1);}}/>
    :tab==='submit'&&field?<SubmitTab api={api} data={data} session={session} onFix={fix} onChange={refresh}/>
    // D-91: field roles review problems first; the Admin and the executives use Control Tower / Approve (D-92, D-95)
    :tab==='reviews'&&field?<ReviewPage api={api} data={data} session={session} focus={focusOn('reviews')} onFix={fix} onChange={refresh}/>
-   :tab==='home'?<GroupHome api={api} data={data} session={session} onApprovals={()=>{try{const u=new URL(window.location.href);u.searchParams.delete('segments');u.searchParams.delete('segment');window.history.pushState(null,'',u);}catch{}setTab('approve');}} onOpenSegment={cell=>{try{const u=new URL(window.location.href);u.searchParams.set('segment',cell);window.history.pushState(null,'',u);}catch{}setTab('approve');}} onOpenSegments={cells=>{try{const u=new URL(window.location.href);u.searchParams.set('segments',cells.join(','));u.searchParams.delete('segment');window.history.pushState(null,'',u);}catch{}setTab('approve');}}/>
+   :tab==='home'?<GroupHome api={api} data={data} session={session} onFinal={()=>setTab('final')} onApprovals={()=>{try{const u=new URL(window.location.href);u.searchParams.delete('segments');u.searchParams.delete('segment');window.history.pushState(null,'',u);}catch{}setTab('approve');}} onOpenSegment={cell=>{try{const u=new URL(window.location.href);u.searchParams.set('segment',cell);window.history.pushState(null,'',u);}catch{}setTab('approve');}} onOpenSegments={cells=>{try{const u=new URL(window.location.href);u.searchParams.set('segments',cells.join(','));u.searchParams.delete('segment');window.history.pushState(null,'',u);}catch{}setTab('approve');}}/>
    :tab==='approve'?<ApprovePage api={api} data={data} session={session} onChange={refresh}/>
-   :tab==='tower'?<ControlTower api={api} data={data} session={session} onChange={refresh}/>
+   :tab==='tower'?<ControlTower api={api} data={data} session={session} onChange={refresh} onFinal={()=>setTab('final')}/>
    :tab==='dashboard'&&field?<HomeTab api={api} data={data} session={session} steps={steps} home={home} onGo={go} onChange={refresh}/>
    :tab==='dashboard'?<DashboardTab api={api} data={data} session={session} onOpen={setTab} onChange={refresh}/>
    // D-94/D-95: Monthly Targets for every role but the salesperson (Admin and executives: the whole group)

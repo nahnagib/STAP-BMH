@@ -26,7 +26,7 @@ export function Box({box,cur,total=false,onOpen,role}){
  </button>;
 }
 
-export default function GroupHome({api,data,session,onOpenSegment,onOpenSegments,onApprovals}){
+export default function GroupHome({api,data,session,onOpenSegment,onOpenSegments,onApprovals,onFinal}){
  const {t}=useT(),act=useAction(),c=data.cycle;
  const [g,setG]=useState(null);
  useEffect(()=>{act.run(async()=>setG(await api(`cycles/${c.id}/group`)));},[c.id,c.version]);
@@ -34,7 +34,7 @@ export default function GroupHome({api,data,session,onOpenSegment,onOpenSegments
  const cur=g.cycle.currency||'LYD';
  const open=b=>b.cells.length===1?onOpenSegment?.(b.cells[0]):onOpenSegments?.(b.cells);
  return <section className="gh-page" aria-labelledby="gh-h">
-  <div className="sb-head"><div><h2 id="gh-h">{t('gh.title',{year:g.cycle.year})}</h2><p className="sub">{t('gh.intro')}</p></div></div>
+  <div className="sb-head"><div><h2 id="gh-h">{t('gh.title',{year:g.cycle.year})}</h2><p className="sub">{t('gh.intro')}</p></div>{onFinal&&c.hasFinal?<button type="button" className="ghost small" onClick={onFinal}>{t('fp.open')}</button>:null}</div>
   <div className="gh-grid" role="list">{g.rows.map(r=><div key={r.key} className="gh-row" role="listitem">
    <Box box={r.total} cur={cur} total onOpen={open} role={session.role}/>{r.parts.map(p=><Box key={p.cells.join()} box={p} cur={cur} onOpen={open} role={session.role}/>)}</div>)}</div>
   {g.waiting!==null&&g.waiting!==undefined?<p className="gh-next" role="status">{g.waiting?<><strong>{t(g.waiting===1?'gh.wait.one':'gh.wait.n',{n:g.waiting,who:t('gh.who.'+(session.role==='Admin'?'Admin':'CCO'))})}</strong>

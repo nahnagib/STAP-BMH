@@ -14,6 +14,7 @@ import {pool} from '../lib/db.mjs';
 import {handle} from '../lib/api.mjs';
 import {controlPool,cleanupSandboxes,demoUrls} from '../lib/demo/store.mjs';
 import {WATERMARK} from '../lib/demo/api.mjs';
+import {D,fixed} from '../lib/engine/decimal.mjs';
 import {demoReady,demoCall,okd,visitor,fingerprint} from './demo-helpers.mjs';
 
 let V,id,org,users,current='',liveBefore;
@@ -140,6 +141,11 @@ test('the switcher gives exactly the chosen user\'s scope: a team leader opens t
  await as('Admin');
 });
 
+test('the two demo files download from /demo (the committed Excel files), unknown names are refused',async()=>{
+ for(const f of ['demo-structure.xlsx','demo-sales-history.xlsx']){const r=await demoCall('files/'+f);assert.equal(r.status,200,f);assert.equal(r.body.slice(0,2).toString(),'PK',f+' is an xlsx');
+  assert.match(r.headers.get('content-disposition'),new RegExp('STAP_DEMO_'+f.replace('.','[.]')));}
+ assert.equal((await demoCall('files/other.xlsx')).status,404);
+});
 test('exports from the demo carry "DEMO — not official" in the header and footer and are named STAP_DEMO_…',async()=>{
  await as('Admin');
  const r=await demoCall(`cycles/${id}/targets/export?lang=en`,{s:V});
@@ -148,4 +154,42 @@ test('exports from the demo carry "DEMO — not official" in the header and foot
  const wb=new ExcelJS.Workbook();await wb.xlsx.load(r.body);
  assert.ok(wb.worksheets.length>0);
  for(const ws of wb.worksheets){assert.ok(ws.headerFooter.oddHeader.includes(WATERMARK),ws.name);assert.ok(ws.headerFooter.oddFooter.includes(WATERMARK));}
+});
+
+const sub0=f=>f.rows.find(r=>r.kind==='subtotal'&&r.name==='Omar Fadel');
+// RETURNED_STEP Part 2 (D-151): the Final plan, person by person, from the approved version, each role its own rows
+test('Final plan: totals = the approved allocations to the cent and the unit; each role sees only its rows; the export matches the screen',async()=>{
+ const sb=(await controlPool().query("SELECT database FROM demo_sandbox WHERE token_hash=encode(sha256($1::bytea),'hex')",[V.cookie.split('=')[1]])).rows[0].database;
+ const c=new pg.Client({connectionString:demoUrls().owner(sb)});await c.connect();
+ let stored;try{stored=(await c.query(`SELECT a.org_node_id n,a.company_channel_id cell,a.value::text v,a.volume::text q FROM stap.allocation a JOIN stap.org_node o ON o.id=a.org_node_id AND o.node_type='EMPLOYEE_ASSIGNMENT'
+  JOIN stap.segment_state ss ON ss.cycle_id=a.cycle_id AND ss.company_channel_id=a.company_channel_id AND ss.status='FINALIZED' WHERE a.cycle_id=$1 AND a.plan_version=(SELECT current_version FROM stap.planning_cycle WHERE id=$1)`,[id])).rows;}finally{await c.end();}
+ assert.ok(stored.length>=5,'finalised people');
+ await as('CCO');const f=await get('final-plan');
+ const rows=f.rows.filter(r=>r.kind==='row');assert.equal(rows.length,stored.length,'one row per person × final segment');
+ for(const x of stored){const r=rows.find(y=>y.node===x.n&&y.cell===x.cell);assert.ok(r,'row for '+x.n);assert.equal(fixed(D(r.value),2),fixed(D(x.v),2));assert.equal(fixed(D(r.volume),2),fixed(D(x.q),2));}
+ for(const sg of f.rows.filter(r=>r.kind==='segment')){const xs=stored.filter(x=>x.cell===sg.cell);
+  assert.equal(fixed(D(sg.value),2),fixed(xs.reduce((a,x)=>a+D(x.v),0n),2),'segment value to the cent');assert.equal(fixed(D(sg.volume),2),fixed(xs.reduce((a,x)=>a+D(x.q),0n),2),'segment volume to the unit');}
+ assert.equal(fixed(D(f.group.value),2),fixed(stored.reduce((a,x)=>a+D(x.v),0n),2),'group value');assert.equal(f.group.volume,undefined,'no group volume across units');
+ assert.ok(f.notFinal.length>0,'the B2C segments are listed as not final');assert.ok(f.approval?.by,'approved by');
+ const firstOmar=f.rows.findIndex(r=>r.kind==='row'&&r.path.includes(sub0(f).node)),firstRania=f.rows.findIndex(r=>r.kind==='row'&&r.name==='Fares Amin');
+ assert.ok(firstOmar>=0&&firstOmar<firstRania,'a level\'s own people come before its levels');
+ const omarRow=rows.find(r=>r.self&&r.key===802);assert.ok(omarRow,'"Me (my own sales)" row for Omar');assert.equal(omarRow.reportsTo,'Karim Haddad');
+ const sub=f.rows.find(r=>r.kind==='subtotal'&&r.name==='Omar Fadel');const under=rows.filter(r=>r.path.includes(sub.node));
+ assert.equal(fixed(D(sub.value),2),fixed(under.reduce((a,r)=>a+D(r.value),0n),2),'manager subtotal = his whole subtree');
+ const mo=rows[0].months;assert.equal(mo.length,12);assert.equal(fixed(mo.reduce((a,m)=>a+D(m.value),0n),2),fixed(D(rows[0].value),2),'months add up to the year');
+ // scope: a manager his subtree, a salesperson their own row, the other director nothing final
+ await as('Sales Manager',802);const om=(await get('final-plan')).rows.filter(r=>r.kind==='row');assert.deepEqual(om.map(r=>r.node).sort(),under.map(r=>r.node).sort());
+ await as('Salesperson',811);const aya=(await get('final-plan')).rows.filter(r=>r.kind==='row');assert.equal(aya.length,1);assert.equal(aya[0].key,811);
+ await as('Director',804);assert.equal((await get('final-plan')).rows.length,0);
+ // the export: the same rows as the screen (CCO)
+ await as('CCO');const x=await demoCall(`cycles/${id}/final-plan/export?lang=en`,{s:V});assert.equal(x.status,200);
+ const wb=new ExcelJS.Workbook();await wb.xlsx.load(x.body);const all=wb.worksheets.find(w=>w.name==='All');let people=0;all.eachRow((r,i)=>{if(i>2&&rows.some(y=>(y.self?'Me (my own sales)':y.name)===r.getCell(1).value&&Number(r.getCell(12).value)===Number(y.value)))people++;});
+ assert.equal(people,rows.length,'every person on the All sheet with the same value');assert.ok(wb.worksheets.some(w=>w.name==='Monthly'));
+ assert.ok(all.headerFooter.oddHeader.includes(WATERMARK),'demo export watermarked');
+ // read-only: a finalised segment cannot change, the page stays on the approved figures
+ await as('Director',801);const before=JSON.stringify((await get('final-plan')).rows.map(r=>[r.node,r.value]));
+ const v=await get('split/'+org.find(n=>n.type==='DIRECTOR'&&n.responsible===801).id);
+ const b=v.bars.find(b=>b.locked);assert.ok(b,'a finalised segment is locked on the Split screen');
+ const r=await post(`split/${v.view.id}/save`,{cells:[{cell:b.cell,version:b.version,rows:v.rows.filter(x=>x.cells[b.cell]).map(x=>({child:x.cells[b.cell].node,volume:'1'}))}]});assert.notEqual(r.status,200,'no change after finalisation');
+ assert.equal(JSON.stringify((await get('final-plan')).rows.map(r=>[r.node,r.value])),before,'the Final plan still shows the approved version');
 });
