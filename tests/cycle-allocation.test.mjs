@@ -44,11 +44,11 @@ test('workforce: directors plan their own channel only; TLs come from the team; 
  const team=await W.team('MJ-BEN-BC-01'),b2b=await W.team('MJ-EST-BB');
  {const r=await W.post('workforce/hires',{city:'Benghazi',title:'x',parent:team.id,grade:'Senior',joiningDate:'2027-03-15'},S.Mustapha);assert.equal(r.status,403,JSON.stringify(r.body));}
  assert.equal((await W.post('workforce/hires',{city:'Benghazi',title:'x',parent:b2b.id,grade:'Senior',joiningDate:'2027-03-15'},S.Mohamed)).status,403);
- assert.equal((await W.post('workforce/hires',{city:'Benghazi',title:'x',parent:team.id,grade:'Lead',joiningDate:'2027-03-15'},S.Mohamed)).status,422);
+ assert.equal((await W.post('workforce/hires',{city:'Benghazi',title:'x',parent:team.id,grade:'Lead',joiningDate:'2027-03-15'},S.Admin)).status,422);
  const d=await W.director(42);
- const nt=await ok(W.post('workforce/teams',{name:'New Tika showroom',parent:d.id,companyId:W.cells.find(c=>c.company==='TIKA').companyId},S.Mohamed),'team');
+ const nt=await ok(W.post('workforce/teams',{name:'New Tika showroom',parent:d.id,companyId:W.cells.find(c=>c.company==='TIKA').companyId},S.Admin),'team');
  const samar=(await W.org()).find(n=>n.name==='Samar Elarebi');
- assert.equal((await W.post(`workforce/team-leader/${nt.id}`,{member:samar.member,version:1},S.Mohamed)).status,422);   // not a member of the team
+ assert.equal((await W.post(`workforce/team-leader/${nt.id}`,{member:samar.member,version:1},S.Admin)).status,422);   // not a member of the team
  const wf=await ok(W.get('workforce',S.Mohamed),'workforce');
  assert.equal(wf.channels.length,1);assert.ok(wf.channels[0].members.every(m=>m.channelId===d.channelId));
  assert.equal((await W.get('workforce',S.Samar)).status,403);
@@ -57,7 +57,7 @@ test('workforce: directors plan their own channel only; TLs come from the team; 
  const r=await completeWorkforce(W);
  assert.equal(r.unlocked,true);
  const c=(await W.read()).cycle;assert.equal(c.status,'TARGET_ALLOCATION');
- assert.equal((await W.post('workforce/hires',{city:'Benghazi',title:'late',parent:team.id,grade:'Mid',joiningDate:'2027-05-01'},S.Mohamed)).status,409);
+ assert.equal((await W.post('workforce/hires',{city:'Benghazi',title:'late',parent:team.id,grade:'Mid',joiningDate:'2027-05-01'},S.Admin)).status,409);
  const hire=wf.channels[0].members.length+1;
  const wf2=await ok(W.get('workforce',S.Mohamed),'workforce');assert.equal(wf2.channels[0].members.length,hire);
  const planned=wf2.channels[0].members.find(m=>m.kind==='PLANNED');

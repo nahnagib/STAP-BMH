@@ -14,7 +14,9 @@ import {OrgPanel,RulesPanel} from './org-panel.js';
 import HistoryPanel from './history-panel.js';
 import DemoPeriodPanel from './demo-period-panel.js';
 import SalesUploadPanel from './sales-upload-panel.js';
-import PeopleStructurePanel from './people-structure-panel.js';
+import PeopleTeamsPage from './people-teams-page.js';
+import StructureUploadPanel from './structure-upload-panel.js';
+import PrognosisUploadPanel from './prognosis-upload-panel.js';
 import {request,errorOf,onOffline,onUpdated,reachable,apiUrl} from './net.js';
 import {DemoBar} from './demo/demo-bar.js';
 import {menuTarget} from '../lib/ux/flow.mjs';
@@ -30,7 +32,7 @@ const EXEC=['CCO','CFO','CEO'];
 const allowed=(id,role)=>role==='Admin'?true:EXEC.includes(role)?['cycle','reports'].includes(id):id==='cycle';
 const home=()=>'cycle';
 // D-95: Data = imports, sales history, reports, organisation, planning rules, email, Advanced; Users = accounts.
-const DATA_TABS=[['import','setup.tab.import'],['upload','su.tab'],['people','ps.tab'],['history','setup.tab.history'],['reports','nav.reports'],['org','setup.tab.org'],['rules','setup.tab.rules'],['email','setup.tab.email'],['demo','demoPeriod.title'],['advanced','menu.advanced']];
+const DATA_TABS=[['import','setup.tab.import'],['upload','su.tab'],['prognosis','pgu.tab'],['people','ps.tab'],['history','setup.tab.history'],['reports','nav.reports'],['rules','setup.tab.rules'],['email','setup.tab.email'],['demo','demoPeriod.title'],['advanced','menu.advanced']];
 function Field({name,label,form,setForm,type='text',required=false}){return <div className="field"><label htmlFor={'f-'+name}>{label}</label><input id={'f-'+name} type={type} value={form[name]??''} required={required} autoComplete={type==='password'?'new-password':'off'} onChange={e=>setForm(f=>({...f,[name]:e.target.value}))}/></div>;}
 function EmailStatus({api}){
  const {t}=useT();
@@ -121,9 +123,10 @@ export function StapApp({demo=false,onExit=null}){
   :v==='inbox'?<InboxPage key={session.user.id+session.role} api={api} session={session} onOpen={openNode} onPlan={()=>openNode(null)}/>
   :v==='reports'?<ReportsPage key={session.user.id+session.role} api={api} role={session.role}/>
   :v==='activity'?<AuditPage api={api} role={session.role}/>
+  :tab==='people-teams'?<PeopleTeamsPage api={api} self={session.user.id}/>   // D-156: the Admin's People & Teams (menu "People & Teams")
   :tab==='accounts'?<AccountsPanel api={api} self={session.user.id}/>
   :<><div className="tabs" role="tablist">{dataTabs.map(([k,l])=><button key={k} role="tab" aria-selected={tab===k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{t(l)}</button>)}</div>
-   {tab==='org'?<OrgPanel api={api}/>:tab==='rules'?<RulesPanel api={api}/>:tab==='import'?<ImportPanel api={api}/>:tab==='upload'?<SalesUploadPanel api={api}/>:tab==='people'?<PeopleStructurePanel api={api}/>:tab==='history'?<HistoryPanel api={api} role={session.role}/>:tab==='reports'?<ReportsPage api={api} role={session.role}/>
+   {tab==='org'?<OrgPanel api={api}/>:tab==='rules'?<RulesPanel api={api}/>:tab==='import'?<ImportPanel api={api}/>:tab==='upload'?<SalesUploadPanel api={api}/>:tab==='people'?<StructureUploadPanel api={api}/>:tab==='prognosis'?<PrognosisUploadPanel api={api}/>:tab==='history'?<HistoryPanel api={api} role={session.role}/>:tab==='reports'?<ReportsPage api={api} role={session.role}/>
     :tab==='demo'&&!demo?<DemoPeriodPanel api={api}/>
     :tab==='advanced'?<AdvancedPanel api={api} scope={session.scope} onCycle={k=>{setView('cycle');setCycleTab(k);}} onOpen={setView}/>:<EmailStatus api={api}/>}</>}</Fragment>
  </AppShell></>;

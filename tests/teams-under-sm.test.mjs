@@ -23,13 +23,13 @@ test('the Senior Manager blocks hold their teams, with the owner names for the a
 });
 test('a team moves only under a Senior Manager of the same segment; audited; the tree stays valid', async()=>{
  const team=wf.structure.find(n=>n.team==='TK-WST-BB');
- const bad=await W.post(`workforce/teams/${team.id}/move`,{parent:N.muhaned.id,version:team.version},S.Mustapha);
+ const bad=await W.post(`workforce/teams/${team.id}/move`,{parent:N.muhaned.id,version:team.version},S.Admin);
  assert.equal(bad.status,422);assert.equal(bad.body.details.code,'OTHER_SEGMENT','Tika B2B team under the Majaal B2B Senior Manager: refused');
  assert.equal((await W.post(`workforce/teams/${team.id}/move`,{parent:N.marwan.id,version:team.version},S.Mohamed)).status,403,'another channel\'s director');
- await ok(W.post(`workforce/teams/${team.id}/move`,{parent:N.marwan.id,version:team.version},S.Mustapha),'same segment');
+ await ok(W.post(`workforce/teams/${team.id}/move`,{parent:N.marwan.id,version:team.version},S.Admin),'same segment');
  const w2=(await ok(W.get('workforce',S.Mustapha),'workforce')).channels[0],moved=w2.structure.find(n=>n.id===team.id);
  assert.equal(moved.parent,N.marwan.id);
- await ok(W.post(`workforce/teams/${team.id}/move`,{parent:N.ibrahim.id,version:moved.version},S.Mustapha),'back');
+ await ok(W.post(`workforce/teams/${team.id}/move`,{parent:N.ibrahim.id,version:moved.version},S.Admin),'back');
  assert.equal((await query("SELECT count(*)::int n FROM audit_event WHERE cycle_id=$1 AND action='TEAM_MOVED'",[W.id])).rows[0].n,2);
  const r=await ok(W.get('readiness',S.Admin),'readiness');assert.equal(r.checks.find(c=>c.code==='ORGANISATION').ok,true);
 });

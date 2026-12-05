@@ -9,6 +9,7 @@ import {useEffect,useState} from 'react';
 import {useT} from './i18n.js';
 import {useConfirm} from './ux.js';
 import {Notice,useAction} from './cycle/common.js';
+import {TemplateButton} from './upload-bits.js';
 
 const OPEN=['WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW'],SETUP=['DRAFT','ADMIN_SETUP'];
 export default function SalesUploadPanel({api}){
@@ -30,7 +31,7 @@ export default function SalesUploadPanel({api}){
  const apply=()=>act.run(async()=>{await api('data/sales-upload/apply-settings',{method:'POST',data:{cycle:plan}});await load();},t('su.applied'));
  const mark=x=>x?.ok===null||x?.ok===undefined?<span className="sub">—</span>:x.ok?<span className="xl-ok" aria-label={t('su.match')}>✓</span>:<span className="xl-bad" aria-label={t('su.mismatch')}>✗ {n2(x.diff)}</span>;
  const inForce=v?.versions?.find(x=>x.state==='committed');
- return <section className="panel sales-upload"><div className="panel-head"><h2>{t('su.title')}</h2></div><div className="panel-body stack">
+ return <section className="panel sales-upload"><div className="panel-head"><h2>{t('su.title')}</h2><div className="actions"><TemplateButton kind="sales"/></div></div><div className="panel-body stack">
   <Notice error={act.error} message={act.message}/>{confirmUi}
   <p className="sub">{t('su.note')}</p>
   <p>{inForce?t('su.inForce',{file:inForce.fileName,date:date(inForce.committedAt),from:ymTxt(inForce.months?.first),to:ymTxt(inForce.months?.last)}):t('su.none')}</p>
@@ -42,13 +43,15 @@ export default function SalesUploadPanel({api}){
     <dt>{t('su.months')}</dt><dd>{ymTxt(p.months.first)} – {ymTxt(p.months.last)} ({t('su.monthCount',{n:p.months.count})})</dd>
     <dt>{t('su.rows')}</dt><dd>{n0(p.rows)} · {t('su.inScope',{n:n0(p.inScopeRows)})}</dd>
     <dt>{t('su.people')}</dt><dd>{n0(p.people)}</dd>
+    {p.units?<><dt>{t('su.units')}</dt><dd>{Object.entries(p.units).map(([co,u])=>`${company(co)} ${u.unit} (${t('su.unitFrom.'+u.source)})`).join(' · ')}</dd></>:null}
     {p.replaces?<><dt>{t('su.replaces')}</dt><dd>{t('su.replacesText',{n:p.replaces.months,file:p.replaces.fileName})}</dd></>:null}
    </dl>
    <table className="mini su-totals"><caption>{t('su.totals')}</caption><thead><tr><th scope="col">{t('su.year')}</th><th scope="col">{t('su.segment')}</th><th scope="col" className="n">{t('su.value')}</th></tr></thead>
     <tbody>{p.totals.map(x=><tr key={x.year+x.company+x.segment}><td>{x.year}</td><td>{company(x.company)} {x.segment}</td><td className="n">{n0(x.value)}</td></tr>)}</tbody></table>
+   {p.examples?.length?<div className="notice" role="status"><strong>{t('su.examples',{n:p.examples.length})}</strong> {p.examples.map(x=>`${t('su.row',{n:x.row})}: ${x.name||x.key}`).join(' · ')}</div>:null}
    {p.unknownPeople.length?<div className="notice warn" role="status"><strong>{t('su.unknownPeople',{n:p.unknownPeople.length})}</strong> {p.unknownPeople.map(x=>`${x.name||'—'} (${x.key})`).join(' · ')}</div>:null}
    {p.skipped.rows?<div className="notice" role="status"><strong>{t('su.skipped',{n:p.skipped.rows})}</strong> {p.skipped.teams.map(x=>`${x.team||x.odooTeamId} (${x.segment})`).join(' · ')}</div>:null}
-   {p.errorCount?<div className="notice error" role="alert"><strong>{t('su.errors',{n:p.errorCount})}</strong><ul>{p.errors.map((e,i)=><li key={i}>{e.sheet} {t('su.row',{n:e.row})}: {e.message}</li>)}</ul></div>:null}
+   {p.errorCount?<div className="notice error" role="alert"><strong>{t('su.errors',{n:p.errorCount})}</strong><ul>{p.errors.map((e,i)=><li key={i}>{e.sheet}{e.row?' '+t('su.row',{n:e.row}):''}: {e.message}</li>)}</ul></div>:null}
    {p.assumptions?<p className="sub">{t('su.assumptions',{cutoff:p.suggestedSettings?.historicalCutoffDate?date(p.suggestedSettings.historicalCutoffDate):'—',uplift:p.assumptions.aspUplift===null?'—':num(Number(p.assumptions.aspUplift)*100,1)})}</p>:null}
    {p.expected?<p className="sub">{t('su.expectedNote',{cells:p.expected.cells,persons:p.expected.persons})}</p>:null}
    <div className="actions"><button type="button" className="primary" disabled={act.busy||!p.canLoad} onClick={doLoad}>{t('su.load')}</button><button type="button" className="ghost" disabled={act.busy} onClick={cancel}>{t('common.cancel')}</button></div>

@@ -20,11 +20,11 @@ test('a clean channel: four green items in the order the page shows them', async
 });
 
 test('new hire and new team through the page\'s actions; months and strength come from the server', async()=>{
- await ok(W.post('workforce/hires',{city:'Benghazi',title:'Showroom seller',parent:N.samar.id,grade:'Senior',joiningDate:'2027-03-15'},S.Mohamed),'hire');
+ await ok(W.post('workforce/hires',{city:'Benghazi',title:'Showroom seller',parent:N.samar.id,grade:'Senior',joiningDate:'2027-03-15'},S.Admin),'hire');
  const h=(await wf()).members.find(m=>m.name==='Showroom seller');
  assert.equal(h.kind,'PLANNED');assert.ok(h.effectiveMonths>0&&h.effectiveMonths<12,'calculated, not typed');assert.ok(Number(h.strengthScore)>0);
  const co=W.cells.find(x=>x.company==='MAJAAL'&&x.channel==='B2C').companyId;
- await ok(W.post('workforce/teams',{name:'Misrata showroom',parent:N.b2c.id,companyId:co},S.Mohamed),'team');
+ await ok(W.post('workforce/teams',{name:'Misrata showroom',parent:N.b2c.id,companyId:co},S.Admin),'team');
  assert.ok((await wf()).structure.some(n=>n.type==='TEAM'&&n.name==='Misrata showroom'));
 });
 
@@ -48,13 +48,13 @@ test('red items name the people causing them, and "My team is ready" returns the
 test('make team leader, then move the team leader out of the team (leader cleared first, like the page)', async()=>{
  let ch=await wf();const team=ch.structure.find(n=>n.id===N.samar.id);
  const leader=ch.members.find(m=>m.parent===team.id&&m.employee===team.teamLeader),mate=ch.members.find(m=>m.parent===team.id&&m.kind==='EXISTING'&&m.employee!==team.teamLeader);
- await ok(W.post(`workforce/team-leader/${team.id}`,{member:mate.id,version:team.version},S.Mohamed),'make team leader');
+ await ok(W.post(`workforce/team-leader/${team.id}`,{member:mate.id,version:team.version},S.Admin),'make team leader');
  ch=await wf();const t2=ch.structure.find(n=>n.id===team.id);assert.equal(t2.teamLeader,mate.employee);
  const m2=ch.members.find(m=>m.id===mate.id);
- assert.equal((await W.post(`workforce/members/${mate.id}`,{parent:N.b2c.id,companyId:mate.companyId,channelId:N.b2c.channelId,version:m2.version},S.Mohamed)).status,422,'not while leading');
- await ok(W.post(`workforce/team-leader/${team.id}`,{member:null,version:t2.version},S.Mohamed),'clear');
+ assert.equal((await W.post(`workforce/members/${mate.id}`,{parent:N.b2c.id,companyId:mate.companyId,channelId:N.b2c.channelId,version:m2.version},S.Admin)).status,422,'not while leading');
+ await ok(W.post(`workforce/team-leader/${team.id}`,{member:null,version:t2.version},S.Admin),'clear');
  const m3=(await wf()).members.find(m=>m.id===mate.id);
- await ok(W.post(`workforce/members/${mate.id}`,{parent:N.b2c.id,companyId:mate.companyId,channelId:N.b2c.channelId,version:m3.version},S.Mohamed),'move');
+ await ok(W.post(`workforce/members/${mate.id}`,{parent:N.b2c.id,companyId:mate.companyId,channelId:N.b2c.channelId,version:m3.version},S.Admin),'move');
  ch=await wf();assert.equal(ch.members.find(m=>m.id===mate.id).parent,N.b2c.id);assert.ok(ch.checklist.every(x=>x.ok));
  assert.ok(leader,'the former leader stays in the team');
  await ok(W.post('workforce/complete',{},S.Mohamed),'my team is ready');

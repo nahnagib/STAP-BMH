@@ -56,3 +56,6 @@ docs/implementation/IMPORT_REPORT.md
 
 # DEMO_V2 (D-149): the demo Excel files are made-up data, committed on purpose
 !docs/specs/fixtures/demo/*.xlsx
+
+# ADMIN_ONLY_STRUCTURE (D-157): the three upload templates (column layout + example rows only), served as they are
+!docs/implementation/templates/*.xlsx

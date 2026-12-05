@@ -66,7 +66,7 @@ test('the active menu item follows the page', ()=>{
  assert.equal(activeItem(m,{view:'cycle',tab:'allocation'}),'split');
  assert.equal(activeItem(m,{view:'cycle',tab:'dashboard'}),'home');
  const a=menuFor('Admin',{});
- assert.equal(activeItem(a,{view:'setup',setupTab:'accounts'}),'users');
+ assert.equal(activeItem(a,{view:'setup',setupTab:'people-teams'}),'users');   // D-156: People & Teams (Logins inside)
  assert.equal(activeItem(a,{view:'activity'}),'audit');
 });
 

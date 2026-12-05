@@ -51,3 +51,9 @@ export function periodTag(t,p){
 }
 export const py=(t,p,y)=>[periodTag(t,p),y].filter(x=>x!==''&&x!==null&&x!==undefined).join(' ');
 export const periodRange=(t,p)=>p?(p.from===1&&p.to===12?t('period.full'):`${t('month.'+p.from)}–${t('month.'+p.to)}`)+` ${p.year??''}`.trimEnd():'';
+
+// D-158: which prognosis a "Prognosis {y}" figure is — "calculated" or "uploaded 5 Dec" (the plan setting)
+export function ProgTag({src}){
+ const {t,date}=useT();if(!src)return null;
+ return <small className={'prog-tag prog-'+String(src.kind).toLowerCase()} title={t('pg.tag.title')}>{src.kind==='UPLOADED'?t('pg.tag.uploaded',{date:src.at?date(src.at):''}):t('pg.tag.calculated')}</small>;
+}

@@ -1,4 +1,5 @@
 'use client';
+import {ProgTag} from './common.js';
 // The trend under the Split table (split-redesign D-104; VOLUME_PLAN Part 8, D-129) — shared by Split my target,
 // Reviews, the Admin segment view and the executive pages. Toggles: segment (each company-channel, and
 // "Consolidated" = value only, volumes are never added across companies), Annual · Monthly, Volume · Value (one
@@ -18,7 +19,7 @@ const padB=monthly=>monthly?6:PAD_B;   // no month labels in the chart itself in
 const n0=x=>x===null||x===undefined||x===''?null:Number(x);
 const growth=(a,b)=>a===null||b===null||b===0?null:(a/b-1)*100;   // display label only
 
-export default function MonthlyTrend({trend,history,cells,months,cur,cellName,year}){
+export default function MonthlyTrend({trend,history,cells,months,cur,cellName,year,progSrc=null}){
  const {t,num,locale}=useT(),rtl=locale==='ar';
  const multi=cells.length>1,opts=[...cells.map(c=>c.id),...(multi?['ALL']:[])];
  const [sel,setSel]=useState(multi?'ALL':cells[0]?.id),[mode,setMode]=useState('MONTHLY'),[measure,setMeasure]=useState('value');
@@ -88,7 +89,7 @@ export default function MonthlyTrend({trend,history,cells,months,cur,cellName,ye
    :<table className="mtr-table mtr-annual"><thead><tr><th scope="col" className="mtr-rowh"><span className="sr-only">{t('mt.view')}</span></th>{years.map((y,i)=><th key={i} scope="col">{cats[i].label}</th>)}<th scope="col">{t('mt.planShort',{y:year})}</th><th scope="col">{t('mt.growth',{y:year-1})}</th></tr></thead>
     <tbody><tr><th scope="row" className="mtr-rowh">{t('mt.m.'+m)} ({suffix})</th>{years.map((y,i)=><td key={i} title={full(y.v)}>{whole(y.v)}{y.dec!==null?<small className="sub"> ({t('mt.incDec',{v:whole(y.dec)})})</small>:null}</td>)}
      <td title={full(planTotal)}><strong>{whole(planTotal)}</strong></td><td>{(()=>{const g=growth(planTotal,years.at(-1)?.v??null);return g===null?'—':`${g>0?'+':''}${num(g,1)}%`;})()}</td></tr>
-     <tr><th scope="row" className="mtr-rowh">{t('mt.prognosis',{y:year})}</th>{years.map((y,i)=><td key={i}/>)}<td title={full(prog)}>{whole(prog)}</td><td/></tr></tbody></table>}
+     <tr><th scope="row" className="mtr-rowh">{t('mt.prognosis',{y:year})} <ProgTag src={progSrc}/></th>{years.map((y,i)=><td key={i}/>)}<td title={full(prog)}>{whole(prog)}</td><td/></tr></tbody></table>}
   </div></div>}
  </section>;
 }

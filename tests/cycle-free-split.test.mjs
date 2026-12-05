@@ -26,7 +26,7 @@ test.before(async()=>{
  N.b2c=await W.director(42);N.b2b=await W.director(54);N.samar=await W.team('MJ-BEN-BC-01');
  N.mj=W.cell('MAJAAL','B2C');N.tk=W.cell('TIKA','B2C');
  for(const [title,joiningDate] of [['Showroom seller','2027-03-15'],['Second seller','2027-01-01']])
-  await ok(W.post('workforce/hires',{city:'Benghazi',title,parent:N.samar.id,grade:'Senior',joiningDate},S.Mohamed),'hire');
+  await ok(W.post('workforce/hires',{city:'Benghazi',title,parent:N.samar.id,grade:'Senior',joiningDate},S.Admin),'hire');
  await ok(W.post('workforce/complete',{},S.Mohamed),'complete B2C');await ok(W.post('workforce/complete',{},S.Mustapha),'complete B2B');
 });
 

@@ -13,7 +13,7 @@ import {useEffect,useRef,useState} from 'react';
 import {useT} from '../i18n.js';
 import {useUnsavedChanges,useConfirm,printPage,PrintHead} from '../ux.js';
 import {printName} from '../../lib/format.mjs';
-import {Notice,useAction} from './common.js';
+import {Notice,useAction,ProgTag} from './common.js';
 import {D,fixed,cmp,absD,mul,div,sum,round} from '../../lib/engine/decimal.mjs';
 import {variance,planWarnings} from '../../lib/engine/calc.mjs';
 import {balance} from '../../lib/engine/reconcile.mjs';
@@ -295,10 +295,10 @@ export default function SplitScreen({api,cycleId,session,onGo,onSent,start=null,
   {hd.nothing?null:<div className="xl-wrap"><table className="xl-grid sv-grid sv-one" aria-label={t('sv.grid')}>
    <thead><tr>
     <th scope="col" className="xl-person">{t('sv.col.name')}</th>
-    {HIST.map(([k,dy])=><th key={k} scope="col" className="n">{k==='closed'?t('sv.col.closedY',{y:year(dy)}):k==='forecast'?t('sv.col.prognosis',{y:year(dy)}):year(dy)}
+    {HIST.map(([k,dy])=><th key={k} scope="col" className="n">{k==='closed'?t('sv.col.closedY',{y:year(dy)}):k==='forecast'?<>{t('sv.col.prognosis',{y:year(dy)})} <ProgTag src={d.prognosisSource}/></>:year(dy)}
      {k==='closed'?<small>{t('col.closedProjected',{y1:year(-3),y2:year(-2)})}</small>:<small>{t('sv.col.histSub')}</small>}</th>)}
     <th scope="col" className="n xl-h-edit">{t('sv.col.plan',{y:year(0)})}<small>{t('sv.col.worthSub',{cur})}</small></th>
-    <th scope="col" className="n">{t('sv.col.vsF')}<small>{t('sv.col.vsFSub')}</small></th><th scope="col" className="xl-reason">{t('sv.col.reason')}</th><th scope="col">{t('sv.col.season')}</th>
+    <th scope="col" className="n">{t('sv.col.vsF')} <ProgTag src={d.prognosisSource}/><small>{t('sv.col.vsFSub')}</small></th><th scope="col" className="xl-reason">{t('sv.col.reason')}</th><th scope="col">{t('sv.col.season')}</th>
    </tr></thead>
    <tbody>{lines.map(({r,c,key,first,span})=>{const x=r.cells[c.id],col=x.columns,far=lineFar(r,c.id),live=liveOf(r,c.id),val=valueOf(r,c.id),vf=variance(val,dec(col.forecast.value)).pct,mk=markLine(r,c.id);
     const notSplit=!ed&&live===null,ce=ed&&!d.bars.find(b=>b.cell===c.id)?.locked;   // a finalised segment stays read-only (D-112)
@@ -340,7 +340,7 @@ export default function SplitScreen({api,cycleId,session,onGo,onSent,start=null,
   {/* D-130: each row's seasonality as a compact 12-month table, on paper only */}
   <section className="print-only print-season"><h3>{t('sv.col.season')}</h3><table><thead><tr><th>{t('sv.col.name')}</th>{d.months.map(m=><th key={m}>{t('month.'+m)}</th>)}</tr></thead>
    <tbody>{d.rows.flatMap(r=>Object.entries(r.cells).map(([cid,x])=><tr key={r.key+cid}><td><bdi>{r.name}</bdi>{d.cells.length>1?` · ${cellName(cid)}`:''}</td>{d.months.map(m=><td key={m}>{num(x.season?.pcts?.[m-1],2)}</td>)}</tr>))}</tbody></table></section>
-  <MonthlyTrend trend={trend||d.trend} history={d.history} cells={d.cells} months={d.months} cur={cur} cellName={cellName} year={cy.year}/>
+  <MonthlyTrend trend={trend||d.trend} history={d.history} cells={d.cells} months={d.months} cur={cur} cellName={cellName} year={cy.year} progSrc={d.prognosisSource}/>
 
   {ed?<div className="alloc-actions sv-bottom">
    <button className="ghost" disabled={!dirty||act.busy} onClick={()=>{setDraft({});setNotes({});setSeasonDrafts({});setAsk(null);}}>{t('sv.cancel')}</button>

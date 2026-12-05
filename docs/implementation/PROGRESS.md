@@ -410,3 +410,15 @@ Go-live checklist in `PROJECT_SUMMARY.md` §7: sign-offs (⚑) → run the test 
 - UAT can run on the network: `npm run uat:start -- --lan` (prints the links). The Windows firewall rule for TCP 4315 is the user's step (not done by Claude). UAT runs in LAN mode now (http://192.168.50.82:4315).
 - Full suite 476 in 9 groups + smoke 3/3 · lint · build. Real-app Home per role not browser-walked (same components; smoke covers the server).
 - Resume here: next prompt ADMIN_ONLY_STRUCTURE_AND_UPLOADS is taken by the other session (stap-local-b7). 4310 untouched.
+
+## Admin-only structure, People & Teams, three template uploads (ADMIN_ONLY_STRUCTURE_AND_UPLOADS_PROMPT, 2026-12-05) — in progress
+- Start: the Home crash fix was finished and committed by the other session (f45e65b, pushed); the Final plan prompt was already done (RETURNED_STEP). Coordinated with that session; it stopped working in the tree before this started.
+- [x] 1 structure Admin-only (D-154): 403 STRUCTURE_ADMIN_ONLY on every team / person / Reports to change for every non-Admin role (people-teams, people/:key/reports-to, uploads, org/*, plan workforce POSTs except complete/reopen); My Team read-only with "Teams and people are managed by the Admin…" + the Admin's name. Teams created by Directors: **none** on 4310 or UAT (0 TEAM_CREATED by a non-Admin).
+- [x] 1.4 request a new position (D-155): the feature existed (Add a new hire); now a request (hire_request) approved / rejected (comment) by the Admin on People & Teams › Requests.
+- [x] 2 Admin › People & Teams (D-156): menu "Users" → "People & Teams" (Teams · People list/tree · Requests · Logins); checks = the template README; open-plan confirmation; plans still in Admin setup follow the structure (rebuilt). Export example tested end to end (Name X on the Director's Split, Name X → Name 1, Name 2, Me).
+- [x] 3 structure upload (D-157): template + older format, example rows ignored, preview/problems/tree/plans, versions + restore.
+- [x] 4 sales history: template download, Unit column (one per company = company setting; mixed/other blocks), golden file still uploads.
+- [x] 5 prognosis upload + Calculated/Uploaded switch (D-158): Σ check, compare page, label "calculated / uploaded {date}", vs prognosis % follows.
+- Migration 029 (additive; down script refuses while data is stored): applied to stap_test and stap_uat; **not** to stap (4310).
+- **Disk full incident (05/12/2026 ~14:30):** C: reached 0 GB; Docker's disk gave I/O errors and the STAP database went down (4310 + 4315). Cause: 524 `STAP-test-*.dump` files (8.3 GB) in the real backups folder — the plan-delete safety backup (D-82) run by the tests. With the user's OK: deleted those test dumps, restarted Docker Desktop (wsl --shutdown); 4310 came back unchanged ("test 2027" Organisational review v1, 12 allocations, 9 scopes, 652 audit events). Fix: `scripts/test.mjs` now gives test runs a temporary BACKUP_DIR removed after the run. C: had 8.3 GB free afterwards — still low (Docker disk image 122.7 GB, Downloads 59.2 GB).
+- Tests: full suite 490 in 9 groups (1 worker) + smoke 3/3 · lint · build.

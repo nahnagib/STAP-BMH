@@ -19,22 +19,22 @@ test('engine: the end of probation is start + months − 1 day; an override move
 });
 test('a new hire needs a team and a city; company and segment come from the team; country defaults to Libya', async()=>{
  const base={title:'Showroom seller',grade:'Senior',joiningDate:'2027-01-15',city:'Benghazi'};
- const r1=await W.post('workforce/hires',{...base,parent:N.dir.id},S.Mohamed);assert.equal(r1.status,422);assert.equal(r1.body.details.code,'TEAM_REQUIRED');
- const r2=await W.post('workforce/hires',{...base,parent:N.team.id,city:''},S.Mohamed);assert.equal(r2.status,422);assert.equal(r2.body.details.code,'CITY_REQUIRED');
- const h=await ok(W.post('workforce/hires',{...base,parent:N.team.id,notes:'from the job fair'},S.Mohamed),'hire');
+ const r1=await W.post('workforce/hires',{...base,parent:N.dir.id},S.Admin);assert.equal(r1.status,422);assert.equal(r1.body.details.code,'TEAM_REQUIRED');
+ const r2=await W.post('workforce/hires',{...base,parent:N.team.id,city:''},S.Admin);assert.equal(r2.status,422);assert.equal(r2.body.details.code,'CITY_REQUIRED');
+ const h=await ok(W.post('workforce/hires',{...base,parent:N.team.id,notes:'from the job fair'},S.Admin),'hire');
  const m=(await wf()).members.find(x=>x.id===h.id),team=(await wf()).structure.find(x=>x.id===N.team.id);
  assert.equal(m.parent,N.team.id);assert.equal(m.companyId,team.companyId);assert.equal(m.channelId,N.dir.channelId??m.channelId);
  assert.deepEqual([m.city,m.country,m.startDate,m.probationEnd,m.probationOverride,m.effectiveMonths,m.notes],['Benghazi','Libya','2027-01-15','2027-04-14',false,8,'from the job fair']);
  N.hire=m;
 });
 test('the end of probation can be set by hand (audited) and moves the months; back to the calculated one', async()=>{
- const bad=await W.post(`workforce/hires/${N.hire.id}`,{probationEnd:'2027-01-01',version:N.hire.version},S.Mohamed);assert.equal(bad.status,422,'before the start');
- await ok(W.post(`workforce/hires/${N.hire.id}`,{probationEnd:'2027-02-28',city:'Misrata',version:N.hire.version},S.Mohamed),'override');
+ const bad=await W.post(`workforce/hires/${N.hire.id}`,{probationEnd:'2027-01-01',version:N.hire.version},S.Admin);assert.equal(bad.status,422,'before the start');
+ await ok(W.post(`workforce/hires/${N.hire.id}`,{probationEnd:'2027-02-28',city:'Misrata',version:N.hire.version},S.Admin),'override');
  let m=(await wf()).members.find(x=>x.id===N.hire.id);
  assert.deepEqual([m.probationEnd,m.probationOverride,m.effectiveMonths,m.city],['2027-02-28',true,10,'Misrata']);
  const a=(await query("SELECT before,after FROM audit_event WHERE cycle_id=$1 AND action='PLANNED_HIRE_CHANGED' ORDER BY created_at DESC LIMIT 1",[W.id])).rows[0];
  assert.equal(a.before.probation_end_date,null);assert.equal(String(a.after.probation_end_date).slice(0,10),'2027-02-28');
- await ok(W.post(`workforce/hires/${N.hire.id}`,{probationEnd:null,version:m.version},S.Mohamed),'back to calculated');
+ await ok(W.post(`workforce/hires/${N.hire.id}`,{probationEnd:null,version:m.version},S.Admin),'back to calculated');
  m=(await wf()).members.find(x=>x.id===N.hire.id);assert.deepEqual([m.probationEnd,m.probationOverride,m.effectiveMonths],['2027-04-14',false,8]);
 });
 test('the Excel export carries team, city, country, start and end of probation (dd/mm/yyyy)', async()=>{

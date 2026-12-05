@@ -25,8 +25,8 @@ test('B2B done, B2C not: B2B splits now; B2C waits for its own director only', a
  assert.equal((await summary(S.Muhaned)).channelOpen,true,'a B2B Senior Manager is not held back by B2C');
  const adm=await summary(S.Admin);assert.deepEqual(adm.channels.map(x=>[x.channel,x.workforceDone]).sort(),[['B2B',true],['B2C',false]]);
  // the B2C director still plans the team while B2B splits
- await ok(W.post('workforce/hires',{city:'Benghazi',title:'Showroom seller',parent:N.samar.id,grade:'Senior',joiningDate:'2027-03-15'},S.Mohamed),'B2C adds a hire');
- assert.equal((await W.post('workforce/hires',{city:'Benghazi',title:'x',parent:(await W.team('MJ-EST-BB')).id,grade:'Senior',joiningDate:'2027-03-15'},S.Mustapha)).status,409,'B2B completed: reopen first');
+ await ok(W.post('workforce/hires',{city:'Benghazi',title:'Showroom seller',parent:N.samar.id,grade:'Senior',joiningDate:'2027-03-15'},S.Admin),'B2C adds a hire');
+ assert.equal((await W.post('workforce/hires',{city:'Benghazi',title:'x',parent:(await W.team('MJ-EST-BB')).id,grade:'Senior',joiningDate:'2027-03-15'},S.Admin)).status,409,'B2B completed: reopen first');
 });
 test('B2C completes later and opens; a reopen closes that channel only', async()=>{
  const r=await ok(W.post('workforce/complete',{},S.Mohamed),'B2C team ready');assert.equal(r.allChannels,true);

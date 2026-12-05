@@ -30,7 +30,7 @@ function Field({id,label,children,hint}){return <div className="field"><label ht
 function ActionForm({kind,m,ch,c,busy,onSubmit,onClose,companies,coName,label}){
  const {t,num}=useT();
  const groups=ch.structure.filter(n=>['DIRECTOR','MANAGER','TEAM'].includes(n.type));
- const [f,setF]=useState(()=>kind==='moveTeam'?{parent:m.team.parent||''}:kind==='hire'?{title:'',parent:'',grade:'Junior',joiningDate:'',companyId:'',city:'',country:'Libya',override:false,probationEnd:'',notes:''}
+ const [f,setF]=useState(()=>kind==='moveTeam'?{parent:m.team.parent||''}:kind==='hire'||kind==='request'?{title:'',parent:'',grade:'Junior',joiningDate:'',companyId:'',city:'',country:'Libya',override:false,probationEnd:'',notes:''}
   :kind==='team'?{name:'',parent:ch.director.id,companyId:''}
   :kind==='move'?{parent:m.parent||'',companyId:m.companyId||''}
   :kind==='edit'?{grade:m.grade||'',start:m.kind==='PLANNED'?m.expectedJoining||'':m.employmentStart||'',city:m.city||'',country:m.country||'Libya',override:!!m.probationOverride,probationEnd:m.probationOverride?m.probationEnd||'':'',notes:m.notes||''}
@@ -43,7 +43,8 @@ function ActionForm({kind,m,ch,c,busy,onSubmit,onClose,companies,coName,label}){
  // VOLUME_PLAN Part 5 (D-125): the team pick list grouped by Senior Manager (company and segment come from the team);
  // the end of probation and the months with a target are previewed with the engine (the server recomputes)
  const teamPick=<Field id="sp-team" label={t('team.hire.team')}><select id="sp-team" required value={f.parent} onChange={e=>set('parent',e.target.value)}><option value=""/>
-  {groups.filter(n=>n.type==='MANAGER'||n.type==='DIRECTOR').map(sm=>{const ts=groups.filter(x=>x.type==='TEAM'&&x.parent===sm.id);return ts.length?<optgroup key={sm.id} label={sm.type==='DIRECTOR'?t('team.group.directShort'):(sm.ownerName||sm.name)}>{ts.map(x=><option key={x.id} value={x.id}>{x.name}{x.companyId?' · '+coName(x.companyId):''}</option>)}</optgroup>:null;})}</select></Field>;
+  {groups.filter(n=>n.type==='MANAGER'||n.type==='DIRECTOR').map(sm=>{const ts=groups.filter(x=>x.type==='TEAM'&&x.parent===sm.id);return ts.length?<optgroup key={sm.id} label={sm.type==='DIRECTOR'?t('team.group.directShort'):(sm.ownerName||sm.name)}>{ts.map(x=><option key={x.id} value={x.id}>{x.name}{x.companyId?' · '+coName(x.companyId):''}</option>)}</optgroup>:null;})}
+  {c.config?.structure==='REPORTS_TO'&&groups.some(n=>n.type==='MANAGER')?<optgroup label={t('team.hire.reportsToManager')}>{groups.filter(n=>n.type==='MANAGER').map(x=><option key={x.id} value={x.id}>{x.ownerName||x.name}{x.companyId?' · '+coName(x.companyId):''}</option>)}</optgroup>:null}</select></Field>;   // D-155: Reports-to plans: also under a manager
  const calc=start=>{try{return start?effectiveMonths(start,c.config.probationMonths,c.config.effectiveMonthsPolicy,c.planningYear,c.period,f.override&&f.probationEnd?f.probationEnd:null):null;}catch{return null;}};
  const placeFields=<>
   <Field id="sp-city" label={t('team.hire.city')}><input id="sp-city" required list="sp-cities" value={f.city} onChange={e=>set('city',e.target.value)}/><datalist id="sp-cities">{CITIES.map(x=><option key={x} value={x}/>)}</datalist></Field>
@@ -60,7 +61,8 @@ function ActionForm({kind,m,ch,c,busy,onSubmit,onClose,companies,coName,label}){
    {groups.filter(n=>n.type==='DIRECTOR'||(n.type==='MANAGER'&&(!n.companyId||n.companyId===m.team.companyId))).map(n=><option key={n.id} value={n.id}>{label(n)}</option>)}</select></Field>
   <div className="actions"><button className="primary" disabled={busy||!f.parent||f.parent===m.team.parent}>{t('team.do.move')}</button><button type="button" className="ghost" onClick={onClose}>{t('common.cancel')}</button></div></form>;
  return <form className="stack" onSubmit={e=>{e.preventDefault();onSubmit(f);}}>
-  {kind==='hire'?<>
+  {kind==='request'?<p className="sub">{t('team.request.lead')}</p>:null}
+  {kind==='hire'||kind==='request'?<>
    <Field id="sp-title" label={t('wf.title')}><input id="sp-title" required value={f.title} onChange={e=>set('title',e.target.value)} placeholder={t('team.hire.titleHint')}/></Field>
    {teamPick}{placeFields}
    <Field id="sp-join" label={t('team.hire.start')}><DateInput id="sp-join" required value={f.joiningDate} onChange={v=>set('joiningDate',(v??''))}/></Field>
@@ -93,8 +95,9 @@ function ActionForm({kind,m,ch,c,busy,onSubmit,onClose,companies,coName,label}){
 
 export default function TeamTab({api,data,session,onChange,onGo,focus=null}){
  const {t,num,company,date}=useT(),act=useAction(),c=data.cycle;
+ const [reqs,setReqs]=useState([]);   // D-155: my requests for a new position
  const [wf,setWf]=useState(null),[panel,setPanel]=useState(null),[filter,setFilter]=useState(null),[reason,setReason]=useState('');
- const load=()=>act.run(async()=>setWf(await api(`cycles/${c.id}/workforce`)));
+ const load=()=>act.run(async()=>{const w=await api(`cycles/${c.id}/workforce`);setWf(w);if(w.channels[0]?.canRequest)setReqs(await api(`cycles/${c.id}/hire-requests`));});
  useEffect(()=>{load();},[c.id,c.version]);
  // D-90: opened from "Fix it" on Submit — scroll to the person, mark them and open their edit panel
  const focusDone=useRef(null);
@@ -113,6 +116,7 @@ export default function TeamTab({api,data,session,onChange,onGo,focus=null}){
  const done=()=>{setPanel(null);load();onChange?.();};
  const submit=f=>{const {kind,m}=panel;act.run(async()=>{
   if(kind==='moveTeam')await call(`teams/${m.team.id}/move`,{parent:f.parent,version:m.team.version});
+  else if(kind==='request')await api(`cycles/${c.id}/hire-requests`,{method:'POST',data:{title:f.title,parent:f.parent,grade:f.grade,joiningDate:f.joiningDate,city:f.city,country:f.country,notes:f.notes,probationEnd:f.override&&f.probationEnd?f.probationEnd:null}});
   else if(kind==='hire')await call('hires',{title:f.title,parent:f.parent,grade:f.grade,joiningDate:f.joiningDate,city:f.city,country:f.country,notes:f.notes,probationEnd:f.override&&f.probationEnd?f.probationEnd:null});
   else if(kind==='team')await call('teams',{...f,companyId:f.companyId||undefined});
   else if(kind==='move'){if(m.isLeader&&f.parent!==m.parent)await call(`team-leader/${m.parent}`,{member:null,version:nodes.get(m.parent).version});   // the server moves no Team Leader out of their team
@@ -123,7 +127,7 @@ export default function TeamTab({api,data,session,onChange,onGo,focus=null}){
    if(m.kind==='PLANNED'){const w=await api(`cycles/${c.id}/workforce`);const mm=w.channels[0].members.find(x=>x.id===m.id);
     await call(`hires/${m.id}`,{joiningDate:f.start&&f.start!==m.expectedJoining?f.start:undefined,city:f.city,country:f.country,notes:f.notes,probationEnd:f.override&&f.probationEnd?f.probationEnd:null,version:mm.version});}}
   else if(kind==='remove')await(m.kind==='PLANNED'?call(`hires/${m.id}`,{cancel:true,version:m.version}):call(`members/${m.id}/remove`,{reason:f.reason,version:m.version}));
-  done();},t('common.saved'));};
+  done();},kind==='request'?t('team.request.sent'):t('common.saved'));};
  const checklist=ch.checklist||[],bad=checklist.filter(x=>!x.ok),warnings=ch.warnings||[];
  // a red item that names no person (e.g. a team) still shows its explanation; the list then stays complete
  const fm=checklist.find(x=>x.key===filter)?.members||[],shown=filter&&fm.length?people.filter(m=>fm.includes(m.id)):people;
@@ -147,7 +151,8 @@ export default function TeamTab({api,data,session,onChange,onGo,focus=null}){
  const ready=!!ch.completedAt,open=['WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW'].includes(c.status);   // D-124: per channel
  const gate=()=>act.run(async()=>{await call('complete',{});load();onChange?.();},t('team.ready.done'));
  const problems=act.details?.checklist?act.details.checklist.filter(x=>!x.ok):null;
- const why=!editable&&!ready?t(['ADMIN_SETUP','WORKFORCE_PLANNING'].includes(c.status)?'wf.readOnlyRole':'wf.readOnlyStatus'):null;
+ const why=!editable&&!ready&&session.role==='Admin'?t('wf.readOnlyStatus'):null;
+ const adminOnly=session.role!=='Admin'?t('team.adminOnly',{name:wf.admin?.name||t('team.theAdmin')}):null;   // D-154: teams and people are the Admin's
  const open_=(kind,m=null)=>{act.setError('');setPanel({kind,m});};
  // one group: its people, and for a Senior Manager his teams inside it (collapsible)
  function Group({g}){return <details open className={'team-group'+(g.bad?' bad':'')+(g.sm?' tg-sm':'')+(g.node?.type==='TEAM'?' tg-team':'')}>
@@ -174,9 +179,10 @@ export default function TeamTab({api,data,session,onChange,onGo,focus=null}){
   {ready?<div className="notice success team-ready" role="status"><CheckCircle2 size={18} aria-hidden="true"/> <span>{t('team.ready.is',{date:date(ch.completedAt)})}</span>
    {['TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW'].includes(c.status)||open?<button type="button" className="primary small" onClick={()=>onGo?.('split')} disabled={!['TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW'].includes(c.status)} title={open?t('lock.splitOpens'):undefined}>{t('home.act.split')}</button>:null}</div>
    :why?<div className="notice">{why}</div>:null}
+  {adminOnly?<div className="notice team-admin-only" role="note">{adminOnly}</div>:null}
   <section className="home-card team-checklist" aria-labelledby="team-check">
    <div className="tc-head"><h2 id="team-check">{t('team.check.title')}</h2>
-    {editable&&open&&!ready?<div className="tc-go">{bad.length?<span className="tc-why"><AlertTriangle size={16} aria-hidden="true"/> {t('team.ready.fixFirst',{n:bad.length})}</span>:null}
+    {ch.canGate&&open&&!ready?<div className="tc-go">{bad.length?<span className="tc-why"><AlertTriangle size={16} aria-hidden="true"/> {t('team.ready.fixFirst',{n:bad.length})}</span>:null}
      <button type="button" className="primary" disabled={act.busy||bad.length>0} onClick={gate}>{t('team.ready.button')}</button></div>:null}</div>
    <ul className="tc-list">{CHECKS.map(k=>{const x=checklist.find(y=>y.key===k)||{ok:true,members:[]};const Icon=x.ok?CheckCircle2:XCircle;
     return <li key={k} className={x.ok?'ok':'bad'}>{x.ok?<span className="tc-item"><Icon size={18} aria-hidden="true"/> {t('team.check.'+k)}</span>
@@ -188,8 +194,11 @@ export default function TeamTab({api,data,session,onChange,onGo,focus=null}){
   <div className="team-bar">
    {filter?<button type="button" className="ghost small" onClick={()=>setFilter(null)}>{t('team.filter.clear')}</button>:<span className="sub">{t('team.count',{n:people.length,h:people.filter(m=>m.kind==='PLANNED').length})}</span>}
    {editable?<div className="actions"><button type="button" className="primary" onClick={()=>open_('hire')}><UserPlus size={16} aria-hidden="true"/> {t('team.act.hire')}</button>
-    <button type="button" className="ghost" onClick={()=>open_('team')}><Users size={16} aria-hidden="true"/> {t('team.act.team')}</button></div>:null}
+    <button type="button" className="ghost" onClick={()=>open_('team')}><Users size={16} aria-hidden="true"/> {t('team.act.team')}</button></div>
+    :ch.canRequest?<div className="actions"><button type="button" className="ghost" onClick={()=>open_('request')}><UserPlus size={16} aria-hidden="true"/> {t('team.act.request')}</button></div>:null}
   </div>
+  {reqs.length?<details className="team-requests" open={reqs.some(r=>r.status==='PENDING')}><summary>{t('team.request.mine',{n:reqs.length})}</summary>
+   <ul>{reqs.map(r=><li key={r.id}><strong><bdi>{r.details.title}</bdi></strong> · <bdi>{r.parent.name}</bdi> · {date(r.requestedAt)} · <span className={'badge b-req-'+r.status.toLowerCase()}>{t('team.request.status.'+r.status)}</span>{r.comment?<small className="sub"> · <bdi>{r.comment}</bdi></small>:null}</li>)}</ul></details>:null}
   {groups.map(g=><Group key={g.id+(filter||'')} g={g}/>)}
   {ready&&session.role==='Director'&&['WORKFORCE_PLANNING','TARGET_ALLOCATION','ORGANIZATIONAL_REVIEW'].includes(c.status)?<details className="team-more"><summary>{t('team.reopen.title')}</summary>
    <form className="inline-form" onSubmit={e=>{e.preventDefault();act.run(async()=>{await call('reopen',{comment:reason});setReason('');load();onChange?.();},t('common.saved'));}}>

@@ -7,7 +7,7 @@ import {useEffect,useState} from 'react';
 import {useT} from '../i18n.js';
 import {apiUrl,fileName} from '../net.js';
 import {printPage,PrintHead} from '../ux.js';
-import {Notice,useAction} from './common.js';
+import {Notice,useAction,ProgTag} from './common.js';
 import {fixed,D} from '../../lib/engine/decimal.mjs';
 
 export default function FinalPlanPage({api,data,session}){
@@ -51,9 +51,9 @@ export default function FinalPlanPage({api,data,session}){
    <thead><tr><th scope="col" className="xl-person">{t('fp.col.name')}</th>
     {monthly?<><th scope="col">{t('fp.col.segment')}</th>{Array.from({length:12},(_,i)=><th key={i} scope="col" className="n">{t('month.'+(i+1))}</th>)}</>
     :<><th scope="col">{t('fp.col.reportsTo')}</th><th scope="col">{t('fp.col.team')}</th><th scope="col">{t('fp.col.segment')}</th>
-     <th scope="col" className="n">{y-3}</th><th scope="col" className="n">{y-2}</th><th scope="col" className="n">{t('sv.col.closedY',{y:y-1})}</th><th scope="col" className="n">{t('sv.col.prognosis',{y})}</th>
+     <th scope="col" className="n">{y-3}</th><th scope="col" className="n">{y-2}</th><th scope="col" className="n">{t('sv.col.closedY',{y:y-1})}</th><th scope="col" className="n">{t('sv.col.prognosis',{y})} <ProgTag src={c.prognosisSource}/></th>
      <th scope="col" className="n">{t('fp.col.volume',{y})}</th><th scope="col" className="n">{t('fp.col.value',{y})}</th><th scope="col" className="n">{t('fp.col.asp')}</th>
-     <th scope="col" className="n">{t('fp.col.vsClosed',{y:y-1})}</th><th scope="col" className="n">{t('fp.col.vsPrognosis')}</th><th scope="col">{t('fp.col.justification')}</th></>}</tr></thead>
+     <th scope="col" className="n">{t('fp.col.vsClosed',{y:y-1})}</th><th scope="col" className="n">{t('fp.col.vsPrognosis')} <ProgTag src={c.prognosisSource}/></th><th scope="col">{t('fp.col.justification')}</th></>}</tr></thead>
    <tbody>{rows.map(r=><tr key={r.kind+r.node+r.cell} className={r.kind==='row'?'xl-row':'xl-total fp-'+r.kind} data-kind={r.kind}>
     <th scope="row" className="xl-person" style={{paddingInlineStart:r.kind==='row'?(8+r.depth*10)+'px':undefined}}>{label(r)}</th>
     {monthly?<><td>{r.kind==='row'?seg(r):r.kind==='segment'?'':cellName(r.cell)}</td>{Array.from({length:12},(_,i)=>{const m=r.months?.[i];return <td key={i} className="n hc">{m?<><span className="hc-v">{n0(m.value)}</span><small className="hc-s">{m.volume===null?'':`${n0(m.volume)} ${r.unit}`}</small></>:<span className="sub">—</span>}</td>;})}</>

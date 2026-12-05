@@ -105,3 +105,29 @@ test('the Data tab and the Split notice (source)',()=>{
  assert.match(app,/\['upload','su\.tab'\]/);assert.match(app,/<SalesUploadPanel api=\{api\}\/>/);
  assert.match(sv,/t\('sv\.prog\.fromUpload'/);
 });
+// ADMIN_ONLY_STRUCTURE Part 4 (D-157): STAP_Template_Sales_History.xlsx — a Unit column (one unit per company, the same as
+// the company's unit in STAP: mixed or different units block the upload), the template's example rows ignored, the
+// golden file (no Unit column) takes the company's unit from the settings; the template downloads as it is.
+test('Unit column: mixed or other units block; example rows ignored; no Unit column = the company setting',async()=>{
+ const units=Object.fromEntries((await query('SELECT c.code,min(cc.unit_code) u FROM company_channel cc JOIN company c ON c.id=cc.company_id GROUP BY c.code')).rows.map(r=>[r.code,r.u]));
+ const golden=await ok(upload(buf,'STAP_Sales_Data_and_2027_Prognosis.xlsx',S.Admin),'golden');
+ assert.equal(golden.units.MAJAAL.source,'SETTING');assert.equal(golden.units.MAJAAL.unit,units.MAJAAL);assert.equal(golden.canLoad,true,'the golden file still uploads');
+ await ok(call(`data/sales-upload/${golden.batch}/cancel`,{method:'POST',data:{},s:S.Admin}),'cancel');
+ const withUnit=async(unitOf,extraRows=[])=>{const wb=new ExcelJS.Workbook();await wb.xlsx.load(buf);const ws=wb.getWorksheet('Sales_Monthly'),col=ws.getRow(1).cellCount+1;
+  ws.getRow(1).getCell(col).value='Unit';const h=[];ws.getRow(1).eachCell((c,i)=>{h[i]=String(c.value);});const co=h.indexOf('Company');
+  ws.eachRow((r,i)=>{if(i>1)r.getCell(col).value=unitOf(String(r.getCell(co).value),i);});
+  for(const x of extraRows)ws.addRow(h.slice(1).map(k=>x[k]??null));
+  return Buffer.from(await wb.xlsx.writeBuffer());};
+ const good=await ok(upload(await withUnit(c=>units[c==='Majaal'?'MAJAAL':'TIKA'],[{Year:2026,Month:11,Company:'Majaal',Segment:'B2B','Odoo Team ID':10,Team:'Export','Odoo User ID':140,'Odoo User':'name.x','Salesperson Key':201,Salesperson:'Name X','Value (LYD)':250000,Volume:1400,Unit:units.MAJAAL}]),'units.xlsx',S.Admin),'with Unit');
+ assert.equal(good.units.MAJAAL.source,'FILE');assert.equal(good.canLoad,true,JSON.stringify(good.errors));
+ assert.deepEqual(good.examples.map(x=>x.key),[201],'the template example row is ignored and listed');
+ await ok(call(`data/sales-upload/${good.batch}/cancel`,{method:'POST',data:{},s:S.Admin}),'cancel');
+ const mixed=await ok(upload(await withUnit((c,i)=>c==='Majaal'&&i%2?'OTHER':units[c==='Majaal'?'MAJAAL':'TIKA']),'mixed.xlsx',S.Admin),'mixed');
+ assert.equal(mixed.canLoad,false);assert.ok(mixed.errors.some(e=>e.code==='MIXED_UNITS'),JSON.stringify(mixed.errors.slice(0,3)));
+ assert.equal((await call(`data/sales-upload/${mixed.batch}/load`,{method:'POST',data:{},s:S.Admin})).status,422,'a blocked preview never loads');
+ const other=await ok(upload(await withUnit(c=>c==='Tika'?'ZZZ':units.MAJAAL),'other.xlsx',S.Admin),'other unit');
+ assert.equal(other.canLoad,false);assert.ok(other.errors.some(e=>e.code==='UNIT_DIFFERS'));
+ const tpl=path.resolve(import.meta.dirname,'..','docs','implementation','templates','STAP_Template_Sales_History.xlsx');
+ const res=await handle(new Request(`${BASE}/api/data/templates/sales`,{headers:{host:`127.0.0.1:${PORT}`,cookie:S.Admin.cookie,'x-stap-role':'Admin'}}),['data','templates','sales']);
+ assert.equal(res.status,200);assert.deepEqual(Buffer.from(await res.arrayBuffer()),fs.readFileSync(tpl));
+});

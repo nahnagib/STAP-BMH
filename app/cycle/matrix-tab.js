@@ -6,7 +6,7 @@
 // 2027 and ASP 2027 (so Volume = Σ prognosis volume); nothing is official until the Admin saves (audited).
 import {useEffect,useState} from 'react';
 import {useT} from '../i18n.js';
-import {Notice,Num,useAction,ConfirmButton} from './common.js';
+import {Notice,Num,useAction,ConfirmButton,ProgTag} from './common.js';
 import {decimalInput} from '../../lib/format.mjs';
 
 const trim=decimalInput;   // server decimals arrive with 6 places; inputs show them without trailing zeros
@@ -56,7 +56,7 @@ export default function MatrixTab({api,data,session,onChange}){
       :<div className="cell-edit"><span>{t('matrix.value')}: <Num v={x.value} cycle={c.config}/></span><span>{t('matrix.asp')}: <Num v={x.asp} cycle={c.config}/></span></div>}
       <div className="mx-vol">{t('matrix.volume')}: <strong><Num v={live(x.id).volume??null} kind="volume" cycle={c.config}/></strong> {x.unit} {isSug?<span className="chip chip-info">{t('mx.fromPrognosis')}</span>:null}</div>
       {live(x.id).error?<small className="chip chip-bad" title={live(x.id).error}>{t('wiz.cellInvalid')}</small>:null}
-      {s?<>{ref(t('mx.closed',{y:Y-1}),s.closed,x.unit)}{ref(t('mx.prognosis',{y:Y}),s.prognosis,x.unit)}</>:null}</td>;})}
+      {s?<>{ref(t('mx.closed',{y:Y-1}),s.closed,x.unit)}{ref(<>{t('mx.prognosis',{y:Y})} <ProgTag src={c.prognosisSource}/></>,s.prognosis,x.unit)}</>:null}</td>;})}
     <td className="mx-total">{valueTotal(v.byCompany[co])}{v.byCompany[co]?.volume&&!v.byCompany[co].mixedUnits?<small className="sub"> · <Num v={v.byCompany[co].volume} kind="volume" cycle={c.config}/> {v.byCompany[co].unit}</small>:null}</td></tr>)}</tbody>
    <tfoot><tr><th scope="row">{t('mx.channelTotal')}</th>{CHANNELS.map(ch=><td key={ch} className="mx-total">{valueTotal(v.byChannel[ch])}<small className="sub"> · {t('mx.volumeNA')}</small></td>)}
     <td className="mx-total"><strong>{valueTotal(v.group)}</strong><small className="sub"> · {t('mx.volumeNA')}</small></td></tr></tfoot>
