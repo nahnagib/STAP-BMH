@@ -93,14 +93,19 @@ test('stepper — a manager waits for his own channel only (D-124)', ()=>{
 test('stepper — empty (not started), returned, submitted, approved, finalized; managers have no team step', ()=>{
  assert.deepEqual(states(stepperFor('Sales Manager',{status:'TARGET_ALLOCATION',published:true,scopeStatus:null})),['target:done','split:current','submit:open','approved:locked']);
  const ret=stepperFor('Team Leader',{status:'ORGANIZATIONAL_REVIEW',published:true,scopeStatus:'RETURNED_FOR_REVISION'});
- assert.equal(ret[1].state,'current');assert.equal(ret[1].note,'step.note.returned');
+ // D-150: the work after a send back is in step 2 (red, who and when); step 3 is not red, it waits for the new Submit
+ assert.equal(ret[1].state,'returned');assert.equal(ret[1].note,'step.note.returnedFix');assert.equal(ret[2].state,'open');assert.equal(ret[2].note,'step.note.openAfterResubmit');
+ const by=stepperFor('Team Leader',{status:'ORGANIZATIONAL_REVIEW',published:true,scopeStatus:'RETURNED_FOR_REVISION',splitDone:true,returned:{by:'Karim Haddad',at:'2026-12-05T10:00:00Z'}});
+ assert.equal(by[1].state,'returned','split done or not: still the step to fix');assert.deepEqual(by[1].returned,{by:'Karim Haddad',at:'2026-12-05T10:00:00Z'});
+ // submitted again → step 2 green "Done", the normal rules
+ const again=stepperFor('Team Leader',{status:'ORGANIZATIONAL_REVIEW',published:true,scopeStatus:'SUBMITTED'});assert.equal(again[1].state,'done');assert.notEqual(again[2].state,'returned');
  const sub=stepperFor('Team Leader',{status:'ORGANIZATIONAL_REVIEW',published:true,scopeStatus:'SUBMITTED'});
  assert.deepEqual(states(sub),['target:done','split:done','submit:done','approved:current']);assert.equal(sub[3].note,'step.note.waitingApproval');
  const ap=stepperFor('Sales Manager',{status:'PENDING_CFO',published:true,scopeStatus:'APPROVED'});
  assert.deepEqual(states(ap),['target:done','split:done','submit:done','approved:done']);assert.equal(ap[3].note,'step.note.waitingExecutives');
  const fin=stepperFor('Director',{status:'FINALIZED',published:true,scopeStatus:'LOCKED'});
  assert.ok(fin.every(x=>x.state==='done'));
- for(const k of ['step.target','step.team','step.split','step.submit','step.approved','step.note.returned','step.state.locked'])assert.notEqual(translate('ar',k),translate('en',k),k);
+ for(const k of ['step.target','step.team','step.split','step.submit','step.approved','step.note.returnedFix','step.state.returned','step.note.openAfterResubmit','step.returnedBy','step.state.locked'])assert.notEqual(translate('ar',k),translate('en',k),k);
 });
 
 test('numbers people can read: separators, at most 2 decimals, short form for headlines', ()=>{
@@ -214,7 +219,7 @@ test('submit — stepper and Home: once the split is done, Submit is the current
  assert.equal(currentStep(s),'submit');assert.equal(s.find(x=>x.key==='split').state,'done');
  assert.equal(currentStep(stepperFor('Team Leader',{status:'TARGET_ALLOCATION',scopeStatus:'IN_PROGRESS'})),'split');
  s=stepperFor('Sales Manager',{status:'ORGANIZATIONAL_REVIEW',scopeStatus:'RETURNED_FOR_REVISION',splitDone:true});
- assert.equal(s.find(x=>x.key==='submit').note,'step.note.returned');
+ assert.equal(s.find(x=>x.key==='split').state,'returned');assert.equal(s.find(x=>x.key==='submit').state,'open');
  const h=homeFor('Sales Manager',{status:'TARGET_ALLOCATION',steps:stepperFor('Sales Manager',{status:'TARGET_ALLOCATION',scopeStatus:'IN_PROGRESS',splitDone:true}),home:{published:true,mine:[{channel:'B2C'}]}});
  assert.deepEqual(h.primary,{to:'submit',label:'home.act.submit'});assert.equal(menuTarget('submit').tab,'submit');
 });

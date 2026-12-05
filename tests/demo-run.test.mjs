@@ -107,7 +107,10 @@ test('the whole chain in one demo: each guided step ticks only when the real wor
  const omar=levels.find(n=>n.responsible===802);await as('Director',801);
  await must(post('return',{node:omar.id,version:(await get('scopes/'+omar.id)).scope.version,comment:'Demo: please check the West team'}),'send back');
  assert.equal((await steps())[4],true);
- await as('Sales Manager',802);await must(request(omar.id),'request again');await as('Director',801);await must(post(`scopes/${omar.id}/approve`),'approve again');
+ // D-150: Omar's Split screen shows who sent it back and why; it is gone once he requests approval again
+ await as('Sales Manager',802);const back=await get('split/'+omar.id);assert.equal(back.returned?.by,'Karim Haddad');assert.equal(back.returned?.comment,'Demo: please check the West team');
+ assert.equal((await get('scopes/'+omar.id)).scope.status,'RETURNED_FOR_REVISION');
+ await must(request(omar.id),'request again');assert.equal((await get('split/'+omar.id)).returned,null,'no return box after the new request');await as('Director',801);await must(post(`scopes/${omar.id}/approve`),'approve again');
  // 6 the Director requests approval; 7 Admin gate; 8 the CCO's final approval; 9 monthly targets
  assert.equal((await steps())[5],false);
  await must(request(dir.id),'director requests approval');assert.equal((await steps())[5],true);

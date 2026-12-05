@@ -586,3 +586,8 @@ tr.xl-focus>*{outline:2px solid var(--ps-color-accent);outline-offset:-2px}
 /* DEMO_V2 walk: the Fill for me menu inside the Seasonality panel opens inwards (it was cut off at the left edge) */
 .sv-season .menu-pop{left:0;right:auto}
 [dir=rtl] .sv-season .menu-pop{right:0;left:auto}
+
+/* D-150: a returned plan — "2. Split my target" in red with ↩, who returned it and when */
+.flow-stepper li.fs-returned{border-color:var(--ps-color-alert,#c62828);background:rgba(198,40,40,.07)}
+.flow-stepper li.fs-returned .fs-mark,.flow-stepper li.fs-returned .fs-state{color:var(--ps-color-alert,#c62828)}
+.flow-stepper .fs-by{display:block}

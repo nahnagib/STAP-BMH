@@ -71,7 +71,8 @@ export default function CyclePage({api,session,tab:navTab=null,onTab,onInfo,onAd
  const [newPlan,setNewPlan]=useState(false);
  if(!cycles)return <div className="cycle"><Notice error={act.error}/>{t('common.loading')}</div>;
  const c=data?.cycle,STEPS=stepsOf(c?.approvalChain),idx=c?STEPS.indexOf(c.status):-1;
- const steps=c&&field?stepperFor(session.role,{status:c.status,published:c.targetPublished,scopeStatus:own?.status??null,workforceDone:c.workforceDone,channelOpen:c.channelOpen!==false,targetShown:targetShownOf(home),splitDone:!!own?.splitDone}):[];
+ const steps=c&&field?stepperFor(session.role,{status:c.status,published:c.targetPublished,scopeStatus:own?.status??null,workforceDone:c.workforceDone,channelOpen:c.channelOpen!==false,targetShown:targetShownOf(home),splitDone:!!own?.splitDone,
+  returned:own?.status==='RETURNED_FOR_REVISION'?(home?.returned?.find(r=>r.node===own?.id)||home?.returned?.[0]||null):null}):[];
  return <div className="cycle">
   <div className="pagehead"><div><h1>{t('app.cycle')}{c?<> · <bdi>{c.name}</bdi></>:''}</h1>
    {c?<div className="sub"><Chip kind="status" value={c.status}/> · {periodRange(t,c.period)} · {t('common.version',{v:c.currentVersion})}</div>:null}</div>
