@@ -48,7 +48,8 @@ function Demo({ends,inApp=false}){
   </section>
   <section className="demo-map demo-files"><h2>{t('demo.landing.files')}</h2>
    <ul><li><a href="/api/demo/files/demo-structure.xlsx" download>{t('demo.file.structure')}</a> <small className="sub">(demo-structure.xlsx)</small></li>
-    <li><a href="/api/demo/files/demo-sales-history.xlsx" download>{t('demo.file.sales')}</a> <small className="sub">(demo-sales-history.xlsx)</small></li></ul>
+    <li><a href="/api/demo/files/demo-sales-history.xlsx" download>{t('demo.file.sales')}</a> <small className="sub">(demo-sales-history.xlsx)</small></li>
+    {['structure','sales-history','prognosis'].map(k=><li key={k}><a href={`/api/demo/files/demo-template-${k}.xlsx`} download>{t('demo.file.tpl.'+k)}</a> <small className="sub">(demo-template-{k}.xlsx)</small></li>)}</ul>
   </section>
  </main>;
 }

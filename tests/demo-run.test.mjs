@@ -17,7 +17,7 @@ import {WATERMARK} from '../lib/demo/api.mjs';
 import {D,fixed} from '../lib/engine/decimal.mjs';
 import {demoReady,demoCall,okd,visitor,fingerprint} from './demo-helpers.mjs';
 
-let V,id,org,users,current='',liveBefore;
+let V,id,org,users,current='',liveBefore,loadUsers;
 const liveUrl=()=>process.env.MIGRATION_DATABASE_URL||process.env.DATABASE_URL;
 const ROLE_OF={DIRECTOR:'Director',MANAGER:'Sales Manager',TEAM:'Team Leader'};
 const PORT=process.env.PORT||'4310',BASE=`http://127.0.0.1:${PORT}`;
@@ -35,9 +35,9 @@ const steps=async()=>(await okd(demoCall('steps',{s:V}),'steps')).steps.map(s=>s
 const byId=()=>new Map(org.map(n=>[n.id,n]));
 const depth=n=>{const m=byId();let d=0,x=n;while(x.parent){d++;x=m.get(x.parent);}return d;};
 const ownerOf=n=>[ROLE_OF[n.type],n.responsible];
-async function upload(file){
+async function upload(file,kind='sales-upload'){
  const f=new FormData();f.append('file',new Blob([fs.readFileSync(path.resolve(import.meta.dirname,'..','docs','specs','fixtures','demo',file))]),file);
- const res=await handle(new Request(`${BASE}/api/demo/data/sales-upload/preview`,{method:'POST',headers:{host:`127.0.0.1:${PORT}`,origin:BASE,cookie:V.cookie,'x-stap-role':V.role,'x-csrf-token':V.csrf},body:f}),['demo','data','sales-upload','preview']);
+ const res=await handle(new Request(`${BASE}/api/demo/data/${kind}/preview`,{method:'POST',headers:{host:`127.0.0.1:${PORT}`,origin:BASE,cookie:V.cookie,'x-stap-role':V.role,'x-csrf-token':V.csrf},body:f}),['demo','data',kind,'preview']);
  return {status:res.status,body:await res.json()};
 }
 // a level's split through the Split screen: each row an equal share of what it was given (2 decimals); short = 10 % left
@@ -53,8 +53,9 @@ test.before(async()=>{
  await demoReady();liveBefore=await fingerprint(liveUrl());
  V=await visitor('10.1.0.1');
  const sb=(await controlPool().query("SELECT database FROM demo_sandbox WHERE token_hash=encode(sha256($1::bytea),'hex')",[V.cookie.split('=')[1]])).rows[0].database;
- const c=new pg.Client({connectionString:demoUrls().owner(sb)});await c.connect();
- try{users=(await c.query('SELECT u.id,r.role,r.employee_key FROM stap.app_user u JOIN stap.role_assignment r ON r.user_id=u.id AND r.active WHERE u.active')).rows;}finally{await c.end();}
+ loadUsers=async()=>{const c=new pg.Client({connectionString:demoUrls().owner(sb)});await c.connect();
+  try{users=(await c.query('SELECT u.id,r.role,r.employee_key FROM stap.app_user u JOIN stap.role_assignment r ON r.user_id=u.id AND r.active WHERE u.active')).rows;}finally{await c.end();}};
+ await loadUsers();
  current=V.user.id+'|Admin';
  id=(await okd(demoCall('cycles',{s:V}),'plans'))[0].id;
 });
@@ -79,14 +80,23 @@ test('the whole chain in one demo: each guided step ticks only when the real wor
  await must(post('forecasts/run',{reason:'Demo: prognosis from the uploaded sales history'}),'recalculate');
  const cmp=await okd(demoCall('data/sales-upload/compare?cycle='+id,{s:V}),'compare');assert.equal(cmp.allOk,true,JSON.stringify(cmp.cells));
  assert.deepEqual((await steps()).slice(0,2),[true,false],'step 1 ticks from the upload and the run');
- // 2 Admin: the people tree, the Directors' targets ("Use prognosis"), launch
- const st=await okd(demoCall('people/structure',{s:V}),'people');assert.deepEqual(st.tops.sort(),[801,804]);
+ // 2 Admin (D-159): People & Teams — the demo template brings the team Export; the plan (still in setup) follows it
+ const sp=await upload('demo-template-structure.xlsx','structure-upload');assert.equal(sp.status,200,JSON.stringify(sp.body));
+ assert.equal(sp.body.canLoad,true,JSON.stringify(sp.body.problems));assert.equal(sp.body.counts.teams.added,1);assert.equal(sp.body.counts.people.added,3);
+ const ld=await must(demoCall(`data/structure-upload/${sp.body.batch}/load`,{method:'POST',s:V,data:{confirm:true}}),'load structure');assert.equal(ld.version,1);
+ await loadUsers();assert.ok(users.some(u=>u.employee_key===841),'the demo gives the Export people an account');
+ const pt=await okd(demoCall('people-teams',{s:V}),'people & teams');assert.ok(pt.teams.some(x=>x.key==='MJ-EXP-BB'&&x.leader===841));
+ assert.deepEqual(pt.people.filter(x=>x.status==='Active'&&!x.reportsTo).map(x=>x.key).sort(),[801,804],'the two Directors at the top');
+ assert.equal((await steps())[1],false,'Export is there, the plan is not launched yet');
+ const tpl=await handle(new Request(`${BASE}/api/demo/data/templates/structure`,{headers:{host:`127.0.0.1:${PORT}`,cookie:V.cookie,'x-stap-role':'Admin'}}),['demo','data','templates','structure']);
+ assert.equal(tpl.status,200);assert.match(tpl.headers.get('content-disposition'),/STAP_DEMO_demo-template-structure\.xlsx/,'the demo version of the template');
  const sug=await get('suggestions');
  await must(post('references',{version:await version(),cells:sug.cells.map(x=>({cell:x.cell,value:x.value,asp:x.asp}))}),'targets');
  const prov=await post('accept-provisional',{version:await version(),comment:'December arrives after the cutoff'});assert.ok([200,409,422].includes(prov.status),JSON.stringify(prov.body));
  await must(post('launch',{version:await version()}),'launch');
  assert.equal((await steps())[1],true);
  org=(await get('')).org;
+ assert.ok(org.some(n=>n.type!=='EMPLOYEE_ASSIGNMENT'&&n.responsible===841),'the manager of Export is a level of the plan');
  for(const d of org.filter(n=>n.type==='DIRECTOR')){await as('Director',d.responsible);await must(post('workforce/complete'),'workforce '+d.name);}
  // 3 the B2B Director: a short split is refused on Submit; balanced, it goes down
  const dir=org.find(n=>n.type==='DIRECTOR'&&n.responsible===801);await as('Director',801);
@@ -129,7 +139,7 @@ test('the demo plans in volume and each level\'s "to split" is exactly its paren
    assert.equal(b.basis,'VOLUME');assert.equal(b.assigned,x.plan.volume,`${parent.name} → ${r.name}: volume`);checked++;}}
  assert.ok(checked>=4,'checked '+checked);
  const st=(await okd(demoCall('steps',{s:V}),'steps')).steps;
- assert.deepEqual(st.map(x=>x.go?.menu),['data','setup','split','split','reviews','reviews','home','approve','mytarget']);
+ assert.deepEqual(st.map(x=>x.go?.menu),['data','users','split','split','reviews','reviews','home','approve','mytarget']);
 });
 
 test('the switcher gives exactly the chosen user\'s scope: a team leader opens their level and is refused another one',async()=>{

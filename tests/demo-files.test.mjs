@@ -9,7 +9,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {D,sub,absD,cmp,fixed} from '../lib/engine/decimal.mjs';
 import {readDemoFixture} from '../lib/demo/fixture.mjs';
-import {demoExpected,demoStructureWorkbook,demoSalesWorkbook} from '../lib/demo/files.mjs';
+import {demoExpected,demoStructureWorkbook,demoSalesWorkbook,demoStructureTemplate,demoSalesTemplate,demoPrognosisTemplate} from '../lib/demo/files.mjs';
+import {parseTemplate} from '../lib/structure-upload.mjs';
+import {checkStructure} from '../lib/structure-admin.mjs';
+import {parsePrognosis,checkPrognosis} from '../lib/prognosis-upload.mjs';
 import {parseStructure} from '../lib/people-structure.mjs';
 import {parseSourceWorkbook,cleanSource} from '../lib/prognosis-source.mjs';
 import {readExtras} from '../lib/sales-upload.mjs';
@@ -43,4 +46,18 @@ test('the committed files are what the seed builds (scripts/demo-files.mjs)',asy
  const cells=async buf=>{const ExcelJS=(await import('exceljs')).default,wb=new ExcelJS.Workbook();await wb.xlsx.load(buf);const out=[];wb.eachSheet(ws=>ws.eachRow(r=>out.push(ws.name+'|'+JSON.stringify(r.values))));return out;};
  assert.deepEqual(await cells(fs.readFileSync(path.join(DIR,'demo-structure.xlsx'))),await cells(await demoStructureWorkbook(f)));
  assert.deepEqual(await cells(fs.readFileSync(path.join(DIR,'demo-sales-history.xlsx'))),await cells(await demoSalesWorkbook(f)));
+ for(const [name,build] of [['demo-template-structure.xlsx',demoStructureTemplate],['demo-template-sales-history.xlsx',demoSalesTemplate],['demo-template-prognosis.xlsx',demoPrognosisTemplate]])
+  assert.deepEqual(await cells(fs.readFileSync(path.join(DIR,name))),await cells(await build(f)),name);
+});
+// ADMIN_ONLY_STRUCTURE Part 6 (D-159): the demo versions of the three templates pass their own upload checks
+test('the demo templates: structure with Export passes the checks; sales with one unit per company; prognosis Σ persons = Cells',async()=>{
+ const s=await parseTemplate(fs.readFileSync(path.join(DIR,'demo-template-structure.xlsx')));
+ assert.equal(s.format,'template');assert.deepEqual(s.examples,[],'no example rows left');
+ assert.deepEqual(checkStructure(s).filter(p=>p.level==='error'),[]);
+ const x=s.people.find(p=>p.key===841);assert.equal(x.reportsTo,801);assert.equal(x.team,'MJ-EXP-BB');assert.ok(s.teams.some(t=>t.key==='MJ-EXP-BB'&&t.leader===841));
+ const sales=await parseSourceWorkbook(fs.readFileSync(path.join(DIR,'demo-template-sales-history.xlsx')));
+ const units={};for(const r of sales.sales)(units[r.company]??=new Set()).add(r.unit);
+ assert.deepEqual(Object.fromEntries(Object.entries(units).map(([k,v])=>[k,[...v]])),{Majaal:[f.units.MAJAAL],Tika:[f.units.TIKA]});
+ const pg=checkPrognosis(await parsePrognosis(fs.readFileSync(path.join(DIR,'demo-template-prognosis.xlsx'))),{year:f.cycle.planningYear,people:new Map(f.people.map(p=>[p.key,{status:p.status||'Active'}])),units:new Map(Object.entries(f.units).map(([k,v])=>[k,[v]]))});
+ assert.deepEqual(pg.problems.filter(p=>p.level==='error'),[]);assert.ok(pg.lines.length>10);
 });
