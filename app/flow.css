@@ -572,3 +572,17 @@ tr.xl-focus>*{outline:2px solid var(--ps-color-accent);outline-offset:-2px}
 .demo-help{margin:0 0 10px;padding:6px 10px;border:1px dashed #c98a00;border-radius:6px;background:rgba(255,196,0,.08);font-size:13px}
 .demo-help summary{cursor:pointer;font-weight:600}
 .demo-help p{margin:6px 0 0}
+/* DEMO_V2 walk (D-149): the Split table fits 1366 px — the "volume @ ASP" and "worth" lines wrap, compact history,
+   plan and justification columns; on a tablet it scrolls inside its box with the Name column frozen */
+.sv .sv-one .hc-s{white-space:normal}
+.sv .sv-one td.hc,.sv .sv-one thead th.n{max-width:108px}
+.sv .sv-one td.sv-vol{white-space:normal;max-width:168px}
+.sv .sv-one .sv-worth{white-space:normal}
+.sv .sv-one td.sv-vol .xl-in{min-width:0}
+.sv .sv-one .xl-reason{min-width:96px;max-width:124px}
+.sv .sv-one .xl-person{min-width:150px;max-width:196px}
+.sv .sv-one .sv-season-btn{padding-inline:6px}
+
+/* DEMO_V2 walk: the Fill for me menu inside the Seasonality panel opens inwards (it was cut off at the left edge) */
+.sv-season .menu-pop{left:0;right:auto}
+[dir=rtl] .sv-season .menu-pop{right:0;left:auto}
